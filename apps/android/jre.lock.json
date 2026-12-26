@@ -1,0 +1,165 @@
+{
+  "java": {
+    "aarch64": {
+      "ca-certificates": {
+        "version": "1:2026.12.03",
+        "file": "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
+        "sha256": "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
+      },
+      "ca-certificates-java": {
+        "version": "1:2026.12.03",
+        "file": "pool/main/c/ca-certificates-java/ca-certificates-java_1:2026.12.03_all.deb",
+        "sha256": "a9573b7fe917f79f8e53ee7c0d92452d831fd1e6929f7adec396f5ec8b676957"
+      },
+      "libandroid-shmem": {
+        "version": "0.7",
+        "file": "pool/main/liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb",
+        "sha256": "0da3a24d558b93c92bcf8d611e0826a99ff96e396b148e6cdf33b47c47c57ff6"
+      },
+      "libandroid-spawn": {
+        "version": "0.3",
+        "file": "pool/main/liba/libandroid-spawn/libandroid-spawn_0.3_aarch64.deb",
+        "sha256": "7988fa788ef48ab5da9660443905a2e4099ac36221739d72f5c39acc644b4d1c"
+      },
+      "libc++": {
+        "version": "30",
+        "file": "pool/main/libc/libc++/libc++_30_aarch64.deb",
+        "sha256": "53d0b84a7ba7459024257cb94d5b136fe13ef858567f65a8064b35950799f2ca"
+      },
+      "libiconv": {
+        "version": "1.19.1",
+        "file": "pool/main/libi/libiconv/libiconv_1.19.1_aarch64.deb",
+        "sha256": "a1c6323eff4f660e16ae6f5832356444b3269c19a4f61146355a49e7c4be5ed1"
+      },
+      "libjpeg-turbo": {
+        "version": "3.2.2",
+        "file": "pool/main/libj/libjpeg-turbo/libjpeg-turbo_3.2.2_aarch64.deb",
+        "sha256": "a158c91d6dfc13d12a4168bf7bec95e57498ed39d74bbce2f94a207005d9ee41"
+      },
+      "littlecms": {
+        "version": "2.20",
+        "file": "pool/main/l/littlecms/littlecms_2.20_aarch64.deb",
+        "sha256": "20be10d39b67e50366e172d11e7f3895fa2a71b5a86139713a101fa1d3b8d015"
+      },
+      "openjdk-25": {
+        "version": "25.0.5.1",
+        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1_aarch64.deb",
+        "sha256": "cd22260ea1797be2b776854f59ad70402298172cf948a17452c2ce098362224b"
+      },
+      "zlib": {
+        "version": "1.4",
+        "file": "pool/main/z/zlib/zlib_1.4_aarch64.deb",
+        "sha256": "e3027565ae50bcd8ba5113c988b589754ae192c9cc3e6afbe3e4ed7c06b2598e"
+      }
+    },
+    "arm": {
+      "ca-certificates": {
+        "version": "1:2026.12.03",
+        "file": "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
+        "sha256": "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
+      },
+      "ca-certificates-java": {
+        "version": "1:2026.12.03",
+        "file": "pool/main/c/ca-certificates-java/ca-certificates-java_1:2026.12.03_all.deb",
+        "sha256": "a9573b7fe917f79f8e53ee7c0d92452d831fd1e6929f7adec396f5ec8b676957"
+      },
+      "libandroid-shmem": {
+        "version": "0.7",
+        "file": "pool/main/liba/libandroid-shmem/libandroid-shmem_0.7_arm.deb",
+        "sha256": "5832fd11dca9be2a288dd8fbc2b2799b289c812c7a8764f1f8234c425aa64ce5"
+      },
+      "libandroid-spawn": {
+        "version": "0.3",
+        "file": "pool/main/liba/libandroid-spawn/libandroid-spawn_0.3_arm.deb",
+        "sha256": "76b340753822f4ebf45855a3d40481ed5690feda920cd99aed029e3c1c1957c8"
+      },
+      "libc++": {
+        "version": "30",
+        "file": "pool/main/libc/libc++/libc++_30_arm.deb",
+        "sha256": "5d4e4dfea77402c0b3ee05b6cb4c73108bb69cc149e2d3a73d4ec6ee6919fd16"
+      },
+      "libiconv": {
+        "version": "1.19.1",
+        "file": "pool/main/libi/libiconv/libiconv_1.19.1_arm.deb",
+        "sha256": "d0c21741ba47c89d8a86c23cf434376b116d4c0c27834cf35cbe4e35f7523132"
+      },
+      "libjpeg-turbo": {
+        "version": "3.2.2",
+        "file": "pool/main/libj/libjpeg-turbo/libjpeg-turbo_3.2.2_arm.deb",
+        "sha256": "1dd877a4264abfb6622edbdeb72dba1f1e576f7e7d77309142212305a60ee8d7"
+      },
+      "littlecms": {
+        "version": "2.20",
+        "file": "pool/main/l/littlecms/littlecms_2.20_arm.deb",
+        "sha256": "593024d2e71248c10a9a26a6f5f9d053257d62ea751ff862e0356db30a63e2ba"
+      },
+      "openjdk-25": {
+        "version": "25.0.5.1",
+        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1_arm.deb",
+        "sha256": "687bda5c7a6df43299beab9dc45a15eaa9f9534a06e57c1d21237ad3aecf8f8f"
+      },
+      "zlib": {
+        "version": "1.4",
+        "file": "pool/main/z/zlib/zlib_1.4_arm.deb",
+        "sha256": "a04f6ce4f36749b49a7ee0432e6fe3f235bdde95ed53f6b9f86138d58fbdc816"
+      }
+    },
+    "x86_64": {
+      "ca-certificates": {
+        "version": "1:2026.12.03",
+        "file": "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
+        "sha256": "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
+      },
+      "ca-certificates-java": {
+        "version": "1:2026.12.03",
+        "file": "pool/main/c/ca-certificates-java/ca-certificates-java_1:2026.12.03_all.deb",
+        "sha256": "a9573b7fe917f79f8e53ee7c0d92452d831fd1e6929f7adec396f5ec8b676957"
+      },
+      "libandroid-shmem": {
+        "version": "0.7",
+        "file": "pool/main/liba/libandroid-shmem/libandroid-shmem_0.7_x86_64.deb",
+        "sha256": "ffa9e4c87467b158b148d0ff92dda796aa038276c2075af3269cdcdb06f25797"
+      },
+      "libandroid-spawn": {
+        "version": "0.3",
+        "file": "pool/main/liba/libandroid-spawn/libandroid-spawn_0.3_x86_64.deb",
+        "sha256": "778b109cb78719faaae0643eee943146a5ab1056bf607036c5ea258636d11868"
+      },
+      "libc++": {
+        "version": "30",
+        "file": "pool/main/libc/libc++/libc++_30_x86_64.deb",
+        "sha256": "c9bcd9a8067a19c9c0e4893a72d314a2e37d6b67ce8dd05c67b9bbacad044b4f"
+      },
+      "libiconv": {
+        "version": "1.19.1",
+        "file": "pool/main/libi/libiconv/libiconv_1.19.1_x86_64.deb",
+        "sha256": "3eb0c454676ad24d26c79601721b2eb3f9485c611ad0179fb86b17229344f46d"
+      },
+      "libjpeg-turbo": {
+        "version": "3.2.2",
+        "file": "pool/main/libj/libjpeg-turbo/libjpeg-turbo_3.2.2_x86_64.deb",
+        "sha256": "ef41004b4170ed6f947a68a79e1e745bd772432024e40341b9276cd596ec748a"
+      },
+      "littlecms": {
+        "version": "2.20",
+        "file": "pool/main/l/littlecms/littlecms_2.20_x86_64.deb",
+        "sha256": "bfc8c267668667787c7b1397bc57473cf25370c104ef5519527df83f6cf21d1b"
+      },
+      "openjdk-25": {
+        "version": "25.0.5.1",
+        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1_x86_64.deb",
+        "sha256": "cf506b9e4548e6e81151f9537985aa2c037000fecdbf31980959da529d6460b0"
+      },
+      "zlib": {
+        "version": "1.4",
+        "file": "pool/main/z/zlib/zlib_1.4_x86_64.deb",
+        "sha256": "55ab8f16e492d6ed03c2e2bf701af52cf54a313442dd7adedd3d6f3e3eba2e4f"
+      }
+    }
+  },
+  "playit": {
+    "version": "v0.2.0",
+    "url": "https://github.com/playit-cloud/playit-minecraft-plugin/releases/download/v0.2.0/playit-minecraft-plugin.jar",
+    "sha256": "317b0311f8e9e9de25fd883ced8ff7c06845bbba56ca96b0ad0141358ae5fe88"
+  }
+}

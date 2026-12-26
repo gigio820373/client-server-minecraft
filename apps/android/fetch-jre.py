@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Packs Termux's OpenJDK 25 and the libraries it needs into assets/jre.zip, one per processor.
-Every package is checked against the SHA-256 of the repository index."""
-import hashlib, io, json, lzma, os, posixpath, subprocess, sys, tarfile, urllib.request, zipfile, shutil
+The versions and their SHA-256 are in jre.lock.json, so every build packs the same files.
+
+  fetch-jre.py [device|x64 ...]   packs what the lock names
+  fetch-jre.py --update           writes a new lock from today's versions, then packs it"""
+import hashlib, io, json, lzma, os, posixpath, shutil, subprocess, sys, tarfile, tempfile, urllib.error, urllib.request, zipfile
 
 REPO = "https://packages.termux.dev/apt/termux-main/"
 # flavor -> (Android's name of the processor, Termux's)
@@ -10,6 +13,8 @@ ROOT = "jdk-25"
 # Desktop-only parts: printing, sound, fonts and windows.
 SKIP = {"alsa-plugins", "alsa-lib", "cups", "libjpeg-turbo-static"}
 HERE = os.path.dirname(os.path.abspath(__file__))
+LOCK = os.path.join(HERE, "jre.lock.json")
+PLAYIT = "https://api.github.com/repos/playit-cloud/playit-minecraft-plugin/releases/latest"
 
 
 def get(url):
@@ -19,6 +24,41 @@ def get(url):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=300) as r:
         return r.read()
+
+
+def locked(url, sha256, what):
+    try:
+        body = get(url)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            # Termux keeps only the current version of each package.
+            raise SystemExit(f"{what} is no longer published: run fetch-jre.py --update and test the app again")
+        raise
+    found = hashlib.sha256(body).hexdigest()
+    if found != sha256:
+        raise SystemExit(f"checksum of {what}: expected {sha256}, got {found}")
+    return body
+
+
+def update():
+    """Today's versions, taken from the publishers' own indexes."""
+    lock = {"java": {}, "playit": {}}
+    for pairs in ARCHES.values():
+        for _, arch in pairs:
+            packages = index(arch)
+            if "openjdk-25" not in packages:
+                raise SystemExit(f"no openjdk-25 for {arch}")
+            lock["java"][arch] = {
+                name: {"version": p["Version"], "file": p["Filename"], "sha256": p["SHA256"]}
+                for name, p in sorted(closure(packages, "openjdk-25").items())
+            }
+    release = json.loads(get(PLAYIT))
+    asset = next(a for a in release["assets"] if a["name"].endswith(".jar"))
+    lock["playit"] = {"version": release["tag_name"], "url": asset["browser_download_url"],
+                      "sha256": asset["digest"].removeprefix("sha256:")}
+    with open(LOCK, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(lock, f, indent=2)
+        f.write("\n")
 
 
 def index(arch):
@@ -63,28 +103,30 @@ ANDROID = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libz
 
 def check(out):
     """Every library one of the files needs must be in the pack or in Android."""
+    if not shutil.which("readelf"):
+        print("readelf is not installed: the libraries are not checked")
+        return
     have = {posixpath.basename(p) for p in out} | ANDROID
     for path, body in out.items():
         if body[:4] != b"\x7fELF" or "libawt" in path or "splashscreen" in path or "lcms" in path:
             continue
-        with open("/tmp/elf", "wb") as f:
-            f.write(body)
-        for line in subprocess.run(["readelf", "-d", "/tmp/elf"], capture_output=True, text=True).stdout.splitlines():
+        with tempfile.TemporaryDirectory() as folder:
+            elf = os.path.join(folder, "elf")
+            with open(elf, "wb") as f:
+                f.write(body)
+            shown = subprocess.run(["readelf", "-d", elf], capture_output=True, text=True).stdout
+        for line in shown.splitlines():
             if "(NEEDED)" in line:
                 lib = line.split("[")[1].split("]")[0]
                 if lib not in have:
                     print(f"WARNING {path} needs {lib}")
 
 
-def build(flavor, abi, arch):
-    packages = index(arch)
-    if "openjdk-25" not in packages:
-        raise SystemExit(f"no openjdk-25 for {arch}")
+def build(flavor, abi, arch, lock):
     files, links = {}, {}
-    for name, info in closure(packages, "openjdk-25").items():
-        deb = get(REPO + info["Filename"])
-        assert hashlib.sha256(deb).hexdigest() == info["SHA256"], f"checksum of {name}"
-        print(flavor, name, info["Version"])
+    for name, info in lock["java"][arch].items():
+        deb = locked(REPO + info["file"], info["sha256"], f"{name} {info['version']}")
+        print(flavor, name, info["version"])
         tar = data_tar(deb)
         for m in tar.getmembers():
             path = m.name.lstrip("./")
@@ -131,25 +173,28 @@ def build(flavor, abi, arch):
     raw = io.BytesIO()
     with zipfile.ZipFile(raw, "w", zipfile.ZIP_STORED) as z:
         for rel in sorted(out):
-            z.writestr(rel, out[rel])
+            # A fixed date: the same files make the same zip.
+            z.writestr(zipfile.ZipInfo(rel, (2020, 1, 1, 0, 0, 0)), out[rel])
     with open(os.path.join(assets, f"jre-{abi}.zip.xz"), "wb") as f:
         f.write(lzma.compress(raw.getvalue(), preset=9))
     print(flavor, abi, len(out), "files", os.path.getsize(f.name) // 1_000_000, "MB packed", len(raw.getvalue()) // 1_000_000, "MB unpacked")
 
 
 if __name__ == "__main__":
-    for flavor in sys.argv[1:] or ARCHES:
+    flavors = [a for a in sys.argv[1:] if a != "--update"]
+    if "--update" in sys.argv:
+        update()
+    with open(LOCK, encoding="utf-8") as f:
+        lock = json.load(f)
+    for flavor in flavors or ARCHES:
         for abi, arch in ARCHES[flavor]:
-            build(flavor, abi, arch)
+            build(flavor, abi, arch, lock)
     bridge = os.path.join(HERE, "..", "..", "crates", "daemon", "bridge", "CairnBridge.jar")
     main = os.path.join(HERE, "app", "src", "main", "assets")
     os.makedirs(main, exist_ok=True)
     shutil.copy(bridge, main)
-    # playit.gg's plugin (MIT), checked against the digest GitHub records for it.
-    release = json.loads(get("https://api.github.com/repos/playit-cloud/playit-minecraft-plugin/releases/latest"))
-    asset = next(a for a in release["assets"] if a["name"].endswith(".jar"))
-    jar = get(asset["browser_download_url"])
-    assert "sha256:" + hashlib.sha256(jar).hexdigest() == asset["digest"], "checksum of playit"
+    # playit.gg's plugin (MIT).
+    playit = lock["playit"]
     with open(os.path.join(main, "playit.jar"), "wb") as f:
-        f.write(jar)
-    print("playit", release["tag_name"], len(jar), "bytes")
+        f.write(locked(playit["url"], playit["sha256"], f"playit {playit['version']}"))
+    print("playit", playit["version"])
