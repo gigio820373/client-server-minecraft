@@ -1,7 +1,5 @@
 package dev.cairn.android
 
-import java.io.File
-
 /** Settings by size of the device. The same app everywhere: it measures the memory and picks. */
 object Tune {
     enum class Tier(val label: String) { LIGHT("Leggero"), MEDIUM("Medio"), HIGH("Alto"), MAX("Massimo") }
@@ -49,38 +47,4 @@ object Tune {
         // An empty server stops ticking: the battery and the heat thank it.
         "pause-when-empty-seconds" to "60",
     )
-
-    /** Fewer mobs and shorter ranges for Paper and Purpur on small devices; missing keys keep their defaults. */
-    fun writeYaml(game: File, tier: Tier) {
-        if (tier == Tier.HIGH || tier == Tier.MAX) return
-        val light = tier == Tier.LIGHT
-        merge(File(game, "bukkit.yml"), """
-            spawn-limits:
-              monsters: ${if (light) 30 else 50}
-              animals: ${if (light) 6 else 8}
-              water-animals: 3
-              water-ambient: ${if (light) 4 else 10}
-              ambient: 1
-            ticks-per:
-              monster-spawns: ${if (light) 10 else 4}
-        """.trimIndent())
-        merge(File(game, "spigot.yml"), """
-            world-settings:
-              default:
-                mob-spawn-range: ${if (light) 3 else 5}
-                entity-activation-range:
-                  animals: ${if (light) 16 else 24}
-                  monsters: ${if (light) 24 else 28}
-                  misc: 8
-                  villagers: ${if (light) 16 else 24}
-                merge-radius:
-                  item: 3.5
-                  exp: 4.0
-        """.trimIndent())
-    }
-
-    /** A file the user or the server already wrote stays as it is. */
-    private fun merge(file: File, text: String) {
-        if (!file.exists()) file.writeText(text + "\n")
-    }
 }

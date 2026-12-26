@@ -28,7 +28,16 @@ class Engine(private val context: Context) {
     @Volatile var error: String? = null
     /** Time of a game tick, 95th percentile, in ms; null until the server has said. */
     @Volatile var tickMs: Float? = null; private set
+    @Volatile var tickAverageMs: Float? = null; private set
     @Volatile private var askedTick = 0L
+    @Volatile private var tickEveryMs = 15_000L
+    @Volatile private var governor: AutoTune.Governor? = null
+    /** What the live control is doing, or null when it is off. */
+    val load get() = governor?.load
+    val distances get() = governor?.now
+    @Volatile private var chunkyRunning = false
+    @Volatile private var chunkyHeld = false
+    @Volatile var measuring: String? = null; private set
     val players = CopyOnWriteArrayList<String>()
     private val lines = ArrayDeque<String>()
     @Volatile private var process: Process? = null
@@ -67,18 +76,114 @@ class Engine(private val context: Context) {
     val is64Bit = Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
 
     fun tier() = Tune.tier(totalMemoryMb(), is64Bit)
-    fun suggestedMemoryMb() = Tune.memoryMb(tier())
+    fun suggestedMemoryMb() = minOf(Tune.memoryMb(tier()), AutoTune.memoryCeilingMb(Device.hardware(context).copy(availableMb = null)))
 
     /** "hot" when Android reports that the device is throttling. */
     fun hot(): Boolean = Build.VERSION.SDK_INT >= 29 &&
         (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE
 
-    /** Writes the light settings into a server, on request or when it is created. */
-    fun optimize(server: Server, tier: Tune.Tier) {
-        store.setProperties(server.id, Tune.properties(tier))
-        if (Providers.plugins(server.type)) Tune.writeYaml(store.game(server.id), tier)
-        store.save(server.copy(memoryMb = Tune.memoryMb(tier)))
+    private fun choicesFile(id: String) = File(store.home(id), "autotune/scelte.properties")
+    fun choices(id: String) = AutoTune.readChoices(choicesFile(id))
+    fun setChoices(id: String, choices: AutoTune.Choices) {
+        AutoTune.writeChoices(choicesFile(id), choices)
         changed()
+    }
+
+    /** The proposal for one server. Walks its folder: call it off the screen thread. */
+    fun plan(id: String): AutoTune.Plan {
+        val server = store.get(id)
+        val game = store.game(id)
+        fun jars(folder: String) = File(game, folder).listFiles().orEmpty().count { it.name.endsWith(".jar") && it.name != "CairnBridge.jar" }
+        val world = store.property(id, "level-name") ?: "world"
+        val worldMb = listOf("", "_nether", "_the_end")
+            .sumOf { s -> File(game, world + s).walkTopDown().filter { it.isFile }.sumOf { it.length() } } / 1_048_576
+        val facts = AutoTune.Facts(server.type, server.memoryMb, jars("mods"), jars("plugins"), worldMb)
+        return AutoTune.plan(Device.hardware(context), choices(id), facts) { file, key -> Configs.read(File(game, file), key) }
+    }
+
+    /** Writes a proposal into a stopped server, after a copy of what was there. */
+    fun apply(id: String, plan: AutoTune.Plan): String {
+        check(active?.id != id && busy == null) { "Ferma prima il server" }
+        if (plan.changes.isEmpty()) return "Niente da cambiare."
+        Configs.snapshot(store.home(id), System.currentTimeMillis())
+        val left = plan.changes.filter { change ->
+            if (change.file == AutoTune.MEMORY_FILE) {
+                store.save(store.get(id).copy(memoryMb = plan.memoryMb))
+                false
+            } else !Configs.write(File(store.game(id), change.file), change.key, change.new)
+        }
+        changed()
+        return if (left.isEmpty()) "Fatto: vale dal prossimo avvio." else "Fatto, tranne: ${left.joinToString { it.label }}"
+    }
+
+    fun restorePrevious(id: String): String {
+        check(active?.id != id && busy == null) { "Ferma prima il server" }
+        val copy = Configs.snapshots(store.home(id)).firstOrNull() ?: return "Non c'è una configurazione precedente."
+        Configs.restore(store.home(id), copy)
+        changed()
+        return "Configurazione precedente ripristinata."
+    }
+
+    fun results(id: String) = Benchmark.list(File(store.home(id), "autotune/misure"))
+
+    /** Watches the running server for a while and writes down what it saw. It adds no load. */
+    fun benchmark(scenario: String, seconds: Int) {
+        val server = active ?: return
+        if (state != State.RUNNING || measuring != null) return
+        measuring = "Misuro…"
+        changed()
+        Thread {
+            try {
+                tickEveryMs = 5_000
+                val gcLog = File(store.game(server.id), "gc.log")
+                val from = gcLog.length()
+                val stats = Stats().apply { read() }
+                val samples = mutableListOf<Benchmark.Sample>()
+                val end = System.currentTimeMillis() + seconds * 1000L
+                tickAverageMs = null
+                tickMs = null
+                while (System.currentTimeMillis() < end) {
+                    Thread.sleep(5_000)
+                    if (state != State.RUNNING || active?.id != server.id) return@Thread
+                    val now = stats.read()
+                    samples.add(Benchmark.Sample(tickAverageMs, tickMs, now?.cpuPercent, now?.memoryMb, players.size))
+                    measuring = "Misuro… ${((end - System.currentTimeMillis()) / 1000).coerceAtLeast(0)} s"
+                    changed()
+                }
+                val gc = runCatching {
+                    val text = gcLog.readText()
+                    Benchmark.gc(text.substring(if (from <= text.length) from.toInt() else 0).lines())
+                }.getOrNull()
+                Benchmark.save(File(store.home(server.id), "autotune/misure"),
+                    Benchmark.summary(System.currentTimeMillis(), scenario, seconds, samples, gc))
+            } catch (e: Exception) {
+                log("Misura non riuscita: ${e.message}")
+            } finally {
+                tickEveryMs = 15_000
+                measuring = null
+                changed()
+            }
+        }.start()
+    }
+
+    /** Only what can change while people play: distances (Paper), the world being made ahead, backups. */
+    private fun govern(server: Server, p95: Float) {
+        val control = governor ?: return
+        val next = control.observe(p95, hot(), System.currentTimeMillis())
+        if (next != null && AutoTune.paperFamily(server.type)) {
+            command("cairnbridge distance ${next.view} ${next.simulation}")
+            log("Auto-Tuner: distanza visiva ${next.view}, simulazione ${next.simulation}.")
+        }
+        val strained = control.load == AutoTune.Load.BUSY || control.load == AutoTune.Load.OVERLOAD
+        if (strained && chunkyRunning && !chunkyHeld) {
+            chunkyHeld = true
+            send("chunky pause")
+            log("Auto-Tuner: pausa alla generazione del mondo, il server fatica.")
+        } else if (control.load == AutoTune.Load.EASY && chunkyHeld) {
+            chunkyHeld = false
+            send("chunky continue")
+            log("Auto-Tuner: riprendo la generazione del mondo.")
+        }
     }
 
     fun address(port: String): String {
@@ -152,7 +257,6 @@ class Engine(private val context: Context) {
                     "server-ip" to "127.0.0.1", "server-port" to "25565", "online-mode" to "true",
                     "use-native-transport" to "false", "motd" to "Server Cairn su Android",
                 ) + Tune.properties(tier()))
-                if (Providers.plugins(type)) Tune.writeYaml(game, tier())
                 if (pack != null) Addons.install(pack, game, progress)
                 store.save(server)
             } catch (e: Exception) {
@@ -185,6 +289,9 @@ class Engine(private val context: Context) {
         active = server
         error = null
         tickMs = null
+        tickAverageMs = null
+        chunkyRunning = false
+        chunkyHeld = false
         players.clear()
         synchronized(lines) { lines.clear() }
         keepAlive(true)
@@ -193,11 +300,18 @@ class Engine(private val context: Context) {
             try {
                 val game = store.game(id)
                 val args = Tune.javaFlags(server.memoryMb, is64Bit).toMutableList()
+                // The garbage collector writes its pauses here, for the benchmark.
+                args.add("-Xlog:gc:file=gc.log:time:filecount=1,filesize=2m")
+                val choices = choices(id)
+                governor = if (choices.dynamic && hasTickQuery(server)) {
+                    fun distance(key: String) = store.property(id, key)?.toIntOrNull() ?: 10
+                    AutoTune.Governor(AutoTune.Distances(distance("view-distance"), distance("simulation-distance")), choices)
+                } else null
                 if (Providers.plugins(server.type)) {
-                    if (server.helper) {
+                    if (server.helper || governor != null && AutoTune.paperFamily(server.type)) {
                         val target = File(game, "plugins/CairnBridge.jar").apply { parentFile!!.mkdirs() }
                         context.assets.open("CairnBridge.jar").use { i -> target.outputStream().use { i.copyTo(it) } }
-                        args.add("-Dcairn.helper=on")
+                        if (server.helper) args.add("-Dcairn.helper=on")
                     } else File(game, "plugins/CairnBridge.jar").delete()
                 }
                 val p = jre.process(game, args + launchArgs(game) + "nogui").start()
@@ -216,6 +330,7 @@ class Engine(private val context: Context) {
                 error = e.message ?: e.javaClass.simpleName
             } finally {
                 process = null
+                governor = null
                 state = State.STOPPED
                 active = null
                 players.clear()
@@ -250,8 +365,12 @@ class Engine(private val context: Context) {
         if (!hasTickQuery(server)) return null
         return Thread {
             try {
+                var waited = 0L
                 while (true) {
-                    Thread.sleep(15_000)
+                    Thread.sleep(1_000)
+                    waited += 1_000
+                    if (waited < tickEveryMs) continue
+                    waited = 0
                     if (state == State.RUNNING) {
                         askedTick = System.currentTimeMillis()
                         command("tick query")
@@ -263,12 +382,20 @@ class Engine(private val context: Context) {
     }
 
     private val percentile = Regex("""P95: ([0-9.]+)ms""")
+    private val average = Regex("""Average time per tick: ([0-9.]+)\s*ms""")
     private val tickAnswer = Regex("The game is (running|frozen)|Target tick rate|Average time per tick|Percentiles:")
 
     private fun read(line: String) {
         // The answers to our own measuring question stay out of the console.
         if (System.currentTimeMillis() - askedTick < 3000 && tickAnswer.containsMatchIn(line)) {
-            percentile.find(line)?.let { tickMs = it.groupValues[1].toFloatOrNull(); changed() }
+            average.find(line)?.let { tickAverageMs = it.groupValues[1].toFloatOrNull() }
+            percentile.find(line)?.let {
+                tickMs = it.groupValues[1].toFloatOrNull()
+                val server = active
+                val ms = tickMs
+                if (server != null && ms != null && state == State.RUNNING) govern(server, ms)
+                changed()
+            }
             return
         }
         log(line)
@@ -276,11 +403,23 @@ class Engine(private val context: Context) {
             state = State.RUNNING
             notify("Server acceso.")
         }
+        if ("Task finished" in line && "Chunky" in line) chunkyRunning = false
         joined.find(line)?.let { players.addIfAbsent(it.groupValues[1]); notify("${it.groupValues[1]} è entrato") }
         left.find(line)?.let { players.remove(it.groupValues[1]); notify("${it.groupValues[1]} è uscito") }
     }
 
     fun command(text: String) {
+        // What the user asked of the world maker: a pause of theirs is never undone.
+        val asked = text.trim().lowercase()
+        if (asked.startsWith("chunky start") || asked.startsWith("chunky continue")) chunkyRunning = true
+        if (asked.startsWith("chunky pause") || asked.startsWith("chunky cancel")) {
+            chunkyRunning = false
+            chunkyHeld = false
+        }
+        send(text)
+    }
+
+    private fun send(text: String) {
         val p = process ?: return
         val clean = text.replace("\r", " ").replace("\n", " ").trim()
         if (clean.isEmpty()) return
@@ -331,6 +470,9 @@ class Engine(private val context: Context) {
             try {
                 while (true) {
                     Thread.sleep(server.backupMinutes * 60_000L)
+                    // A struggling server is left alone for a while, never longer than ten minutes.
+                    var held = 0
+                    while (load == AutoTune.Load.OVERLOAD && held++ < 20) Thread.sleep(30_000)
                     if (state == State.RUNNING) runCatching { backup(server.id) }.onFailure { log("Backup non riuscito: ${it.message}") }
                 }
             } catch (_: InterruptedException) {

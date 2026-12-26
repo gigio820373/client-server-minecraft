@@ -42,6 +42,7 @@ jobs:
       - name: Build
         working-directory: apps/android
         run: |
+          gradle --no-daemon testDeviceReleaseUnitTest
           gradle --no-daemon assembleDeviceRelease
           ls -l app/build/outputs/apk/device/release/
       - uses: actions/upload-artifact@v4

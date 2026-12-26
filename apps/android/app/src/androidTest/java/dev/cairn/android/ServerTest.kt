@@ -42,6 +42,22 @@ class ServerTest {
             Addons.playit(plugins, app.assets.open("playit.jar"))
             Addons.chunky(plugins, type, version)
         }
+        val hardware = Device.hardware(app)
+        assertTrue("$hardware", hardware.threads > 0 && hardware.totalMb > 1000)
+        Device.describe(app).forEach { Log.i("CairnTest", it) }
+        if (type == "paper") {
+            // Apply a proposal, undo it, apply it again, with the live control on.
+            engine.setChoices(server.id, AutoTune.Choices(AutoTune.Mode.BATTERY, preserveVanilla = false, dynamic = true))
+            val properties = java.io.File(engine.store.game(server.id), "server.properties")
+            val before = properties.readText()
+            val plan = engine.plan(server.id)
+            Log.i("CairnTest", "$plan")
+            engine.apply(server.id, plan)
+            assertTrue(properties.readText() != before)
+            engine.restorePrevious(server.id)
+            assertTrue(properties.readText() == before)
+            engine.apply(server.id, plan)
+        }
         engine.start(server.id)
         waitFor(900, "avvio $type") { engine.state == Engine.State.RUNNING || engine.state == Engine.State.STOPPED }
         assertTrue(engine.error + engine.console().takeLast(30), engine.state == Engine.State.RUNNING)
@@ -54,6 +70,15 @@ class ServerTest {
             engine.command("chunky start")
             waitFor(300, "Chunky non finisce") { engine.console().any { "Task finished" in it } }
         }
+        if (type == "paper") {
+            engine.command("cairnbridge distance 5 4")
+            waitFor(30, "il plugin non cambia le distanze") { engine.console().any { "view=5 simulation=4" in it } }
+        }
+        engine.benchmark("Server vuoto", 30)
+        waitFor(90, "benchmark $type") { engine.measuring == null }
+        val result = engine.results(server.id).first()
+        Log.i("CairnTest", "$result")
+        assertTrue("$result", result.samples >= 3 && result.tickAverage != null && result.tickP95 != null)
         engine.backup(server.id)
         assertTrue(Backups.list(engine.store.backups(server.id)).isNotEmpty())
         engine.stop()

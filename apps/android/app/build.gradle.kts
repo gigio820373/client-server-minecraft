@@ -12,8 +12,8 @@ android {
         minSdk = 26
         // 28 on purpose: from 29 Android forbids running programs (Java) unpacked by the app.
         targetSdk = 28
-        versionCode = 4
-        versionName = "0.4.0-beta"
+        versionCode = 5
+        versionName = "0.5.0-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // "device" is the one app for every phone and tablet; "x64" only serves the emulator tests.
@@ -56,6 +56,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.tukaani:xz:1.10")
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

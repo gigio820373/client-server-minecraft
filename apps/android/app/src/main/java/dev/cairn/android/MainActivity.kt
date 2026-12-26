@@ -225,7 +225,7 @@ private fun Status(state: Engine.State, more: String = "") {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(options: List<String>, chosen: String, onPick: (String) -> Unit) = FlowRow {
+fun Chips(options: List<String>, chosen: String, onPick: (String) -> Unit) = FlowRow {
     options.forEach { FilterChip(it == chosen, { onPick(it) }, { Text(it) }, Modifier.padding(end = 6.dp)) }
 }
 
@@ -396,7 +396,7 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
         TextButton({ engine.store.setProperties(id, mapOf("server-port" to "$next")); engine.error = null; engine.refresh() }) { Text("Usa la porta $next") }
     }
     val tabs = listOfNotNull(
-        "console" to "Console", "amici" to "Amici", "backup" to "Backup", "mod" to "Mod", "file" to "File",
+        "console" to "Console", "prestazioni" to "Prestazioni", "amici" to "Amici", "backup" to "Backup", "mod" to "Mod", "file" to "File",
         if (Providers.plugins(server.type)) "aiutante" to "Aiutante" else null, "opzioni" to "Opzioni",
     )
     ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }, edgePadding = 0.dp) {
@@ -404,6 +404,7 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
     }
     Note(
         when (tab) {
+            "prestazioni" -> "Auto-Tuner: adatta il server al dispositivo e misura come va."
             "console" -> "Cosa scrive il server. Quando compare \"Done\" è pronto."
             "amici" -> "Per far entrare i tuoi amici: ammetti i nomi, poi scegli come si collegano."
             "backup" -> "Copie del mondo, per tornare indietro se qualcosa va storto."
@@ -415,6 +416,7 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
     )
     when (tab) {
         "console" -> ConsoleTab(engine, mine, tick)
+        "prestazioni" -> AutoTuneTab(engine, server, tick, stopped, running)
         "aiutante" -> HelperTab(engine, server, stopped)
         "amici" -> Friends(engine, server, tick, mine, running, stopped)
         "backup" -> BackupTab(engine, server, tick, stopped)
@@ -654,7 +656,6 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
     val folder = Addons.folder(server, engine.store.game(server.id))
     val chunky = remember(tick) { File(folder, "Chunky.jar").exists() }
     var sure by remember { mutableStateOf(false) }
-    var applied by remember { mutableStateOf("") }
     val context = LocalContext.current
     val pickWorld = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) engine.importWorld(server.id) { context.contentResolver.openInputStream(uri)!! }
@@ -668,18 +669,6 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
         Note("Memoria: $memory MB (consigliata ${engine.suggestedMemoryMb()})")
         Slider(memory.toFloat(), { memory = (it.toInt() / 128) * 128 }, valueRange = 512f..maxOf(1024f, engine.totalMemoryMb() * 0.6f),
             enabled = stopped, onValueChangeFinished = { engine.store.save(server.copy(memoryMb = memory)) })
-        Box1 {
-            Text("Ottimizza", fontWeight = FontWeight.Bold)
-            Note("Cambia distanze, giocatori, animali e memoria. Consigliato: ${engine.tier().label}. A server spento.")
-            Chips(Tune.Tier.entries.map { it.label }, "") { label ->
-                if (stopped) {
-                    engine.optimize(server, Tune.Tier.entries.first { it.label == label })
-                    applied = label
-                } else applied = ""
-            }
-            if (!stopped) Note("Prima ferma il server: ora non cambio nulla.")
-            else if (applied.isNotEmpty()) Note("Fatto ✓ Applicato il profilo $applied.")
-        }
         if (server.type != "vanilla") Box1 {
             Text("Pre-genera il mondo", fontWeight = FontWeight.Bold)
             Note("È la cosa che toglie più scatti: il mondo viene creato prima, per 1000 blocchi attorno all'inizio. Fallo una volta, in carica.")
