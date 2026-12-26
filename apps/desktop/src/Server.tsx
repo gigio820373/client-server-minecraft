@@ -107,7 +107,6 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
 
   const server = instance.server;
   const modded = !!server && ["fabric", "quilt", "forge", "neoforge"].includes(server.provider);
-  const address = server ? `${server.lan ? "rete locale" : "127.0.0.1"}:${server.port}` : "";
   const state = STATES[instance.state];
 
   const tabs: [Panel, string, IconName, boolean][] = [
@@ -144,15 +143,15 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
               </span>
               <button
                 className="inline-flex shrink-0 items-center gap-1 hover:text-ink"
-                title="Copia l'indirizzo per entrare da questo computer"
+                title="Copia l'indirizzo per entrare da questo computer. Per gli amici vai nella scheda Amici."
                 onClick={() => {
-                  void navigator.clipboard.writeText(`127.0.0.1:${server.port}`);
+                  void navigator.clipboard.writeText(`localhost:${server.port}`);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
               >
                 <Icon name="copy" size={12} />
-                {copied ? "Copiato" : address}
+                {copied ? "Copiato" : `da questo PC: localhost:${server.port}`}
               </button>
             </p>
           )}

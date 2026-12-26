@@ -164,6 +164,7 @@ function Playit({ status, version, busy, address, setAddress, save, recheck, sta
   save: (value: string) => void;
   recheck: () => void;
 }) {
+  const [checked, setChecked] = useState(false);
   const kind = addressKind(address);
   const saved = status.address && addressKind(status.address) === "ok" ? status.address : null;
   const { installed, running } = status.playit;
@@ -185,7 +186,17 @@ function Playit({ status, version, busy, address, setAddress, save, recheck, sta
                 Scarica playit
               </Open>
             )}
-            <button className="button" onClick={recheck}>Ricontrolla</button>
+            <button
+              className="button"
+              onClick={() => {
+                recheck();
+                // The answer is often the same as before: say that the press was heard.
+                setChecked(true);
+                setTimeout(() => setChecked(false), 2000);
+              }}
+            >
+              {checked ? "✔ Controllato" : "Ricontrolla"}
+            </button>
           </div>
         </Step>
         <Step number={2} title="Collega il computer al tuo account playit">
