@@ -1,0 +1,59 @@
+# Tests and builds Windows from its working branch. Nothing is published: the
+# installer is an artifact of the run, not signed, kept for two weeks.
+name: windows
+on:
+  push:
+    branches: ["private/windows-*"]
+    paths-ignore: ["docs/**", "**.md", "apps/android/**", "apps/ios/**", "apps/macos/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run still going.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      # Tauri embeds the built interface, so it must exist before any cargo step.
+      - name: Interface
+        working-directory: apps/desktop
+        run: npm ci && npm test && npm run build
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo build --locked --workspace
+      - run: cargo test --locked --workspace
+      - name: Engine
+        run: cargo build --locked --release -p cairn-daemon -p cairn-cli -p cairn-shim
+      - name: Installer
+        shell: bash
+        run: |
+          mkdir -p apps/desktop/src-tauri/binaries
+          for name in cairnd cairn cairn-shim; do
+            cp "target/release/$name.exe" "apps/desktop/src-tauri/binaries/$name-x86_64-pc-windows-msvc.exe"
+          done
+          cd apps/desktop && npm run tauri build -- --config src-tauri/installer.conf.json
+      - name: Checksum
+        shell: bash
+        run: cd target/release/bundle/nsis && sha256sum *.exe | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cairn-windows-x64-unsigned
+          path: target/release/bundle/nsis/*
+          if-no-files-found: error
+          retention-days: 14
