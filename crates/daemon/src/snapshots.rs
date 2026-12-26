@@ -135,6 +135,24 @@ fn files_below(home: &Path, skipped: &dyn Fn(&str, bool) -> bool) -> Result<BTre
     Ok(found)
 }
 
+/// The name appears only once the contents are on the disk: after a power
+/// failure the file is whole or not there.
+fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut partial = path.as_os_str().to_owned();
+    partial.push(".partial");
+    let mut file = fs::File::create(&partial)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(partial, path)
+}
+
+/// Somebody else has the file open for a moment (on Windows, codes 32 and 33).
+fn is_held(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::PermissionDenied
+        || (cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)))
+}
+
 /// Moves a file, creating the folders it needs. Virus scanners and indexers may
 /// hold a file for a moment on Windows.
 fn relocate(from: &Path, to: &Path) -> io::Result<()> {
@@ -144,7 +162,7 @@ fn relocate(from: &Path, to: &Path) -> io::Result<()> {
     let mut attempt = 1;
     loop {
         match fs::rename(from, to) {
-            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && attempt < 10 => {
+            Err(e) if is_held(&e) && attempt < 20 => {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 attempt += 1;
             }
@@ -267,9 +285,7 @@ impl Snapshots {
         let info = Info { id, created_at: now(), kind, note: note.to_owned(), files, bytes, new_bytes };
         let manifest = Manifest { info, entries };
         // The index is written last: an interrupted backup is never listed.
-        let partial = manifest_path.with_extension("tmp");
-        fs::write(&partial, serde_json::to_vec(&manifest)?)?;
-        fs::rename(partial, manifest_path)?;
+        write_whole(&manifest_path, &serde_json::to_vec(&manifest)?)?;
         Ok(manifest.info)
     }
 
@@ -300,9 +316,7 @@ impl Snapshots {
 
         let names: Vec<&String> = manifest.entries.keys().collect();
         let journal = self.root.join(JOURNAL);
-        let partial = journal.with_extension("journal.tmp");
-        fs::write(&partial, serde_json::to_vec(&names)?)?;
-        fs::rename(partial, &journal)?;
+        write_whole(&journal, &serde_json::to_vec(&names)?)?;
         if let Err(error) = self.swap(home, &names) {
             return Err(match self.recover(home) {
                 Ok(()) => {
@@ -511,6 +525,22 @@ mod tests {
         assert_eq!(fs::read_dir(temp.0.join("store/blobs")).unwrap().count(), 2);
         store.restore(&home, "a0", &plenty, &|_, _| {}).unwrap();
         assert!(store.delete("../a0").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_held_for_a_moment_does_not_stop_a_move() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let temp = Temp::new("held");
+        put(&temp.0, "a", "x");
+        let held = fs::File::options().read(true).share_mode(0).open(temp.0.join("a")).unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            drop(held);
+        });
+        relocate(&temp.0.join("a"), &temp.0.join("b")).unwrap();
+        release.join().unwrap();
+        assert_eq!(get(&temp.0, "b").as_deref(), Some("x"));
     }
 
     /// A folder where the backup has a file: the swap fails after it began.

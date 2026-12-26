@@ -293,6 +293,13 @@ impl Manager {
                     series.push(*sample);
                 }
                 let log = self.home(&id).join("console.log");
+                if !std::mem::replace(&mut series.caught_up, true) {
+                    // An engine that restarts finds "Done" and who joined there.
+                    let earlier = std::fs::read(cairn_platform::previous_log(&log)).unwrap_or_default();
+                    let lines: Vec<String> =
+                        String::from_utf8_lossy(&earlier).lines().map(str::to_owned).collect();
+                    series.read_console(&lines);
+                }
                 let (lines, next) = crate::instances::read_lines(&log, series.log_offset)?;
                 let ticks = series.ticks_read;
                 series.read_console(&lines);

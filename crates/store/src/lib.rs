@@ -27,6 +27,7 @@ fn copy_to(db: &Connection, target: &Path) -> Result<()> {
         _ => {}
     }
     db.execute("VACUUM INTO ?1", [partial.to_str().context("the data folder is not valid Unicode")?])?;
+    sync(&partial)?;
     fs::rename(partial, target)?;
     Ok(())
 }
@@ -79,12 +80,12 @@ fn is_damage(error: &rusqlite::Error) -> bool {
     matches!(error.sqlite_error_code(), Some(DatabaseCorrupt | NotADatabase))
 }
 
-/// Moves the database out of the way together with its journal.
+/// Moves the database out of the way together with its journal, which must not
+/// be replayed over the copy that takes its place.
 fn set_aside(path: &Path) -> io::Result<PathBuf> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let kept_as = beside(path, &format!(".damaged-{now}"));
-    fs::rename(path, &kept_as)?;
-    for suffix in ["-wal", "-shm"] {
+    for suffix in ["-wal", "-shm", ""] {
         match fs::rename(beside(path, suffix), beside(&kept_as, suffix)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
             _ => {}
@@ -93,24 +94,44 @@ fn set_aside(path: &Path) -> io::Result<PathBuf> {
     Ok(kept_as)
 }
 
+/// Puts the last good copy in place, whole or not at all.
+fn bring_back(copy: &Path, path: &Path) -> Result<()> {
+    let partial = beside(path, ".tmp");
+    fs::copy(copy, &partial)?;
+    sync(&partial)?;
+    fs::rename(partial, path)?;
+    Ok(())
+}
+
+fn sync(path: &Path) -> io::Result<()> {
+    fs::File::options().write(true).open(path)?.sync_all()
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
-        let mut damaged = None;
-        let db = match connect(path) {
-            Ok(db) => db,
-            Err(e) if is_damage(&e) => {
-                let kept_as = set_aside(path).with_context(|| format!("setting aside {}", path.display()))?;
-                let copy = beside(path, COPY);
-                // SQLite would create a missing file and call it fine.
-                let copy_used = copy.is_file() && connect(&copy).is_ok();
-                if copy_used {
-                    fs::copy(&copy, path)?;
-                }
-                damaged = Some(Damaged { kept_as, copy_used });
-                connect(path).with_context(|| format!("opening {}", path.display()))?
-            }
-            Err(e) => return Err(e).with_context(|| format!("opening {}", path.display())),
+        let copy = beside(path, COPY);
+        // SQLite would create a missing file and call it fine.
+        let copy_is_good = || copy.is_file() && connect(&copy).is_ok();
+        // Gone or empty is a new installation only when there is no copy: it is
+        // also what a power failure leaves while the copy is coming back.
+        let blank = fs::metadata(path).map_or(true, |m| m.len() == 0);
+        let failure = if blank { None } else { connect(path).err() };
+        let lost = match &failure {
+            Some(e) => is_damage(e),
+            None => blank && copy_is_good(),
         };
+        let mut damaged = None;
+        if lost {
+            let kept_as = set_aside(path).with_context(|| format!("setting aside {}", path.display()))?;
+            let copy_used = copy_is_good();
+            if copy_used {
+                bring_back(&copy, path)?;
+            }
+            damaged = Some(Damaged { kept_as, copy_used });
+        } else if let Some(e) = failure {
+            return Err(e).with_context(|| format!("opening {}", path.display()));
+        }
+        let db = connect(path).with_context(|| format!("opening {}", path.display()))?;
         let version: u32 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
         if (1..MIGRATIONS.len()).contains(&(version as usize)) {
             // The way back, should an update go wrong.
@@ -194,11 +215,14 @@ impl Store {
         Ok(())
     }
 
-    /// Points a server at another Java; everything else stays.
-    pub fn set_java(&self, id: &str, program: &str, server: &cairn_core::ServerInfo) -> Result<()> {
+    /// Points a server at another Java. Read again here: the rest may have
+    /// changed while that Java was being downloaded.
+    pub fn set_java(&self, id: &str, program: &str, java_id: &str) -> Result<()> {
+        let mut server = self.get(id)?.and_then(|spec| spec.server).context("no such instance")?;
+        server.java_id = java_id.to_owned();
         self.db.execute(
             "UPDATE instance SET program = ?2, server_json = ?3 WHERE id = ?1",
-            params![id, program, serde_json::to_string(server)?],
+            params![id, program, serde_json::to_string(&server)?],
         )?;
         self.keep_copy();
         Ok(())
@@ -353,6 +377,28 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// What a power failure leaves while the copy is coming back.
+    #[test]
+    fn a_missing_or_empty_database_never_replaces_the_copy() {
+        for empty in [false, true] {
+            let dir = folder(&format!("blank{empty}"));
+            let path = dir.join("cairn.db");
+            let store = Store::open(&path).unwrap();
+            store.insert(&sample()).unwrap();
+            drop(store);
+            fs::remove_file(&path).unwrap();
+            if empty {
+                fs::write(&path, "").unwrap();
+            }
+            for first in [true, false] {
+                let store = Store::open(&path).unwrap();
+                assert_eq!(store.list().unwrap().len(), 1);
+                assert_eq!(store.damaged.is_some(), first);
+            }
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
     #[test]
     fn without_a_copy_the_damaged_file_is_kept_and_cairn_opens() {
         let dir = folder("nocopy");
@@ -390,7 +436,7 @@ mod tests {
         let clash = InstanceSpec { id: "b".into(), name: "survival".into(), ..spec.clone() };
         assert!(store.insert(&clash).is_err());
         let server = cairn_core::ServerInfo { java_id: "temurin-26".into(), ..spec.server.clone().unwrap() };
-        store.set_java("a", "java26", &server).unwrap();
+        store.set_java("a", "java26", "temurin-26").unwrap();
         let moved = store.get("a").unwrap().unwrap();
         assert_eq!((moved.program.as_str(), moved.server), ("java26", Some(server)));
         assert_eq!(moved.args, spec.args);

@@ -1,7 +1,7 @@
 //! Authenticated connection to `cairnd`, shared by the CLI and the desktop app.
 
 use anyhow::{bail, Context, Result};
-use cairn_platform::{rotate_log, AppDirs, IpcStream};
+use cairn_platform::{rotate_log, IpcStream};
 use cairn_protocol::rpc::*;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
@@ -82,21 +82,22 @@ fn is_older(running: &str, ours: &str) -> bool {
 /// After an update the engine of the previous version may still be running. The
 /// servers belong to their supervisors, so replacing it does not touch them.
 /// Returns true once it is gone.
-async fn retire_older(mut client: Client, client_name: &str, data: &AppDirs) -> Result<bool> {
+async fn retire_older(mut client: Client) -> Result<bool> {
     let info = client.call("system.info", Value::Null).await?;
     if !is_older(info["version"].as_str().unwrap_or_default(), env!("CARGO_PKG_VERSION")) {
         return Ok(false);
     }
+    let pid = info["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok()).context("no engine pid")?;
     client.call("system.shutdown", json!({ "detach": true })).await?;
     drop(client);
-    // It finishes a backup or a restore first.
+    // The process, not its lock: 0.6.0 lets go of the lock while a restore is
+    // still writing files.
+    let platform = cairn_host::adapter();
     for _ in 0..600 {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        let gone = Client::connect(client_name).await.is_err();
-        let free = std::fs::File::options().write(true).open(data.run().join("daemon.lock"));
-        if gone && free.is_ok_and(|lock| lock.try_lock().is_ok()) {
+        if !platform.is_running(pid) {
             return Ok(true);
         }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
     bail!("il motore della versione precedente sta ancora lavorando: riprova tra qualche minuto")
 }
@@ -107,7 +108,7 @@ pub async fn ensure_daemon(client_name: &str) -> Result<bool> {
     let platform = cairn_host::adapter();
     let dirs = platform.dirs()?;
     if let Ok(client) = Client::connect(client_name).await {
-        if !retire_older(client, client_name, &dirs).await? {
+        if !retire_older(client).await? {
             return Ok(false);
         }
     }

@@ -109,6 +109,11 @@ impl PlatformAdapter for MacosAdapter {
         process::spawn_detached(program, args, log)
     }
 
+    fn is_running(&self, pid: u32) -> bool {
+        // SAFETY: signal 0 only asks whether the process exists.
+        i32::try_from(pid).is_ok_and(|pid| pid > 0 && unsafe { libc::kill(pid, 0) } == 0)
+    }
+
     fn kill_orphan(&self, identity: ProcessIdentity) -> io::Result<bool> {
         process::kill_orphan(identity)
     }
