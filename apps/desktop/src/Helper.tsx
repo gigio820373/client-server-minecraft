@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { rpc } from "./api";
+import HelperSettings from "./HelperSettings";
 import type { Instance } from "./types";
 
 export default function Helper({ instance }: { instance: Instance }) {
@@ -41,10 +42,11 @@ export default function Helper({ instance }: { instance: Instance }) {
         </label>
       )}
       <p className="text-xs text-dim">
-        In gioco ogni giocatore scrive <code>/bot</code> per chiamare il suo aiutante e aprire il menu. Cura orto e
-        animali, taglia legna, scava i minerali in vista, pesca, usa fornaci e casse, mette torce, costruisce oggetti, mette i lavori in coda, difende e consiglia
-        cosa fare. Rispetta i permessi del proprietario. La prima volta riavvia il server.
+        In gioco ogni giocatore scrive <code>/bot</code> per chiamare il suo aiutante e aprire il menu. Coltiva, alleva,
+        raccoglie materiali, scava e costruisce con anteprima e conferma, usa fornaci e casse, crea oggetti, difende e
+        consiglia cosa fare. Rispetta i permessi del proprietario. La prima volta riavvia il server.
       </p>
+      {status?.enabled && <HelperSettings instanceId={id} />}
       {error && <p className="text-rust">{error}</p>}
     </section>
   );

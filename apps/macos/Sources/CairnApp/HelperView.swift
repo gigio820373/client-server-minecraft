@@ -17,7 +17,7 @@ struct HelperView: View {
                 } else if status != nil {
                     Text("Serve un server Paper o Purpur.").foregroundStyle(.secondary)
                 }
-                Text("In gioco ogni giocatore scrive /bot per chiamare il suo aiutante e aprire il menu. Cura orto e animali, taglia legna, scava i minerali in vista, pesca, usa fornaci e casse, mette torce, costruisce oggetti, mette i lavori in coda, difende e consiglia cosa fare. Rispetta i permessi del proprietario. La prima volta riavvia il server.")
+                Text("In gioco ogni giocatore scrive /bot per chiamare il suo aiutante e aprire il menu. Coltiva, alleva, raccoglie materiali, scava e costruisce con anteprima e conferma, usa fornaci e casse, crea oggetti, difende e consiglia cosa fare. Le impostazioni sono in plugins/CairnBridge/config.yml, nella scheda dei file. Rispetta i permessi del proprietario. La prima volta riavvia il server.")
                     .font(.callout).foregroundStyle(.secondary)
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }

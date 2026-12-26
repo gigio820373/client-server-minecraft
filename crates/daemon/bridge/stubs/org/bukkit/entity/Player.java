@@ -1,2 +1,2 @@
-package org.bukkit.entity; public interface Player extends HumanEntity, org.bukkit.command.CommandSender { java.util.UUID getUniqueId(); void kickPlayer(String message); String getName(); boolean isOp();
+package org.bukkit.entity; public interface Player extends HumanEntity, org.bukkit.command.CommandSender { java.util.UUID getUniqueId(); void kickPlayer(String message); String getName(); boolean isOp(); void spawnParticle(org.bukkit.Particle particle, org.bukkit.Location at, int count, double dx, double dy, double dz, double speed);
   int getFoodLevel(); int getLevel(); void closeInventory(); org.bukkit.inventory.InventoryView openInventory(org.bukkit.inventory.Inventory i); org.bukkit.inventory.PlayerInventory getInventory(); }

@@ -2,6 +2,7 @@ package dev.cairn.bridge;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.bukkit.Location;
@@ -12,6 +13,7 @@ import org.bukkit.inventory.Inventory;
 /** What one helper carries and what it is doing. */
 final class Helper {
     static final int ROOM = 27;
+    static final List<String> ACTIVITIES = List.of("orto", "raccogli", "animali", "cucina", "legna", "cassa");
 
     WanderingTrader body;
     final Inventory bag;
@@ -21,6 +23,9 @@ final class Helper {
     Location anchor;
     /** Set by the player with "casa". */
     Location home;
+    /** Where "vai" leads and where the owner last died. */
+    Location goal;
+    Location death;
     Block target;
     int patience;
     int rest;
@@ -29,12 +34,28 @@ final class Helper {
     int step;
     int fishing;
     int warned;
+    /** Half seconds lived, for things done now and then. */
+    int beat;
     String lastSaid = "";
     String saved = "";
     final Set<Block> skipped = new HashSet<>();
     final Plan plan = new Plan();
-    /** Chests and furnaces the owner gave to the helper; empty means the closest ones. */
+    /** Chests and furnaces the owner gave to the helper. */
     final List<Location> assigned = new ArrayList<>();
+    final Set<String> activities = new LinkedHashSet<>(List.of("orto", "raccogli", "animali", "cucina", "cassa"));
+    boolean defending = true;
+    /** The two corners being chosen, and the field once given. */
+    Location corner1;
+    Location corner2;
+    Location field1;
+    Location field2;
+    /** A dig or build: shown first, carried out after "conferma". */
+    Builder.Job job;
+    boolean confirmed;
+    /** What the last build put down, so that it can be undone. */
+    final List<Builder.Placed> built = new ArrayList<>();
+    final Rules.Progress progress = new Rules.Progress(16);
+    int retries;
     /** The job in progress, when it has an end. */
     Plan.Step current;
     boolean paused;
@@ -61,6 +82,9 @@ final class Helper {
         queued = false;
         paused = false;
         idle = 0;
+        confirmed = false;
+        retries = 0;
+        progress.reset();
         skipped.clear();
         body.getPathfinder().stopPathfinding();
     }

@@ -1,1 +1,1 @@
-package org.bukkit; public interface Tag<T extends Keyed> { Tag<Material> LOGS = null; Tag<Material> LEAVES = null; boolean isTagged(T item); }
+package org.bukkit; public interface Tag<T extends Keyed> { Tag<Material> LOGS = null; Tag<Material> LEAVES = null; Tag<Material> MINEABLE_PICKAXE = null; Tag<Material> MINEABLE_SHOVEL = null; Tag<Material> MINEABLE_AXE = null; boolean isTagged(T item); }

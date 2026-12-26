@@ -23,6 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.WanderingTrader;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -34,16 +35,21 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** One helper for each player who asks: a character the server itself moves. */
 final class Helpers implements Listener {
-    private static final String USAGE = "/bot (apre il menu) oppure /bot segui, fermo, guardia, orto, legna, "
-            + "miniera, animali, raccogli, pesca, cucina, torce, cassa, prendi, tutto, casa, torna, vieni, zaino, "
-            + "dammi, stato, consiglio, nome <nome>, off. Con una quantità: /bot legna 32, /bot crea torcia 16. "
-            + "Coda: /bot coda legna 64, poi /bot coda cassa. Anche: pausa, riprendi, annulla, ordina, assegna, "
-            + "dimentica";
+    private static final String USAGE = String.join("\n",
+            "/bot apre il menu. Comandi:",
+            "segui, fermo, vieni, guardia, casa, torna, vai x y z",
+            "orto, legna, miniera, pietra, sabbia, ghiaia, argilla, canne, foglie, animali, raccogli, pesca",
+            "cucina, torce, cassa, prendi, recupera, tutto (attiva/disattiva nome)",
+            "con quantità: legna 32, crea torcia 16; coda legna 64; pausa, riprendi, annulla",
+            "punto1, punto2, poi campo, scava o costruisci [blocco]; galleria N; scala blocco N; ponte blocco N",
+            "conferma, disfa; zaino, dammi, ordina, assegna, dimentica, stato, difesa on/off, nome, off");
 
     private final JavaPlugin plugin;
     private final Work work = new Work();
     private final Map<UUID, Helper> helpers = new HashMap<>();
     private final File file;
+    private final File settingsFile;
+    private long settingsRead = -1;
     private boolean allowed;
     private int ticks;
 
@@ -51,7 +57,23 @@ final class Helpers implements Listener {
         this.plugin = plugin;
         this.allowed = allowed;
         this.file = new File(plugin.getDataFolder(), "aiutanti.yml");
-        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 10L);
+        this.settingsFile = new File(plugin.getDataFolder(), "config.yml");
+        reload();
+        // Every tick, but each helper only on one in ten: the work is spread out.
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
+    }
+
+    private void reload() {
+        if (settingsFile.exists() && settingsFile.lastModified() == settingsRead) {
+            return;
+        }
+        Settings read = Settings.read(settingsFile);
+        if (read == null) {
+            plugin.getLogger().warning("config.yml of the helpers unreadable: keeping the previous settings");
+        } else {
+            work.settings = read;
+        }
+        settingsRead = settingsFile.lastModified();
     }
 
     void allow(boolean yes) {
@@ -73,6 +95,14 @@ final class Helpers implements Listener {
         args = Plan.normalize(args);
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         Helper helper = helpers.get(player.getUniqueId());
+        if (word.equals("ferma")) {
+            stopOther(player, args);
+            return;
+        }
+        if (work.settings.forbidden.contains(word)) {
+            player.sendMessage("Su questo server quel comando è vietato.");
+            return;
+        }
         if (word.equals("off")) {
             if (helper != null) {
                 work.say(helper, player, "Ciao! Zaino e casa restano salvati.");
@@ -84,12 +114,13 @@ final class Helpers implements Listener {
         if (helper == null) {
             // Any command calls the helper.
             helper = call(player);
-            if (word.equals("on") || word.isEmpty()) {
+            if (helper == null || word.equals("on") || word.isEmpty()) {
                 return;
             }
         }
         switch (word) {
-            case "", "menu" -> Menu.open(player);
+            case "", "menu" -> Menu.open(player, "", helper);
+            case "pagina" -> Menu.open(player, args.length > 1 ? args[1] : "", helper);
             case "on" -> work.say(helper, player, "Ci sono già.");
             case "aiuto" -> player.sendMessage(USAGE);
             case "zaino" -> player.openInventory(helper.bag);
@@ -98,8 +129,10 @@ final class Helpers implements Listener {
             case "consiglio" -> player.sendMessage("[" + helper.name + "] " + Advice.next(player));
             case "vieni" -> {
                 helper.body.teleport(player.getLocation());
+                helper.job = null;
                 helper.begin(Order.SEGUI);
             }
+            case "vai" -> travel(helper, player, args);
             case "casa" -> {
                 helper.home = player.getLocation();
                 save(player.getUniqueId(), helper, true);
@@ -115,6 +148,7 @@ final class Helpers implements Listener {
             case "riprendi" -> resume(helper, player);
             case "annulla" -> {
                 helper.plan.clear();
+                helper.job = null;
                 helper.begin(Order.SEGUI);
                 save(player.getUniqueId(), helper, true);
                 work.say(helper, player, "Annullato tutto. Ti seguo.");
@@ -130,33 +164,254 @@ final class Helpers implements Listener {
                 save(player.getUniqueId(), helper, true);
                 work.say(helper, player, "Non ho più casse o fornaci assegnate.");
             }
+            case "punto1", "punto2" -> corner(helper, player, word);
+            case "campo" -> field(helper, player, args);
+            case "scava" -> planDig(helper, player);
+            case "costruisci" -> planBuild(helper, player, args);
+            case "galleria" -> planTunnel(helper, player, args);
+            case "scala", "ponte" -> planRun(helper, player, word, args);
+            case "conferma" -> confirm(helper, player);
+            case "attiva", "disattiva" -> toggle(helper, player, word, args);
+            case "difesa" -> {
+                helper.defending = args.length < 2 || !args[1].equalsIgnoreCase("off");
+                save(player.getUniqueId(), helper, true);
+                work.say(helper, player, helper.defending ? "Difesa accesa." : "Difesa spenta.");
+            }
             default -> start(helper, player, word, args);
         }
     }
 
-    private void start(Helper helper, Player player, String word, String[] args) {
-        if (word.equals("crea") && args.length < 2) {
-            Menu.recipes(player);
+    /** For operators: stops someone else's helper without seeing into its bag. */
+    private void stopOther(Player admin, String[] args) {
+        if (!admin.isOp()) {
+            admin.sendMessage("Serve essere amministratore.");
             return;
         }
-        for (Order order : Order.values()) {
-            if (!order.word().equals(word)) {
-                continue;
-            }
-            Plan.Step step = Plan.read(String.join(" ", args));
-            if (step == null && args.length > 1) {
-                player.sendMessage(USAGE);
+        Player other = args.length == 2 ? Bukkit.getPlayerExact(args[1]) : null;
+        Helper helper = other == null ? null : helpers.get(other.getUniqueId());
+        if (helper == null) {
+            admin.sendMessage("Scrivi /bot ferma NOME di un giocatore con l'aiutante.");
+            return;
+        }
+        helper.plan.clear();
+        helper.job = null;
+        helper.begin(Order.FERMO);
+        work.say(helper, other, "Un amministratore mi ha fermato.");
+        admin.sendMessage("Fermato.");
+    }
+
+    private void travel(Helper helper, Player player, String[] args) {
+        if (args.length != 4 || !args[1].matches("-?[0-9]{1,8}") || !args[2].matches("-?[0-9]{1,4}")
+                || !args[3].matches("-?[0-9]{1,8}")) {
+            player.sendMessage("Scrivi /bot vai x y z");
+            return;
+        }
+        Location goal = new Location(player.getWorld(), Integer.parseInt(args[1]) + 0.5, Integer.parseInt(args[2]),
+                Integer.parseInt(args[3]) + 0.5);
+        if (!player.getWorld().equals(helper.body.getWorld()) || goal.distance(helper.body.getLocation()) > 200
+                || !goal.getWorld().isChunkLoaded(goal.getBlockX() >> 4, goal.getBlockZ() >> 4)) {
+            player.sendMessage("Posso andare fino a 200 blocchi, in una zona caricata.");
+            return;
+        }
+        helper.plan.clear();
+        helper.job = null;
+        helper.begin(Order.VAI);
+        helper.goal = goal;
+        work.say(helper, player, Order.VAI.answer);
+    }
+
+    private void corner(Helper helper, Player player, String which) {
+        Block block = player.getTargetBlockExact(30);
+        if (block == null) {
+            player.sendMessage("Guarda un blocco e ripeti.");
+            return;
+        }
+        if (which.equals("punto1")) {
+            helper.corner1 = block.getLocation();
+        } else {
+            helper.corner2 = block.getLocation();
+        }
+        work.say(helper, player, which + ": " + block.getX() + " " + block.getY() + " " + block.getZ());
+        helper.lastSaid = "";
+    }
+
+    /** The two corners as a box, or null after saying why not. */
+    private Area.Box chosen(Helper helper, Player player) {
+        if (helper.corner1 == null || helper.corner2 == null
+                || !player.getWorld().equals(helper.corner1.getWorld())
+                || !player.getWorld().equals(helper.corner2.getWorld())) {
+            player.sendMessage("Prima scegli gli angoli: /bot punto1 e /bot punto2 guardando i blocchi.");
+            return null;
+        }
+        return Area.Box.of(Builder.spot(helper.corner1), Builder.spot(helper.corner2));
+    }
+
+    private void field(Helper helper, Player player, String[] args) {
+        if (args.length > 1 && args[1].equalsIgnoreCase("togli")) {
+            helper.field1 = null;
+            helper.field2 = null;
+            save(player.getUniqueId(), helper, true);
+            work.say(helper, player, "Non ho più un campo fisso.");
+            return;
+        }
+        Area.Box box = chosen(helper, player);
+        if (box == null) {
+            return;
+        }
+        if (box.volume() > 4096) {
+            player.sendMessage("Campo troppo grande.");
+            return;
+        }
+        helper.field1 = helper.corner1;
+        helper.field2 = helper.corner2;
+        save(player.getUniqueId(), helper, true);
+        work.say(helper, player, "Questo è il campo: lavoro solo lì. Con la zappa zappo la terra vicino all'acqua.");
+    }
+
+    private void propose(Helper helper, Player player, List<Area.Spot> spots, org.bukkit.Material material) {
+        if (!work.settings.building) {
+            player.sendMessage("Su questo server scavo e costruzione sono spenti.");
+            return;
+        }
+        if (spots.size() > work.settings.maxBlocks) {
+            player.sendMessage("Troppo grande: " + spots.size() + " blocchi, il massimo è " + work.settings.maxBlocks);
+            return;
+        }
+        helper.plan.clear();
+        helper.begin(Order.FERMO);
+        helper.job = new Builder.Job(player.getWorld(), spots, material, player.getFacing());
+        work.builder.preview(helper, player);
+        String what = material == null ? "Scavo" : "Metto " + material.name().toLowerCase(Locale.ROOT) + " in";
+        work.say(helper, player, what + " fino a " + spots.size()
+                + " blocchi, dove vedi le luci. /bot conferma oppure /bot annulla");
+    }
+
+    private void planDig(Helper helper, Player player) {
+        Area.Box box = chosen(helper, player);
+        if (box != null) {
+            if (box.volume() > work.settings.maxBlocks) {
+                player.sendMessage("Troppo grande: il massimo è " + work.settings.maxBlocks);
                 return;
             }
-            // A new order replaces whatever was queued.
-            helper.plan.clear();
-            helper.begin(order);
-            helper.current = step;
-            work.say(helper, player, order.answer);
-            save(player.getUniqueId(), helper, true);
+            propose(helper, player, box.spots(true), null);
+        }
+    }
+
+    private org.bukkit.Material blockFor(Player player, String word) {
+        org.bukkit.Material material = word == null ? player.getInventory().getItemInMainHand().getType()
+                : Crafter.named(word);
+        if (material == null || material.isAir() || !Builder.usable(material)) {
+            player.sendMessage("Tieni in mano il blocco da usare, o scrivine il nome.");
+            return null;
+        }
+        return material;
+    }
+
+    private void planBuild(Helper helper, Player player, String[] args) {
+        Area.Box box = chosen(helper, player);
+        org.bukkit.Material material = box == null ? null : blockFor(player, args.length > 1 ? args[1] : null);
+        if (material != null) {
+            if (box.volume() > work.settings.maxBlocks) {
+                player.sendMessage("Troppo grande: il massimo è " + work.settings.maxBlocks);
+                return;
+            }
+            propose(helper, player, box.spots(false), material);
+        }
+    }
+
+    private static int number(String[] args, int at, int otherwise, int most) {
+        if (args.length <= at) {
+            return otherwise;
+        }
+        if (!args[at].matches("[0-9]{1,3}")) {
+            return -1;
+        }
+        int value = Integer.parseInt(args[at]);
+        return value >= 1 && value <= most ? value : -1;
+    }
+
+    private void planTunnel(Helper helper, Player player, String[] args) {
+        int length = number(args, 1, 10, 64);
+        int width = number(args, 2, 1, 3);
+        int height = number(args, 3, 2, 4);
+        if (length < 0 || width < 0 || height < 0) {
+            player.sendMessage("Scrivi /bot galleria lunghezza [larghezza] [altezza], per esempio galleria 20 1 2");
             return;
         }
-        player.sendMessage(USAGE);
+        int dx = player.getFacing().getModX();
+        int dz = player.getFacing().getModZ();
+        Area.Spot start = Builder.spot(player.getLocation()).plus(dx, 0, dz);
+        propose(helper, player, Area.tunnel(start, dx, dz, length, width, height), null);
+    }
+
+    /** "scala" goes up in front of the player, "ponte" runs level under its feet. */
+    private void planRun(Helper helper, Player player, String word, String[] args) {
+        int count = number(args, 2, -1, 64);
+        if (args.length != 3 || count < 0) {
+            player.sendMessage("Scrivi /bot " + word + " blocco numero, per esempio " + word + " cobblestone 8");
+            return;
+        }
+        org.bukkit.Material material = blockFor(player, args[1]);
+        if (material == null) {
+            return;
+        }
+        int dx = player.getFacing().getModX();
+        int dz = player.getFacing().getModZ();
+        Area.Spot start = Builder.spot(player.getLocation()).plus(dx, word.equals("scala") ? 0 : -1, dz);
+        propose(helper, player, word.equals("scala") ? Area.stairs(start, dx, dz, count)
+                : Area.line(start, dx, dz, count), material);
+    }
+
+    private void confirm(Helper helper, Player player) {
+        Builder.Job job = helper.job;
+        if (job == null || helper.confirmed) {
+            player.sendMessage("Non c'è niente da confermare.");
+            return;
+        }
+        if (job.material != null) {
+            helper.built.clear();
+        }
+        Order order = job.material == null ? Order.SCAVA : Order.COSTRUISCI;
+        helper.begin(order);
+        helper.confirmed = true;
+        work.say(helper, player, order.answer);
+    }
+
+    private void toggle(Helper helper, Player player, String word, String[] args) {
+        if (args.length != 2 || !Helper.ACTIVITIES.contains(args[1].toLowerCase(Locale.ROOT))) {
+            player.sendMessage("Scrivi /bot " + word + " seguito da: " + String.join(", ", Helper.ACTIVITIES));
+            return;
+        }
+        String activity = args[1].toLowerCase(Locale.ROOT);
+        if (word.equals("attiva")) {
+            helper.activities.add(activity);
+        } else {
+            helper.activities.remove(activity);
+        }
+        save(player.getUniqueId(), helper, true);
+        Menu.open(player, "attività", helper);
+    }
+
+    private void start(Helper helper, Player player, String word, String[] args) {
+        if (word.equals("crea") && args.length < 2) {
+            Menu.open(player, "crafting", helper);
+            return;
+        }
+        Order order = Order.named(word);
+        Plan.Step step = order == null ? null : Plan.read(String.join(" ", args));
+        // These start only from their own commands.
+        if (order == null || step == null && args.length > 1 || order == Order.VAI || order == Order.SCAVA
+                || order == Order.COSTRUISCI) {
+            player.sendMessage(USAGE);
+            return;
+        }
+        // A new order replaces whatever was queued.
+        helper.plan.clear();
+        helper.job = null;
+        helper.begin(order);
+        helper.current = step;
+        work.say(helper, player, order.answer);
+        save(player.getUniqueId(), helper, true);
     }
 
     private void queue(Helper helper, Player player, String[] args) {
@@ -177,7 +432,8 @@ final class Helpers implements Listener {
         }
         work.say(helper, player, "In coda: " + step.text() + ".");
         // Nothing with an end is running: start right away.
-        if (helper.current == null && !helper.paused) {
+        if (helper.current == null && !helper.paused && (helper.order == Order.SEGUI
+                || helper.order == Order.FERMO || helper.order == Order.GUARDIA || helper.order == Order.TUTTO)) {
             work.next(helper, player);
         }
         save(player.getUniqueId(), helper, true);
@@ -186,7 +442,9 @@ final class Helpers implements Listener {
     private void resume(Helper helper, Player player) {
         helper.paused = false;
         helper.lastSaid = "";
-        if (helper.current == null && work.next(helper, player)) {
+        // A paused dig or build goes on; the queue starts only if nothing else was running.
+        if (helper.current == null && (helper.order == Order.SEGUI || helper.order == Order.FERMO)
+                && work.next(helper, player)) {
             return;
         }
         work.say(helper, player, "Riprendo.");
@@ -214,8 +472,14 @@ final class Helpers implements Listener {
         work.say(helper, player, "Assegnata. Di questo tipo userò solo quelle assegnate.");
     }
 
+    /** Null if there is no room for one more. */
     private Helper call(Player player) {
         UUID id = player.getUniqueId();
+        reload();
+        if (helpers.size() >= work.settings.maxHelpers) {
+            player.sendMessage("Ci sono già tutti gli aiutanti che questo server permette.");
+            return null;
+        }
         Helper helper = new Helper(Bukkit.createInventory(null, Helper.ROOM, "Zaino"),
                 "Aiutante di " + player.getName());
         load(id, helper);
@@ -253,6 +517,9 @@ final class Helpers implements Listener {
         body.setInvulnerable(true);
         body.setCollidable(false);
         body.setDespawnDelay(0);
+        body.getPathfinder().setCanOpenDoors(true);
+        body.getPathfinder().setCanPassDoors(true);
+        body.getPathfinder().setCanFloat(true);
         helper.body = body;
         if (helper.anchor == null) {
             helper.anchor = owner.getLocation();
@@ -261,26 +528,31 @@ final class Helpers implements Listener {
 
     private void tick() {
         ticks++;
+        if (ticks % 100 == 0) {
+            reload();
+        }
+        int place = 0;
         for (Map.Entry<UUID, Helper> entry : new ArrayList<>(helpers.entrySet())) {
             Player owner = Bukkit.getPlayer(entry.getKey());
             Helper helper = entry.getValue();
-            if (owner == null) {
+            if (owner == null || (ticks + place++) % 10 != 0) {
                 continue;
             }
+            helper.beat++;
             try {
                 if (!helper.body.isValid()) {
                     spawn(helper, owner);
                 }
-                if (helper.body.isInWater() && helper.order == Order.SEGUI) {
-                    helper.body.teleport(owner.getLocation());
-                }
-                if (ticks % 2 == 0) {
+                if (helper.beat % 2 == 0) {
                     defend(helper);
                     feed(helper, owner);
                     warn(helper, owner);
+                    if (helper.job != null && !helper.confirmed) {
+                        work.builder.preview(helper, owner);
+                    }
                 }
                 work.step(helper, owner);
-                if (ticks % 4 == 0) {
+                if (helper.beat % 4 == 0) {
                     save(entry.getKey(), helper, false);
                 }
             } catch (RuntimeException | LinkageError e) {
@@ -291,16 +563,38 @@ final class Helpers implements Listener {
         }
     }
 
+    /** Once a second: backs away from creepers, hits other monsters. Never players or animals. */
     private void defend(Helper helper) {
+        if (!helper.defending || !work.settings.combat || helper.paused) {
+            return;
+        }
         double radius = helper.order == Order.GUARDIA ? 10 : 5;
         for (Entity entity : helper.body.getNearbyEntities(radius, 3, radius)) {
-            if (entity instanceof Monster monster && !(entity instanceof Creeper)) {
+            if (entity instanceof Creeper) {
+                Location here = helper.body.getLocation();
+                Location there = entity.getLocation();
+                if (here.distanceSquared(there) < 25) {
+                    helper.body.getPathfinder().moveTo(here.clone().add((here.getX() - there.getX()) * 2, 0,
+                            (here.getZ() - there.getZ()) * 2), 1.1);
+                    return;
+                }
+            } else if (entity instanceof Monster monster) {
                 int sword = Bag.find(helper.bag, m -> m.name().endsWith("_SWORD"));
+                String kind = sword < 0 ? "" : helper.bag.getItem(sword).getType().name();
                 helper.body.swingMainHand();
-                monster.damage(sword >= 0 ? 7.0 : 4.0, helper.body);
+                monster.damage(Rules.swordDamage(kind), helper.body);
                 Bag.wear(helper.bag, sword);
                 return;
             }
+        }
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        Helper helper = helpers.get(event.getEntity().getUniqueId());
+        if (helper != null) {
+            helper.death = event.getEntity().getLocation();
+            work.say(helper, event.getEntity(), "Se vuoi vado a riprendere la tua roba: /bot recupera");
         }
     }
 
@@ -446,6 +740,14 @@ final class Helpers implements Listener {
             }
         }
         helper.plan.load(yaml.getStringList(id + ".plan"));
+        if (yaml.getList(id + ".activities") != null) {
+            helper.activities.clear();
+            yaml.getStringList(id + ".activities").stream().filter(Helper.ACTIVITIES::contains)
+                    .forEach(helper.activities::add);
+        }
+        helper.defending = yaml.getBoolean(id + ".defending", true);
+        helper.field1 = yaml.getLocation(id + ".field1");
+        helper.field2 = yaml.getLocation(id + ".field2");
     }
 
     /** Writes only when something changed, so that little is lost in a crash. */
@@ -472,6 +774,10 @@ final class Helpers implements Listener {
         yaml.set(id + ".home", helper.home);
         yaml.set(id + ".assigned", helper.assigned);
         yaml.set(id + ".plan", plan);
+        yaml.set(id + ".activities", new ArrayList<>(helper.activities));
+        yaml.set(id + ".defending", helper.defending);
+        yaml.set(id + ".field1", helper.field1);
+        yaml.set(id + ".field2", helper.field2);
         if (write(yaml)) {
             helper.saved = print.toString();
         }
@@ -540,7 +846,7 @@ final class Helpers implements Listener {
         if (owner != null) {
             event.setCancelled(true);
             if (owner.equals(event.getPlayer().getUniqueId())) {
-                Menu.open(event.getPlayer());
+                Menu.open(event.getPlayer(), "", helpers.get(owner));
             }
         }
     }

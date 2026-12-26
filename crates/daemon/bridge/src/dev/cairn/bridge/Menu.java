@@ -1,6 +1,8 @@
 package dev.cairn.bridge;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -9,58 +11,114 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-/** The orders as buttons, for those who would rather not type (phones too). */
+/** Buttons to tap, a page per kind of work: handy from a phone too. */
 final class Menu implements InventoryHolder {
-    private static final String[] EXTRA = {"zaino", "dammi", "stato", "consiglio", "casa", "vieni", "off",
-        "pausa", "riprendi", "annulla", "ordina", "assegna", "crea"};
-    private static final Material[] ICONS = {Material.BUNDLE, Material.DROPPER, Material.PAPER, Material.BOOK,
-        Material.OAK_DOOR, Material.ENDER_PEARL, Material.REDSTONE, Material.CLOCK, Material.LIME_DYE,
-        Material.RED_DYE, Material.COMPARATOR, Material.NAME_TAG, Material.CRAFTING_TABLE};
-    private static final String[] NOTES = {"Apri quello che porto", "Te li do (gli attrezzi restano)",
-        "Cosa sto facendo e cosa ho", "Il prossimo passo per te", "Questo punto diventa casa", "Vieni da me",
-        "Mandalo via (zaino salvato)", "Ferma il lavoro senza perderlo", "Continua il lavoro",
-        "Cancella lavoro e coda", "Riordina lo zaino", "Guarda una cassa o fornace, poi premi qui",
-        "Costruisci oggetti coi materiali"};
-
-    /** What the crafting page offers: the command word and its picture. */
-    private static final Object[][] RECIPES = {{"torcia 16", Material.TORCH}, {"assi 16", Material.OAK_PLANKS},
-        {"bastoni 8", Material.STICK}, {"banco 1", Material.CRAFTING_TABLE}, {"cassa 1", Material.CHEST},
-        {"fornace 1", Material.FURNACE}, {"piccone_legno 1", Material.WOODEN_PICKAXE},
-        {"piccone_pietra 1", Material.STONE_PICKAXE}, {"piccone_ferro 1", Material.IRON_PICKAXE},
-        {"spada_pietra 1", Material.STONE_SWORD}, {"ascia_pietra 1", Material.STONE_AXE}, {"pane 4", Material.BREAD},
-        {"scudo 1", Material.SHIELD}};
-
     private Inventory inventory;
-    private final List<String> commands = new java.util.ArrayList<>();
+    private final List<String> commands = new ArrayList<>();
 
-    static void open(Player player) {
+    static void open(Player player, String page, Helper helper) {
         Menu menu = new Menu();
-        menu.inventory = Bukkit.createInventory(menu, 36, "Il tuo aiutante");
-        for (Order order : Order.values()) {
-            if (order != Order.CREA) {
-                menu.add(order.icon, order.title, order.answer, order.word());
+        menu.inventory = Bukkit.createInventory(menu, 27, "Aiutante: " + (page.isEmpty() ? "menu" : page));
+        switch (page) {
+            case "movimento" -> menu.orders(Order.SEGUI, Order.FERMO, Order.GUARDIA, Order.TORNA)
+                    .add(Material.ENDER_PEARL, "vieni", "Vieni subito da me", "vieni")
+                    .add(Material.OAK_DOOR, "casa", "Questo punto diventa casa", "casa");
+            case "raccolta" -> menu.orders(Order.LEGNA, Order.RACCOGLI, Order.PESCA, Order.TORCE, Order.PIETRA,
+                    Order.SABBIA, Order.GHIAIA, Order.ARGILLA, Order.CANNE, Order.FOGLIE, Order.RECUPERA);
+            case "agricoltura" -> menu.orders(Order.ORTO)
+                    .add(Material.STICK, "punto1", "Primo angolo: il blocco che guardi", "punto1")
+                    .add(Material.BLAZE_ROD, "punto2", "Secondo angolo", "punto2")
+                    .add(Material.IRON_HOE, "campo", "La zona fra i due punti diventa il campo", "campo");
+            case "allevamento" -> menu.orders(Order.ANIMALI);
+            case "crafting" -> menu.orders(Order.CUCINA)
+                    .add(Material.TORCH, "torce 16", "Coi materiali nello zaino", "crea torcia 16")
+                    .add(Material.OAK_PLANKS, "assi 16", "Coi materiali nello zaino", "crea assi 16")
+                    .add(Material.STICK, "bastoni 8", "Coi materiali nello zaino", "crea bastoni 8")
+                    .add(Material.CRAFTING_TABLE, "banco", "Coi materiali nello zaino", "crea banco 1")
+                    .add(Material.CHEST, "cassa", "Coi materiali nello zaino", "crea cassa 1")
+                    .add(Material.FURNACE, "fornace", "Coi materiali nello zaino", "crea fornace 1")
+                    .add(Material.WOODEN_PICKAXE, "piccone di legno", "Serve un banco", "crea piccone_legno 1")
+                    .add(Material.STONE_PICKAXE, "piccone di pietra", "Serve un banco", "crea piccone_pietra 1")
+                    .add(Material.IRON_PICKAXE, "piccone di ferro", "Serve un banco", "crea piccone_ferro 1")
+                    .add(Material.STONE_SWORD, "spada di pietra", "Serve un banco", "crea spada_pietra 1")
+                    .add(Material.BREAD, "pane 4", "Serve un banco", "crea pane 4")
+                    .add(Material.SHIELD, "scudo", "Serve un banco", "crea scudo 1");
+            case "magazzino" -> menu.orders(Order.CASSA, Order.PRENDI)
+                    .add(Material.BUNDLE, "zaino", "Apri quello che porto", "zaino")
+                    .add(Material.DROPPER, "dammi", "Te li do (gli attrezzi restano)", "dammi")
+                    .add(Material.COMPARATOR, "ordina", "Riordina lo zaino", "ordina")
+                    .add(Material.NAME_TAG, "assegna", "La cassa o fornace che guardi", "assegna")
+                    .add(Material.BARRIER, "dimentica", "Toglie le casse assegnate", "dimentica");
+            case "costruzione" -> menu
+                    .add(Material.STICK, "punto1", "Primo angolo: il blocco che guardi", "punto1")
+                    .add(Material.BLAZE_ROD, "punto2", "Secondo angolo", "punto2")
+                    .add(Material.BRICKS, "costruisci", "Riempie la zona col blocco che hai in mano", "costruisci")
+                    .add(Material.TNT, "disfa", "Toglie l'ultima costruzione", "disfa")
+                    .add(Material.LIME_DYE, "conferma", "Parte quello in anteprima", "conferma")
+                    .add(Material.RED_DYE, "annulla", "Non fare niente", "annulla");
+            case "miniera" -> menu.orders(Order.MINIERA, Order.PIETRA)
+                    .add(Material.STICK, "punto1", "Primo angolo: il blocco che guardi", "punto1")
+                    .add(Material.BLAZE_ROD, "punto2", "Secondo angolo", "punto2")
+                    .add(Material.IRON_SHOVEL, "scava", "Svuota la zona fra i due punti", "scava")
+                    .add(Material.RAIL, "galleria 10", "Davanti a te, 1x2", "galleria 10")
+                    .add(Material.LIME_DYE, "conferma", "Parte quello in anteprima", "conferma")
+                    .add(Material.RED_DYE, "annulla", "Non fare niente", "annulla");
+            case "difesa" -> menu.orders(Order.GUARDIA)
+                    .add(Material.SHIELD, "difesa: " + (helper.defending ? "accesa" : "spenta"),
+                            "Tocca per cambiare", "difesa " + (helper.defending ? "off" : "on"));
+            case "attività" -> {
+                for (String activity : Helper.ACTIVITIES) {
+                    boolean on = helper.activities.contains(activity);
+                    menu.add(on ? Material.LIME_DYE : Material.RED_DYE, activity + ": " + (on ? "accesa" : "spenta"),
+                            "Vale per \"tutto\"", (on ? "disattiva " : "attiva ") + activity);
+                }
+                menu.orders(Order.TUTTO);
+            }
+            case "impostazioni" -> menu
+                    .add(Material.NAME_TAG, "nome", "Scrivi /bot nome seguito dal nome", "aiuto")
+                    .add(Material.BOOK, "consiglio", "Il prossimo passo per te", "consiglio")
+                    .add(Material.PAPER, "aiuto", "Tutti i comandi", "aiuto")
+                    .add(Material.REDSTONE, "off", "Mandalo via (zaino salvato)", "off");
+            default -> {
+                menu.page(Material.LEAD, "movimento").page(Material.HOPPER, "raccolta")
+                        .page(Material.WHEAT, "agricoltura").page(Material.SHEARS, "allevamento")
+                        .page(Material.CRAFTING_TABLE, "crafting").page(Material.CHEST, "magazzino")
+                        .page(Material.BRICKS, "costruzione").page(Material.IRON_PICKAXE, "miniera")
+                        .page(Material.IRON_SWORD, "difesa").page(Material.NETHER_STAR, "attività")
+                        .page(Material.COMPARATOR, "impostazioni")
+                        .add(Material.PAPER, "stato", "Cosa sto facendo e cosa ho", "stato")
+                        .add(Material.BUNDLE, "zaino", "Apri quello che porto", "zaino")
+                        .add(Material.CLOCK, "pausa", "Ferma il lavoro senza perderlo", "pausa")
+                        .add(Material.LIME_DYE, "riprendi", "Continua il lavoro", "riprendi")
+                        .add(Material.RED_DYE, "annulla", "Cancella lavoro e coda", "annulla");
             }
         }
-        for (int i = 0; i < EXTRA.length; i++) {
-            menu.add(ICONS[i], EXTRA[i], NOTES[i], EXTRA[i]);
+        if (!page.isEmpty()) {
+            menu.add(Material.ARROW, "indietro", "Torna al menu", "menu");
         }
         player.openInventory(menu.inventory);
     }
 
-    static void recipes(Player player) {
-        Menu menu = new Menu();
-        menu.inventory = Bukkit.createInventory(menu, 18, "Cosa costruisco?");
-        for (Object[] recipe : RECIPES) {
-            String words = (String) recipe[0];
-            menu.add((Material) recipe[1], words.replace('_', ' '), "Servono i materiali nello zaino", "crea " + words);
+    private Menu orders(Order... orders) {
+        for (Order order : orders) {
+            add(order.icon, order.title, order.answer, order.word());
         }
-        menu.add(Material.ARROW, "indietro", "Torna al menu", "menu");
-        player.openInventory(menu.inventory);
+        return this;
     }
 
-    private void add(Material icon, String title, String note, String command) {
-        inventory.setItem(commands.size(), button(icon, title, note));
+    private Menu page(Material icon, String page) {
+        return add(icon, page, "Apri", "pagina " + page);
+    }
+
+    private Menu add(Material icon, String title, String note, String command) {
+        ItemStack item = new ItemStack(icon);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(title.substring(0, 1).toUpperCase(Locale.ROOT) + title.substring(1));
+        meta.setLore(List.of(note));
+        item.setItemMeta(meta);
+        inventory.setItem(commands.size(), item);
         commands.add(command);
+        return this;
     }
 
     /** The command behind a slot, or null. */
@@ -69,25 +127,14 @@ final class Menu implements InventoryHolder {
     }
 
     static List<String> words() {
-        List<String> words = new java.util.ArrayList<>(List.of("on", "menu", "nome", "aiuto", "coda", "dimentica"));
+        List<String> words = new ArrayList<>(List.of("on", "off", "menu", "nome", "aiuto", "coda", "stato", "zaino",
+                "dammi", "consiglio", "casa", "vieni", "pausa", "riprendi", "annulla", "ordina", "assegna",
+                "dimentica", "punto1", "punto2", "campo", "scava", "costruisci", "galleria", "scala", "ponte",
+                "conferma", "attiva", "disattiva", "difesa", "ferma"));
         for (Order order : Order.values()) {
             words.add(order.word());
         }
-        for (String extra : EXTRA) {
-            if (!words.contains(extra)) {
-                words.add(extra);
-            }
-        }
-        return words;
-    }
-
-    private static ItemStack button(Material icon, String title, String note) {
-        ItemStack item = new ItemStack(icon);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(title.substring(0, 1).toUpperCase() + title.substring(1));
-        meta.setLore(List.of(note));
-        item.setItemMeta(meta);
-        return item;
+        return words.stream().distinct().toList();
     }
 
     @Override

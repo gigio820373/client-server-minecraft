@@ -1,1 +1,1 @@
-package org.bukkit.block; public enum BlockFace { UP }
+package org.bukkit.block; public enum BlockFace { NORTH, SOUTH, EAST, WEST, DOWN,  UP ; public BlockFace getOppositeFace() { return null; } public int getModX() { return 0; } public int getModZ() { return 0; } }

@@ -30,7 +30,8 @@ final class Bag {
     static int count(Inventory bag, Material type) {
         int total = 0;
         for (ItemStack item : bag.getContents()) {
-            if (item != null && item.getType() == type) {
+            // Enchanted, named or otherwise special stacks are never used up as material.
+            if (item != null && item.getType() == type && !item.hasItemMeta()) {
                 total += item.getAmount();
             }
         }
@@ -55,7 +56,19 @@ final class Bag {
         if (count(bag, type) < amount) {
             return false;
         }
-        bag.removeItem(new ItemStack(type, amount));
+        for (int slot = 0; slot < bag.getSize() && amount > 0; slot++) {
+            ItemStack item = bag.getItem(slot);
+            if (item != null && item.getType() == type && !item.hasItemMeta()) {
+                int here = Math.min(amount, item.getAmount());
+                amount -= here;
+                if (here == item.getAmount()) {
+                    bag.setItem(slot, null);
+                } else {
+                    item.setAmount(item.getAmount() - here);
+                    bag.setItem(slot, item);
+                }
+            }
+        }
         return true;
     }
 

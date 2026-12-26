@@ -18,7 +18,8 @@ final class Plan {
     static final int ROOM = 10;
     /** Jobs that come to an end, so that something can follow them. */
     static final Set<String> JOBS = Set.of("orto", "legna", "miniera", "animali", "raccogli", "pesca", "cucina",
-            "torce", "cassa", "prendi", "torna", "crea");
+            "torce", "cassa", "prendi", "torna", "crea", "pietra", "sabbia", "ghiaia", "argilla", "canne",
+            "foglie", "recupera");
 
     private final Deque<Step> steps = new ArrayDeque<>();
 

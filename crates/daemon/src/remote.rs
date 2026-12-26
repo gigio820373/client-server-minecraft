@@ -738,6 +738,13 @@ impl Manager {
                     "pausa",
                     "riprendi",
                     "annulla",
+                    "pietra",
+                    "sabbia",
+                    "ghiaia",
+                    "argilla",
+                    "canne",
+                    "foglie",
+                    "recupera",
                 ];
                 let order = order.trim().to_lowercase();
                 ensure!(ORDERS.contains(&order.as_str()), "ordini: {}", ORDERS.join(", "));

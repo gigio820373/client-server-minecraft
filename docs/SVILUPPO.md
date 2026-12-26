@@ -132,32 +132,39 @@ Dalla scheda "Bot di prova" si permette l'aiutante. In gioco `/bot` chiama il pr
 
 | Comando | Cosa fa |
 |---|---|
-| `segui`, `fermo`, `vieni`, `guardia` | si muove con te, aspetta, ti raggiunge o sorveglia un punto |
+| `segui`, `fermo`, `vieni`, `guardia`, `vai x y z` | si muove con te, aspetta, ti raggiunge, sorveglia o va a un punto |
 | `casa`, `torna` | ricorda casa e ci torna |
-| `orto` | raccoglie, ripianta e semina la terra zappata |
-| `legna` | taglia alberi veri e ripianta il germoglio |
-| `miniera` | prende i minerali già in vista (serve un piccone nello zaino) |
-| `animali` | tosa e fa riprodurre, fino a 12 per specie |
-| `raccogli`, `pesca`, `cucina`, `torce` | oggetti a terra, pesca, fornaci, luce nei posti bui |
-| `cassa`, `prendi`, `zaino`, `dammi` | deposita, rifornisce, mostra lo zaino, consegna |
-| `assegna`, `dimentica` | dà all'aiutante la cassa o fornace che guardi; `prendi` e `cucina` usano solo quelle |
-| `crea torcia 16` | costruisce con le ricette del server e i materiali dello zaino (banco vicino se serve) |
-| `legna 64`, `raccogli legna 64` | lavoro con una quantità |
-| `coda cassa`, `coda` | mette in fila fino a 10 lavori, o li elenca |
-| `pausa`, `riprendi`, `annulla` | ferma, continua o cancella i lavori |
-| `ordina` | riordina lo zaino |
-| `tutto` | fa a giro orto, raccolta, animali, fornaci e cassa |
-| `stato`, `consiglio`, `nome`, `off` | cosa sta facendo, prossimo passo, nome, congedo |
+| `orto` | raccoglie, ripianta, semina, usa la farina d'ossa, coglie zucche e angurie cresciute |
+| `punto1`, `punto2`, `campo` | fissa il campo: l'orto resta lì e, con la zappa, zappa la terra vicino all'acqua |
+| `legna`, `miniera`, `foglie`, `canne` | alberi veri, minerali in vista, foglie naturali, canne/bambù/cactus lasciando la base |
+| `pietra`, `sabbia`, `ghiaia`, `argilla` | solo lontano da blocchi che sembrano costruiti |
+| `animali` | tosa, munge (servono secchi), fa riprodurre, raccoglie uova; non uccide mai |
+| `raccogli`, `pesca`, `cucina`, `torce`, `recupera` | oggetti a terra, pesca, fornaci, altoforni e affumicatori, luce, roba persa alla morte |
+| `cassa`, `prendi`, `zaino`, `dammi`, `ordina` | deposita, rifornisce, mostra, consegna e riordina |
+| `assegna`, `dimentica` | la cassa o fornace che guardi; `prendi` e `cucina` usano solo quelle assegnate |
+| `crea torcia 16` | ricette del server e materiali dello zaino (banco o tagliapietre vicino se serve) |
+| `scava`, `costruisci [blocco]` | svuota o riempie la zona fra `punto1` e `punto2` |
+| `galleria 20 [larga] [alta]`, `scala blocco 8`, `ponte blocco 8` | davanti a te |
+| `conferma`, `annulla`, `disfa` | scavi e costruzioni partono solo dopo l'anteprima; `disfa` toglie l'ultima costruzione |
+| `legna 64`, `coda cassa`, `coda`, `pausa`, `riprendi` | quantità, fino a 10 lavori in fila |
+| `tutto`, `attiva nome`, `disattiva nome` | a giro le attività accese: orto, raccogli, animali, cucina, legna, cassa |
+| `difesa on/off`, `stato`, `consiglio`, `nome`, `off` | difesa, riepilogo, prossimo passo, nome, congedo |
+| `ferma giocatore` | un operatore ferma l'aiutante di un altro |
 
-Difende dai mostri, avvisa di creeper e vita bassa, passa da mangiare. Zaino, nome e casa restano salvati e
-l'aiutante torna da solo quando rientri; i lavori in coda restano in attesa di `/bot riprendi`.
+`/bot` apre il menu a pagine. Difende dai mostri, si allontana dai creeper, avvisa e passa da mangiare. Zaino,
+nome, casa, campo, casse assegnate e coda restano salvati; dopo un riavvio la coda aspetta `/bot riprendi`,
+scavi e costruzioni vanno riconfermati.
+
+Il server decide in `plugins/CairnBridge/config.yml` (anche dall'app Windows, a server fermo): quanti aiutanti,
+distanza di lavoro, blocchi massimi, combattimento, scavo e costruzione, comandi vietati.
 
 Prima di rompere, posare o aprire qualcosa chiede il permesso con gli stessi eventi del proprietario, quindi
 rispetta i plugin di protezione che li ascoltano e la protezione dello spawn. Plugin che proteggono in altro modo
 non sono coperti. Gli attrezzi si consumano. Le prove automatiche sono in `crates/daemon/bridge/test.sh`.
 
-È un venditore ambulante mosso dal plugin di Cairn, con regole fisse
-(non è un'intelligenza artificiale). La pesca è simulata.
+Limiti: è un venditore ambulante mosso dal plugin, con regole fisse (non è un'intelligenza artificiale). La pesca
+è simulata. Non apre i cancelletti. Non prende acqua col secchio. Lavora solo in zone caricate, fino a 9 blocchi
+sopra o sotto di sé. Con `disfa` non si recuperano gli scavi.
 
 ## Telegram e Discord
 

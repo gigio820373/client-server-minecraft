@@ -41,7 +41,51 @@ public final class HelperTest {
         check(Craft.pay(new boolean[][] {{true, true}, {true, false}}, new int[] {1, 1}) != null, "rearranged");
         check(Craft.pay(new boolean[][] {{true}, {true}}, new int[] {1}) == null, "not enough");
         random();
+        shapes();
+        rules();
         System.out.println("OK: " + checks + " checks");
+    }
+
+    private static void shapes() {
+        Area.Box box = Area.Box.of(new Area.Spot(2, 5, 3), new Area.Spot(0, 4, 1));
+        check(box.volume() == 18, "volume");
+        for (boolean down : new boolean[] {true, false}) {
+            List<Area.Spot> spots = box.spots(down);
+            check(spots.size() == 18 && new java.util.HashSet<>(spots).size() == 18, "every spot once");
+            check(spots.stream().allMatch(s -> box.contains(s.x(), s.y(), s.z())), "all inside");
+            check(spots.get(0).y() == (down ? 5 : 4) && spots.get(17).y() == (down ? 4 : 5), "layer order");
+        }
+        check(!box.contains(3, 4, 1) && !box.contains(0, 6, 1), "outside");
+
+        // Facing east: two high, three wide.
+        List<Area.Spot> tunnel = Area.tunnel(new Area.Spot(10, 60, 10), 1, 0, 4, 3, 2);
+        check(tunnel.size() == 24 && new java.util.HashSet<>(tunnel).size() == 24, "tunnel size");
+        check(tunnel.stream().allMatch(s -> s.x() >= 10 && s.x() <= 13 && s.y() >= 60 && s.y() <= 61
+                && s.z() >= 10 && s.z() <= 12), "tunnel stays in its place");
+        check(Area.tunnel(new Area.Spot(0, 0, 0), 0, -1, 3, 1, 1).get(2).equals(new Area.Spot(0, 0, -2)), "north");
+        check(Area.stairs(new Area.Spot(0, 0, 0), 0, 1, 3).get(2).equals(new Area.Spot(0, 2, 2)), "stairs");
+        check(Area.line(new Area.Spot(0, 0, 0), -1, 0, 3).get(2).equals(new Area.Spot(-2, 0, 0)), "bridge");
+    }
+
+    private static void rules() {
+        for (String built : new String[] {"OAK_PLANKS", "COBBLESTONE", "STONE_BRICKS", "GLASS_PANE", "OAK_DOOR",
+                "CHEST", "TORCH", "WHITE_WOOL", "SMOOTH_STONE", "FARMLAND"}) {
+            check(Rules.built(built), "built: " + built);
+        }
+        for (String wild : new String[] {"STONE", "DEEPSLATE", "DIRT", "GRASS_BLOCK", "SAND", "GRAVEL", "CLAY",
+                "OAK_LOG", "OAK_LEAVES", "IRON_ORE", "BEDROCK", "WATER", "AIR", "ANDESITE"}) {
+            check(!Rules.built(wild), "natural: " + wild);
+        }
+        Rules.Progress progress = new Rules.Progress(3);
+        check(!progress.stuck(10) && !progress.stuck(8) && !progress.stuck(6), "getting closer");
+        check(!progress.stuck(6) && !progress.stuck(5.8) && progress.stuck(6), "stuck after three");
+        progress.reset();
+        check(!progress.stuck(100), "starts again");
+        check(Rules.swordDamage("") < Rules.swordDamage("WOODEN_SWORD")
+                && Rules.swordDamage("IRON_SWORD") < Rules.swordDamage("NETHERITE_SWORD"), "swords");
+        check(Plan.read("pietra 32").amount() == 32 && Plan.read("raccogli sabbia 8").job().equals("sabbia"),
+                "new jobs");
+        check(Plan.read("scava") == null && Plan.read("costruisci") == null, "need a confirmation, never queued");
     }
 
     /** Against trying every possibility: same answer, and never more taken than there is. */

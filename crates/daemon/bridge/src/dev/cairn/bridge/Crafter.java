@@ -12,6 +12,7 @@ import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.inventory.StonecuttingRecipe;
 
 /** Crafting with the server's own recipes, paid with what is really in the bag. */
 final class Crafter {
@@ -33,13 +34,13 @@ final class Crafter {
     }
 
     /** One recipe the bag can pay for: its ingredients and what comes out. */
-    record Way(List<RecipeChoice> needs, ItemStack result, boolean table) {}
+    record Way(List<RecipeChoice> needs, ItemStack result, Material station) {}
 
     private static List<Way> ways(Material wanted) {
         List<Way> ways = new ArrayList<>();
         for (Recipe recipe : Bukkit.getRecipesFor(new ItemStack(wanted))) {
             List<RecipeChoice> needs = new ArrayList<>();
-            boolean table;
+            Material station;
             if (recipe instanceof ShapedRecipe shaped) {
                 String[] shape = shaped.getShape();
                 for (String row : shape) {
@@ -50,15 +51,20 @@ final class Crafter {
                         }
                     }
                 }
-                table = shape.length > 2 || shape[0].length() > 2;
+                station = shape.length > 2 || shape[0].length() > 2 ? Material.CRAFTING_TABLE : null;
             } else if (recipe instanceof ShapelessRecipe shapeless) {
                 needs.addAll(shapeless.getChoiceList());
-                table = needs.size() > 4;
+                station = needs.size() > 4 ? Material.CRAFTING_TABLE : null;
+            } else if (recipe instanceof StonecuttingRecipe cutting) {
+                needs.add(cutting.getInputChoice());
+                station = Material.STONECUTTER;
             } else {
                 continue;
             }
-            ways.add(new Way(needs, recipe.getResult(), table));
+            ways.add(new Way(needs, recipe.getResult(), station));
         }
+        // The crafting table first: the stonecutter only if nothing else works.
+        ways.sort(java.util.Comparator.comparing(way -> way.station() == Material.STONECUTTER));
         return ways;
     }
 
