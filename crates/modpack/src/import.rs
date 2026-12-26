@@ -98,17 +98,14 @@ impl Archive {
             let entry = zip.by_index_raw(i)?;
             total = total.saturating_add(entry.size());
             ensure!(total <= MAX_TOTAL, "the archive expands beyond the size limit");
-            ensure!(!entry.is_symlink(), "symbolic link in the archive: {}", entry.name());
+            let name = entry.name().context("unreadable name in the archive")?.into_owned();
+            ensure!(!entry.is_symlink(), "symbolic link in the archive: {name}");
             if entry.is_dir() {
                 continue;
             }
-            paths::safe_relative(entry.name())?;
-            ensure!(
-                seen.insert(entry.name().to_lowercase()),
-                "names differing only by case: {}",
-                entry.name()
-            );
-            names.push(entry.name().to_owned());
+            paths::safe_relative(&name)?;
+            ensure!(seen.insert(name.to_lowercase()), "names differing only by case: {name}");
+            names.push(name);
         }
         Ok(Self { zip, names })
     }
