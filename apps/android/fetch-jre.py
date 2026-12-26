@@ -26,7 +26,8 @@ def index(arch):
 
 
 def closure(packages, start):
-    todo, done = [start], {}
+    # libc++ is part of every Termux install, so packages do not list it.
+    todo, done = [start, "libc++"], {}
     while todo:
         name = todo.pop()
         if name in done or name in SKIP:
@@ -49,6 +50,25 @@ def data_tar(deb):
             return tarfile.open(fileobj=io.BytesIO(body), mode="r:*")
         at += 60 + size + size % 2
     raise SystemExit("deb without data")
+
+
+# What Android itself provides to any app.
+ANDROID = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libz.so"}
+
+
+def check(out):
+    """Every library one of the files needs must be in the pack or in Android."""
+    have = {posixpath.basename(p) for p in out} | ANDROID
+    for path, body in out.items():
+        if body[:4] != b"\x7fELF" or "libawt" in path or "splashscreen" in path or "lcms" in path:
+            continue
+        with open("/tmp/elf", "wb") as f:
+            f.write(body)
+        for line in subprocess.run(["readelf", "-d", "/tmp/elf"], capture_output=True, text=True).stdout.splitlines():
+            if "(NEEDED)" in line:
+                lib = line.split("[")[1].split("]")[0]
+                if lib not in have:
+                    print(f"WARNING {path} needs {lib}")
 
 
 def build(flavor, arch):
@@ -96,6 +116,7 @@ def build(flavor, arch):
     out["lib/security/cacerts"] = max(certs, key=len)
     out.pop("lib/src.zip", None)
 
+    check(out)
     assets = os.path.join(HERE, "app", "src", flavor, "assets")
     os.makedirs(assets, exist_ok=True)
     with zipfile.ZipFile(os.path.join(assets, "jre.zip"), "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
