@@ -6,7 +6,8 @@ Ramo `private/windows-client-improvements`, versione 0.6.1. Problemi risolti: W0
 
 | Controllo | Risultato |
 |---|---|
-| Test del motore | 84 unitari e 9 end-to-end superati, 1 saltato (server veri, serve l'EULA) |
+| Test del motore | 84 unitari e 9 end-to-end superati |
+| Server veri: Vanilla e Paper, 1.21.11 e 26.3 | creati, avviati fino a "Done" e fermati |
 | Test dell'interfaccia | 13 superati |
 | Formattazione, clippy, TypeScript | puliti, anche da un checkout nuovo |
 | `cargo audit`, `npm audit` | 0 vulnerabilità; 3 avvisi su librerie Linux non mantenute, non usate su Windows |
@@ -34,7 +35,8 @@ L'installer è un po' più grande soprattutto per le versioni nuove di SQLite e 
 
 ## Limiti
 
-- Mai provata con un server Minecraft vero, né su Windows ARM o Windows 10.
+- Con server veri sono provati creazione, avvio e arresto. Backup, ripristino e giocatori collegati solo con il server finto.
+- Mai provata su Windows ARM o Windows 10.
 - Installer non firmato: SmartScreen avvisa. Serve un certificato Authenticode.
 - Le pagine interattive dell'installer non sono state provate. Se si sceglie di disinstallare la versione precedente, dalla 0.6.1
   in poi i server vengono salvati e fermati, dopo una conferma.
