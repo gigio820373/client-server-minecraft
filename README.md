@@ -188,7 +188,7 @@ crea e gestisce server sul telefono, fa da telecomando e importa i mondi creati 
 
 **iPhone e iPad (beta sperimentale).** Telecomando per i server del computer e un server Vanilla
 sperimentale dentro il dispositivo. Si installa con SideStore o AltStore, non dall'App Store.
-[Scarica l'IPA](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa) · [note sulla beta](apps/ios/RELEASE.md).
+L'IPA non è ancora disponibile per il download · [note sulla beta](apps/ios/RELEASE.md).
 
 **Telecomando.** Sul dispositivo con i server (PC, Mac o tablet Android) attiva il telecomando: compare un
 codice. Sull'altro dispositivo inserisci indirizzo e codice. Funziona solo nella stessa rete, è spento
