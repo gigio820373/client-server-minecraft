@@ -405,14 +405,14 @@ dependencies = [
 
 [[package]]
 name = "cairn-adaptive-tuner"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "cairn-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-client",
@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-client"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-host",
@@ -437,14 +437,14 @@ dependencies = [
 
 [[package]]
 name = "cairn-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "cairn-daemon"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-desktop"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-client",
@@ -488,7 +488,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-e2e"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cairn-client",
  "rusqlite",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-host"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cairn-platform",
  "cairn-platform-macos",
@@ -507,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-java"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-core",
@@ -523,7 +523,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-modpack"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-vault",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-network"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "igd-next",
@@ -546,7 +546,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-platform"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "tokio",
@@ -554,7 +554,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-platform-macos"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "cairn-platform",
@@ -564,7 +564,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-platform-windows"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "cairn-platform",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-protocol"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cairn-core",
  "serde",
@@ -583,7 +583,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-providers"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-shim"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-host",
@@ -608,7 +608,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-store"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cairn-core",
@@ -620,7 +620,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-vault"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "md-5",

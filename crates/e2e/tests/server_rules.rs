@@ -136,7 +136,8 @@ async fn offline_mode_outside_changes_and_backups_before_changes() {
     let pin = json!({ "key": "view-distance", "setting": { "type": "pinned", "value": 7 } });
     client.call("tuner.set", set(pin)).await.unwrap();
     client.call("instance.start", target.clone()).await.unwrap();
-    assert!(read().contains("view-distance=7") && read().contains("simulation-distance="), "{}", read());
+    // Preserving vanilla, the reach of farms is left as it was.
+    assert!(read().contains("view-distance=7") && !read().contains("simulation-distance="), "{}", read());
     let args: String = store.query_row("SELECT args FROM instance", [], |r| r.get(0)).unwrap();
     assert!(args.contains("-XX:+UseG1GC") && args.contains("-Xmx"), "{args}");
     client.call("instance.stop", target.clone()).await.unwrap();
@@ -156,6 +157,29 @@ async fn offline_mode_outside_changes_and_backups_before_changes() {
     let drift = client.call("instance.drift", target.clone()).await.unwrap();
     assert_eq!(drift["changes"][0]["key"], "view-distance", "{drift}");
     client.call("instance.kill", target.clone()).await.unwrap();
+
+    // A proposal is written on request and can be taken back exactly.
+    client.call("tuner.set", set(json!({ "mode": "manual" }))).await.unwrap();
+    for _ in 0..100 {
+        if client.call("instance.list", json!({})).await.unwrap()[0]["state"] != "running" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let pin = json!({ "key": "view-distance", "setting": { "type": "pinned", "value": 9 } });
+    client.call("tuner.set", set(pin)).await.unwrap();
+    let before = read();
+    client.call("tuner.apply", target.clone()).await.unwrap();
+    assert!(read().contains("view-distance=9"), "{}", read());
+    assert_eq!(client.call("tuner.get", target.clone()).await.unwrap()["canRestore"], true);
+    client.call("tuner.restore", target.clone()).await.unwrap();
+    assert_eq!(read(), before);
+    let view = client.call("tuner.get", target.clone()).await.unwrap();
+    assert_eq!((&view["canRestore"], &view["mode"]), (&json!(false), &json!("manual")));
+    let message =
+        error(&mut client, "tuner.bench", set(json!({ "scenario": "Redstone", "seconds": 60 }))).await;
+    assert!(message.contains("start the server first"), "{message}");
+    client.call("tuner.set", set(json!({ "mode": "auto" }))).await.unwrap();
 
     // The bridge plugin is there only while the governor is on.
     let paper = json!({ "provider": "paper", "version": "26.3", "build": null, "javaId": "x",

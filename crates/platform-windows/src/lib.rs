@@ -62,6 +62,18 @@ impl PlatformAdapter for WindowsAdapter {
         })
     }
 
+    fn on_battery(&self) -> Option<bool> {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        // 0 is the battery, 1 the mains, anything else unknown.
+        match (unsafe { GetSystemPowerStatus(&mut status) }, status.ACLineStatus) {
+            (0, _) => None,
+            (_, 0) => Some(true),
+            (_, 1) => Some(false),
+            _ => None,
+        }
+    }
+
     fn host_info(&self) -> io::Result<HostInfo> {
         let mut memory: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
         memory.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;

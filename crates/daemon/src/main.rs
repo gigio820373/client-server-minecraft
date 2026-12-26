@@ -13,6 +13,7 @@ mod instances;
 mod jobs;
 mod link;
 mod metrics;
+mod optimize;
 mod packs;
 mod playit;
 mod remote;

@@ -124,12 +124,46 @@ export interface Review {
 
 export type Setting = { type: "auto" } | { type: "pinned"; value: number } | { type: "range"; min: number; max: number };
 
+export interface Measure {
+  at: number;
+  scenario: string;
+  seconds: number;
+  samples: number;
+  tps: number | null;
+  tickAverage: number | null;
+  tickP95: number | null;
+  tickWorst: number | null;
+  cpuPercent: number | null;
+  memoryPeakMb: number | null;
+  gcPauses: number | null;
+  gcTotalMs: number | null;
+  players: number;
+}
+
 export interface Tuner {
   mode: "auto" | "manual";
-  preset: "eco" | "balanced" | "max";
+  preset: "eco" | "balanced" | "max" | "smart";
   governor: boolean;
   governorAvailable: boolean;
+  allowGameplay: boolean;
+  slowMs: number;
+  calmMs: number;
   hardware: { performanceCores: number; efficiencyCores: number; coresKnown: boolean; totalMemoryMb: number };
+  machine: {
+    system: string | null;
+    threads: number;
+    physicalCores: number | null;
+    availableMemoryMb: number | null;
+    cpuPercent: number | null;
+    freeDiskMb: number | null;
+    disk: string | null;
+    onBattery: boolean | null;
+  };
+  java: string | null;
+  canRestore: boolean;
+  scenarios: string[];
+  measuring: number | null;
+  measures: Measure[];
   reasons: string[];
   values: { key: string; setting: Setting; current: number | null; planned: number }[];
 }

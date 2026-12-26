@@ -46,6 +46,18 @@ pub(crate) fn split_line(line: &str) -> Option<(&str, &str)> {
     Some((prefix, text.strip_prefix("System chat: ").unwrap_or(text)))
 }
 
+/// "Average time per tick: 3.2ms", with or without a log prefix.
+fn parse_average(line: &str) -> Option<f32> {
+    let text = match split_line(line) {
+        Some((prefix, text)) if prefix.ends_with("INFO") => text,
+        Some(_) => return None,
+        None => line,
+    };
+    let rest = text.strip_prefix("Average time per tick:")?.trim_start();
+    let number: String = rest.chars().take_while(|c| c.is_ascii_digit() || ".,".contains(*c)).collect();
+    number.trim_end_matches([',', '.']).replace(',', ".").parse().ok()
+}
+
 /// The percentiles line, which may be a continuation without a log prefix.
 /// Chat cannot produce it: its text always starts with the player's name.
 fn parse_tick(line: &str) -> Option<Tick> {
@@ -76,6 +88,12 @@ pub struct Series {
     /// True once the bridge plugin said it is loaded.
     pub bridge: bool,
     pub governor: Option<Governor>,
+    /// Chunky is making the world ahead; `chunky_held` when we paused it.
+    pub chunky: bool,
+    pub chunky_held: bool,
+    /// Average time of a tick from the latest answer.
+    pub average: Option<f32>,
+    pub(crate) run: Option<crate::optimize::Run>,
     pid: u32,
     pub samples: VecDeque<Sample>,
     pub players: BTreeSet<String>,
@@ -93,7 +111,13 @@ impl Series {
     /// Also remembers that it said yes, so the next answer waits its turn.
     pub fn due_for_tick_query(&mut self, now: u64) -> bool {
         // The governor needs to notice trouble sooner.
-        let every = if self.bridge { TICK_EVERY / 2 } else { TICK_EVERY };
+        let every = if self.run.is_some() {
+            5
+        } else if self.bridge {
+            TICK_EVERY / 2
+        } else {
+            TICK_EVERY
+        };
         let due = self.ready && now >= self.asked_at + every;
         if due {
             self.asked_at = now;
@@ -101,7 +125,17 @@ impl Series {
         due
     }
 
+    pub fn ready(&self) -> bool {
+        self.ready
+    }
+
     pub fn push(&mut self, sample: Sample) {
+        let players = self.players.len();
+        if let Some(run) = &mut self.run {
+            run.cpu.push(sample.cpu_percent);
+            run.memory = run.memory.max(sample.memory_bytes);
+            run.players = run.players.max(players);
+        }
         if self.samples.len() == KEPT {
             self.samples.pop_front();
         }
@@ -111,9 +145,15 @@ impl Series {
     /// Reads join and leave messages; chat lines cannot imitate them.
     pub fn read_console(&mut self, lines: &[String]) {
         for line in lines {
+            if let Some(average) = parse_average(line) {
+                self.average = Some(average);
+            }
             if let Some(tick) = parse_tick(line) {
                 self.tick = Some(tick);
                 self.ticks_read += 1;
+                if let Some(run) = &mut self.run {
+                    run.ticks.push((self.average, tick.p95));
+                }
             }
             let Some((prefix, text)) = split_line(line) else { continue };
             if !prefix.ends_with("INFO") {
@@ -121,6 +161,18 @@ impl Series {
             }
             if text == "[CairnBridge] ready" {
                 self.bridge = true;
+            }
+            if let Some(said) = text.strip_prefix("[Chunky] ") {
+                if said.starts_with("Task running")
+                    || said.starts_with("Task started")
+                    || said.starts_with("Task continuing")
+                {
+                    self.chunky = true;
+                } else if said.starts_with("Task finished") || said.starts_with("Task cancelled") {
+                    (self.chunky, self.chunky_held) = (false, false);
+                } else if said.starts_with("Task stopped") || said.starts_with("Task paused") {
+                    self.chunky = false;
+                }
             }
             if text.starts_with("Done (") {
                 self.ready = true;
@@ -203,6 +255,8 @@ mod tests {
         assert_eq!(parse_tick(answer), expected);
         assert_eq!(parse_tick(&format!("[10:00:00] [Server thread/INFO]: {answer}")), expected);
         assert_eq!(parse_tick(&format!("[10:00:00] [Server thread/INFO]: <Anna> {answer}")), None);
+        assert_eq!(parse_average("[10:00:00] [Server thread/INFO]: Average time per tick: 3.2ms"), Some(3.2));
+        assert_eq!(parse_average("[10:00:00] [Server thread/INFO]: <Anna> Average time per tick: 3ms"), None);
         assert!(has_tick_query("1.20.3") && has_tick_query("1.21") && has_tick_query("26.3"));
         assert!(!has_tick_query("1.20.2") && !has_tick_query("1.8.9"));
     }

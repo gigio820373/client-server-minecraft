@@ -242,7 +242,7 @@ impl Manager {
             endpoint: self.platform.endpoint(&self.dirs, id)?,
             token: random_hex(32)?,
             program: spec.program.clone(),
-            args: spec.args.clone(),
+            args: with_gc_log(&spec),
             cwd: spec.cwd.clone().map_or_else(|| files.home.clone(), PathBuf::from),
             stop_command: spec.stop_command.clone(),
             stop_timeout_secs: spec.stop_timeout_secs,
@@ -466,6 +466,16 @@ pub(crate) fn read_lines(path: &Path, from: u64) -> Result<(Vec<String>, u64)> {
     // return of a Windows log on the last line.
     let lines = String::from_utf8_lossy(&bytes[..=end]).lines().map(str::to_owned).collect();
     Ok((lines, from + end as u64 + 1))
+}
+
+/// Java's pauses go to gc.log, for the benchmark. Only for versions whose Java
+/// understands the option; it is not stored with the server.
+fn with_gc_log(spec: &InstanceSpec) -> Vec<String> {
+    let mut args = spec.args.clone();
+    if spec.server.as_ref().is_some_and(|s| crate::metrics::has_tick_query(&s.version)) {
+        args.insert(0, "-Xlog:gc:file=gc.log:time:filecount=1,filesize=2m".into());
+    }
+    args
 }
 
 #[cfg(test)]

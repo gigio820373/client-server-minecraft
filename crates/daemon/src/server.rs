@@ -332,6 +332,9 @@ async fn dispatch(
         }
         "tuner.get" => app(manager.tuner_view(&parse::<IdParams>(params)?.instance_id)),
         "tuner.set" => app(manager.tuner_set(parse(params)?).await),
+        "tuner.apply" => app(manager.tuner_apply(&parse::<IdParams>(params)?.instance_id).await),
+        "tuner.restore" => app(manager.tuner_restore(&parse::<IdParams>(params)?.instance_id).await),
+        "tuner.bench" => app(manager.tuner_bench(parse(params)?).await),
         "instance.drift" => app(manager.drift(&parse::<IdParams>(params)?.instance_id)),
         "instance.resolveDrift" => {
             let p: ResolveDriftParams = parse(params)?;

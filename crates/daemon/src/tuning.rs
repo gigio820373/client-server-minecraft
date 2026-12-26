@@ -29,9 +29,35 @@ pub(crate) struct State {
     pub written: BTreeMap<String, u32>,
     /// Adjust distances while the server runs. Opt in: it installs a plugin.
     pub governor: bool,
+    /// False, the default, preserves vanilla behaviour.
+    pub allow_gameplay: bool,
+    /// The governor's thresholds in ms per tick; 0 means the usual ones.
+    pub slow: u32,
+    pub calm: u32,
+}
+
+/// Simulation distance decides how far farms and redstone keep working.
+fn preserved(state: &State, key: &str) -> bool {
+    key == tuner::SIMULATION && !state.allow_gameplay && state.setting(key) == tuner::Setting::Auto
 }
 
 impl State {
+    pub fn slow_ms(&self) -> u32 {
+        if self.slow == 0 {
+            45
+        } else {
+            self.slow
+        }
+    }
+
+    pub fn calm_ms(&self) -> u32 {
+        if self.calm == 0 {
+            30
+        } else {
+            self.calm
+        }
+    }
+
     pub fn setting(&self, key: &str) -> tuner::Setting {
         self.settings.get(key).copied().unwrap_or_default()
     }
@@ -53,6 +79,36 @@ impl Manager {
     pub(crate) fn save_tuning(&self, id: &str, state: &State) -> Result<()> {
         std::fs::write(self.tuning_path(id), serde_json::to_vec_pretty(state)?)?;
         Ok(())
+    }
+
+    /// The plan for this computer as it is now.
+    fn plan_for(&self, id: &str, state: &State) -> Result<tuner::Plan> {
+        let machine = self.machine();
+        let preset = match state.preset {
+            tuner::Preset::Smart if machine.on_battery == Some(true) => tuner::Preset::Eco,
+            preset => preset,
+        };
+        let mut plan = tuner::plan(&self.hardware()?, self.mod_count(id), preset);
+        // What a running server already holds is not taken by others.
+        let own =
+            self.metrics.lock().unwrap().get(id).and_then(|s| s.samples.back()).map_or(0, |s| s.memory_bytes);
+        if let Some(available) =
+            machine.available_memory_mb.map(|a| a + u32::try_from(own / 1_048_576).unwrap_or(0))
+        {
+            tuner::fit_memory(&mut plan, available);
+        }
+        Ok(plan)
+    }
+
+    /// What would be written for `key`: the user's choice first; farms keep
+    /// their reach unless gameplay changes were allowed.
+    fn target(&self, state: &State, plan: &tuner::Plan, key: &str, current: Option<u32>) -> u32 {
+        let setting = state.setting(key);
+        if preserved(state, key) {
+            // Minecraft's own default when the file does not say.
+            return current.unwrap_or(10);
+        }
+        setting.resolve(plan.value(key))
     }
 
     fn hardware(&self) -> Result<tuner::Hardware> {
@@ -113,6 +169,8 @@ impl Manager {
 
     /// Judges the latest tick times and, if needed, tells the server.
     pub(crate) async fn govern(&self, id: &str) -> Result<()> {
+        // A spec that just went away has nothing to govern.
+        let paper = self.spec(id)?.server.is_some_and(|s| cairn_providers::runs_paper_plugins(&s.provider));
         let state = self.tuning(id);
         if state.mode != tuner::Mode::Auto || !state.governor {
             return Ok(());
@@ -123,15 +181,34 @@ impl Manager {
             let launched = guard::value(&properties, key).and_then(|v| v.parse().ok()).unwrap_or(10);
             state.setting(key).bounds(launched, floor)
         };
-        let (view, simulation) = (bounds(tuner::VIEW, 6), bounds(tuner::SIMULATION, 4));
+        let (view, mut simulation) = (bounds(tuner::VIEW, 6), bounds(tuner::SIMULATION, 4));
+        if !state.allow_gameplay {
+            simulation.min = simulation.max;
+        }
+        let mut chunky = None;
         let change = {
             let mut all = self.metrics.lock().unwrap();
             let Some(series) = all.get_mut(id) else { return Ok(()) };
             let Some(tick) = series.tick else { return Ok(()) };
-            let governor = series.governor.get_or_insert_with(|| tuner::Governor::new(view, simulation));
-            let before = (governor.view, governor.simulation);
-            governor.observe(tick.p95, crate::snapshots::now()).map(|after| (before, after))
+            // Making the world ahead can wait while the server struggles.
+            if series.chunky && !series.chunky_held && tick.p95 > state.slow_ms() as f32 {
+                (series.chunky_held, chunky) = (true, Some("chunky pause"));
+            } else if series.chunky_held && tick.p95 < state.calm_ms() as f32 {
+                (series.chunky_held, chunky) = (false, Some("chunky continue"));
+            }
+            if series.bridge && paper {
+                let governor = series.governor.get_or_insert_with(|| {
+                    tuner::Governor::new(view, simulation).with_thresholds(state.slow_ms(), state.calm_ms())
+                });
+                let before = (governor.view, governor.simulation);
+                governor.observe(tick.p95, crate::snapshots::now()).map(|after| (before, after))
+            } else {
+                None
+            }
         };
+        if let Some(line) = chunky {
+            let _ = self.command(id, line.into()).await;
+        }
         if let Some(((old_view, old_sim), (view, simulation))) = change {
             // A server that just stopped is not an error.
             if self.command(id, format!("cairnbridge distance {view} {simulation}")).await.is_ok() {
@@ -143,14 +220,18 @@ impl Manager {
     }
 
     /// Called by `start`, under its lock. Returns the spec to launch.
-    pub(crate) fn apply_tuning(&self, mut spec: InstanceSpec) -> Result<InstanceSpec> {
-        let mut state = self.tuning(&spec.id);
-        let Some(mut server) = spec.server.clone() else { return Ok(spec) };
-        if state.mode != tuner::Mode::Auto {
+    pub(crate) fn apply_tuning(&self, spec: InstanceSpec) -> Result<InstanceSpec> {
+        let state = self.tuning(&spec.id);
+        if spec.server.is_none() || state.mode != tuner::Mode::Auto {
             return Ok(spec);
         }
+        self.write_plan(spec, state)
+    }
+
+    pub(crate) fn write_plan(&self, mut spec: InstanceSpec, mut state: State) -> Result<InstanceSpec> {
+        let Some(mut server) = spec.server.clone() else { return Ok(spec) };
         let hardware = self.hardware()?;
-        let plan = tuner::plan(&hardware, self.mod_count(&spec.id), state.preset);
+        let plan = self.plan_for(&spec.id, &state)?;
 
         let ceiling = hardware.total_memory_mb.saturating_sub(1024).max(1024);
         let memory = state.setting(tuner::MEMORY).resolve(plan.memory_mb).clamp(512, ceiling);
@@ -182,14 +263,15 @@ impl Manager {
         if let Some(mut properties) = guard::read_for_edit(&home)? {
             let mut changed = false;
             for key in [tuner::VIEW, tuner::SIMULATION] {
-                let target = state.setting(key).resolve(plan.value(key)).to_string();
                 let current = guard::value(&properties, key).map(str::to_owned);
+                let now = current.as_deref().and_then(|v| v.parse().ok());
+                let target = self.target(&state, &plan, key, now).to_string();
                 // Edited by hand since we wrote it: ask, never overwrite.
                 let edited = state
                     .written
                     .get(key)
                     .is_some_and(|w| current.as_ref().is_some_and(|c| *c != w.to_string()));
-                if edited {
+                if edited || preserved(&state, key) {
                     continue;
                 }
                 if current.as_deref() != Some(target.as_str()) {
@@ -213,7 +295,7 @@ impl Manager {
         let server = self.spec(id)?.server.context("this instance is not a Minecraft server")?;
         let state = self.tuning(id);
         let hardware = self.hardware()?;
-        let plan = tuner::plan(&hardware, self.mod_count(id), state.preset);
+        let plan = self.plan_for(id, &state)?;
         let properties = guard::read(&self.home(id))?.unwrap_or_default();
         let values: Vec<Value> = tuner::KEYS
             .iter()
@@ -228,11 +310,11 @@ impl Manager {
                     "key": key,
                     "setting": setting,
                     "current": current,
-                    "planned": setting.resolve(plan.value(key)),
+                    "planned": self.target(&state, &plan, key, current),
                 })
             })
             .collect();
-        Ok(json!({
+        let mut view = json!({
             "mode": state.mode,
             "preset": state.preset,
             "governor": state.governor,
@@ -240,7 +322,12 @@ impl Manager {
             "hardware": hardware,
             "reasons": plan.reasons,
             "values": values,
-        }))
+        });
+        let extra = self.optimize_view(id, &state)?;
+        if let (Some(view), Value::Object(extra)) = (view.as_object_mut(), extra) {
+            view.extend(extra);
+        }
+        Ok(view)
     }
 
     /// Takes effect at the next start.
@@ -260,6 +347,17 @@ impl Manager {
         }
         if let Some(governor) = params.governor {
             state.governor = governor;
+        }
+        if let Some(allow) = params.allow_gameplay {
+            state.allow_gameplay = allow;
+        }
+        if let Some(slow) = params.slow_ms {
+            ensure!((25..=60).contains(&slow), "choose between 25 and 60 ms");
+            state.slow = slow;
+        }
+        if let Some(calm) = params.calm_ms {
+            ensure!((10..=45).contains(&calm), "choose between 10 and 45 ms");
+            state.calm = calm;
         }
         if let Some(key) = params.key {
             ensure!(tuner::KEYS.contains(&key.as_str()), "unknown setting '{key}'");
@@ -284,5 +382,23 @@ impl Manager {
             state.written.insert(key.into(), value);
         }
         self.save_tuning(id, &state)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_tuning_file_still_reads_and_preserves_vanilla() {
+        let old =
+            r#"{"mode":"auto","preset":"max","settings":{},"written":{"view-distance":8},"governor":true}"#;
+        let state: State = serde_json::from_str(old).unwrap();
+        assert!(!state.allow_gameplay && state.governor);
+        assert_eq!((state.slow_ms(), state.calm_ms()), (45, 30));
+        assert!(preserved(&state, tuner::SIMULATION) && !preserved(&state, tuner::VIEW));
+        let mut pinned = state;
+        pinned.settings.insert(tuner::SIMULATION.into(), tuner::Setting::Pinned { value: 6 });
+        assert!(!preserved(&pinned, tuner::SIMULATION));
     }
 }

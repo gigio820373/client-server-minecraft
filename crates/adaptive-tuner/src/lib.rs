@@ -30,6 +30,8 @@ pub enum Preset {
     #[default]
     Balanced,
     Max,
+    /// Balanced, turning to eco on battery or in a crowded computer.
+    Smart,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,7 +106,7 @@ pub fn plan(hardware: &Hardware, mods: usize, preset: Preset) -> Plan {
     };
     let wanted = match preset {
         Preset::Eco => wanted - 1024,
-        Preset::Balanced => wanted,
+        Preset::Balanced | Preset::Smart => wanted,
         Preset::Max => wanted + 2048,
     };
     let total = hardware.total_memory_mb;
@@ -119,7 +121,7 @@ pub fn plan(hardware: &Hardware, mods: usize, preset: Preset) -> Plan {
     };
     let (view, simulation) = match preset {
         Preset::Eco => (view - 2, simulation - 1),
-        Preset::Balanced => (view, simulation),
+        Preset::Balanced | Preset::Smart => (view, simulation),
         Preset::Max => (view + 2, simulation + 2),
     };
     let view_distance = if mods > 150 { view - 2 } else { view };
@@ -135,6 +137,16 @@ pub fn plan(hardware: &Hardware, mods: usize, preset: Preset) -> Plan {
         reasons.push("il sistema non distingue i core: numero stimato".into());
     }
     Plan { memory_mb, view_distance, simulation_distance: simulation, reasons }
+}
+
+/// Never asks for more than what is free now can hold: Java also needs memory
+/// beyond its heap, and the system must not start swapping.
+pub fn fit_memory(plan: &mut Plan, available_mb: u32) {
+    let fits = (available_mb.saturating_sub(768) * 4 / 5 / 512 * 512).max(1024);
+    if fits < plan.memory_mb {
+        plan.memory_mb = fits;
+        plan.reasons.push(format!("heap ridotto: ora sono liberi solo {available_mb} MB"));
+    }
 }
 
 /// Lowest and highest value the governor may use for one distance.
@@ -172,6 +184,8 @@ pub struct Governor {
     simulation_bounds: Bounds,
     slow: u8,
     calm: u8,
+    slow_ms: f32,
+    calm_ms: f32,
     changed_at: u64,
 }
 
@@ -185,14 +199,23 @@ impl Governor {
             simulation_bounds: simulation,
             slow: 0,
             calm: 0,
+            slow_ms: SLOW_MS,
+            calm_ms: CALM_MS,
             changed_at: 0,
         }
     }
 
+    /// The user's own thresholds, in milliseconds per tick.
+    pub fn with_thresholds(mut self, slow_ms: u32, calm_ms: u32) -> Self {
+        self.slow_ms = slow_ms as f32;
+        self.calm_ms = calm_ms.min(slow_ms.saturating_sub(5)) as f32;
+        self
+    }
+
     /// `p95` is in milliseconds per tick. Returns the new distances, if any.
     pub fn observe(&mut self, p95: f32, now: u64) -> Option<(u32, u32)> {
-        self.slow = if p95 > SLOW_MS { self.slow.saturating_add(1) } else { 0 };
-        self.calm = if p95 < CALM_MS { self.calm.saturating_add(1) } else { 0 };
+        self.slow = if p95 > self.slow_ms { self.slow.saturating_add(1) } else { 0 };
+        self.calm = if p95 < self.calm_ms { self.calm.saturating_add(1) } else { 0 };
         if now < self.changed_at + COOLDOWN_S {
             return None;
         }
@@ -266,6 +289,19 @@ mod tests {
         assert_eq!(g.observe(60.0, 1030), Some((10, 5)));
         g.observe(60.0, 1200);
         assert_eq!(g.observe(60.0, 1230), None);
+    }
+
+    #[test]
+    fn memory_fits_what_is_free_and_thresholds_are_the_users() {
+        let mut p = plan(&computer(8, 32), 0, Preset::Smart);
+        fit_memory(&mut p, 3000);
+        assert_eq!(p.memory_mb, 1536);
+        fit_memory(&mut p, 64_000);
+        assert_eq!(p.memory_mb, 1536);
+        let mut g =
+            Governor::new(Setting::Auto.bounds(10, 6), Setting::Auto.bounds(6, 4)).with_thresholds(35, 20);
+        g.observe(40.0, 1000);
+        assert_eq!(g.observe(40.0, 1030), Some((10, 5)));
     }
 
     #[test]

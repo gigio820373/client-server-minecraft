@@ -227,8 +227,23 @@ impl Manager {
             }
             let snapshots = self.snapshots(&spec.id);
             let newest = snapshots.list()?.into_iter().find(|b| b.kind == Kind::Auto);
-            let due = newest.is_none_or(|b| now() >= b.created_at + u64::from(policy.every_hours) * 3600);
+            let newest_at = newest.map(|b| b.created_at);
+            let due = newest_at.is_none_or(|at| now() >= at + u64::from(policy.every_hours) * 3600);
             if !due {
+                continue;
+            }
+            // A struggling server is left alone for a while, never past ten minutes.
+            let state = self.tuning(&spec.id);
+            let strained = state.governor
+                && self
+                    .metrics
+                    .lock()
+                    .unwrap()
+                    .get(&spec.id)
+                    .and_then(|s| s.tick)
+                    .is_some_and(|t| t.p95 > state.slow_ms() as f32);
+            let late = newest_at.is_some_and(|at| now() >= at + u64::from(policy.every_hours) * 3600 + 600);
+            if strained && !late {
                 continue;
             }
             let Ok(busy) = self.claim(&spec.id, false) else { continue };
@@ -281,11 +296,12 @@ impl Manager {
                 let (lines, next) = crate::instances::read_lines(&log, series.log_offset)?;
                 let ticks = series.ticks_read;
                 series.read_console(&lines);
-                if series.bridge && series.ticks_read != ticks {
+                if series.ticks_read != ticks {
                     answered.push(id.clone());
                 }
                 series.log_offset = next;
-                if measured.contains(&id) && series.due_for_tick_query(now()) {
+                crate::optimize::close_run(&self.home(&id), series)?;
+                if (measured.contains(&id) || series.run.is_some()) && series.due_for_tick_query(now()) {
                     ask.push(id);
                 }
             }

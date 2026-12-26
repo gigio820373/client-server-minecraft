@@ -439,6 +439,21 @@ pub struct TunerSetParams {
     pub governor: Option<bool>,
     pub key: Option<String>,
     pub setting: Option<serde_json::Value>,
+    /// Off means "preserve vanilla": nothing that changes how farms behave.
+    #[serde(default)]
+    pub allow_gameplay: Option<bool>,
+    #[serde(default)]
+    pub slow_ms: Option<u32>,
+    #[serde(default)]
+    pub calm_ms: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BenchParams {
+    pub instance_id: String,
+    pub scenario: String,
+    pub seconds: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

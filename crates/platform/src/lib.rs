@@ -156,6 +156,11 @@ pub trait PlatformAdapter: Send + Sync {
         None
     }
 
+    /// Whether the computer is running on its battery, when the system says.
+    fn on_battery(&self) -> Option<bool> {
+        None
+    }
+
     /// JVM flags this operating system needs.
     fn jvm_args(&self) -> Vec<String> {
         Vec::new()
