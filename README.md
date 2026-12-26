@@ -1,7 +1,11 @@
-# Cairn
+# Cairn – creare e gestire un server Minecraft Java gratis (Windows e Mac)
 
 Cairn crea e gestisce **server Minecraft Java sul tuo computer**, con pulsanti al posto del terminale.
-È gratuito, in italiano, per Windows e per Mac.
+È gratuito, in italiano, per Windows e per Mac. Supporta Vanilla, Paper, Purpur, Folia, Fabric, Quilt, Forge
+e NeoForge, l'importazione di modpack, i backup dei mondi e il crossplay con Bedrock (su Paper, con Geyser).
+
+**In English:** Cairn is a free, open source Minecraft Java server manager and launcher for Windows and macOS,
+with a graphical interface (currently in Italian).
 
 Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli amici non possono entrare.
 
