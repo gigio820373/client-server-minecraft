@@ -23,6 +23,14 @@ class Store(val root: File) {
         .mapNotNull { runCatching { read(File(it, "server.json")) }.getOrNull() }
         .sortedBy { it.name.lowercase() }
 
+    /** Present while a server is being made: without it the folder is somebody's world. */
+    fun unfinished(id: String) = File(home(id), "creating")
+
+    /** Removes servers whose creation was cut short, as when Android closes the app. */
+    fun discardUnfinished() = File(root, "servers").listFiles().orEmpty()
+        .filter { unfinished(it.name).exists() && !File(it, "server.json").exists() }
+        .forEach { it.deleteRecursively() }
+
     fun get(id: String) = read(File(home(id), "server.json"))
 
     private fun read(file: File): Server {
@@ -33,7 +41,7 @@ class Store(val root: File) {
 
     fun save(s: Server) {
         home(s.id).mkdirs()
-        File(home(s.id), "server.json").writeText(
+        File(home(s.id), "server.json").writeSafely(
             JSONObject().put("id", s.id).put("name", s.name).put("type", s.type).put("version", s.version)
                 .put("memory", s.memoryMb).put("helper", s.helper).put("backupMinutes", s.backupMinutes).toString()
         )
@@ -50,7 +58,6 @@ class Store(val root: File) {
             val at = lines.indexOfFirst { it.startsWith("$key=") }
             if (at >= 0) lines[at] = "$key=$value" else lines.add("$key=$value")
         }
-        file.parentFile!!.mkdirs()
-        file.writeText(lines.joinToString("\n", postfix = "\n"))
+        file.writeSafely(lines.joinToString("\n", postfix = "\n"))
     }
 }
