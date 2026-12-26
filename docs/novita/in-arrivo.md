@@ -1,6 +1,6 @@
 # Novità in arrivo
 
-Sono scritte dopo la 0.5.3 e **non sono ancora in nessuna versione da scaricare**.
+Sono scritte dopo la 0.5.3. Android è **già pubblicata** (0.4.0 beta); le altre **non sono ancora nei file da scaricare**.
 
 ## Windows
 
@@ -22,14 +22,14 @@ Stato: provata in automatico, non ancora con un server vero.
 
 Stato: provato in automatico.
 
-## Android (0.4.0, beta)
+## Android (0.4.0, beta) — pubblicata
 
 - Console con ricerca, copia e comandi recenti.
 - Riquadri con lo stato del server e lo spazio occupato.
 - Creazione del server in cinque passi e conferme prima delle azioni pericolose.
 - Impostazioni dell'aiutante in gioco.
 
-Stato: provata in automatico su un telefono simulato. Il file da scaricare è ancora la 0.3.0.
+Stato: provata in automatico su un telefono simulato.
 
 ## Mac (ramo di prova `mac`)
 

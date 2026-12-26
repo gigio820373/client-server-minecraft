@@ -17,7 +17,7 @@ Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
 |---|---|---|
 | 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.3/Cairn_0.5.3_x64-setup.exe)** | Pronta |
 | 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.2/Cairn.dmg)** | Pronta (versione 0.5.2) |
-| 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta |
+| 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta 0.4.0 |
 | 📱 **iPhone o iPad** con iOS 17 o successivo | **[⬇ Cairn per iPhone e iPad](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa)** ([come installarlo](apps/ios/RELEASE.md)) | Beta sperimentale |
 
 I file "Source code" contengono il codice: per usare Cairn non servono.
@@ -36,7 +36,6 @@ Queste novità sono già scritte, ma **non sono ancora nei file da scaricare** q
 
 - **Windows:** grafica rinnovata, console con ricerca e comandi rapidi, creazione del server a passi.
 - **Aiutante in gioco:** più mestieri, coda dei lavori con pausa e annulla, impostazioni.
-- **Android:** app portata al livello di Windows.
 - **Mac:** console e impostazioni dell'aiutante come su Windows (ancora nel ramo di prova `mac`).
 
 Cosa cambia, nel dettaglio, e cosa è stato provato: [novità in arrivo](docs/novita/in-arrivo.md).
