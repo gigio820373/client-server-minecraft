@@ -221,6 +221,7 @@ impl Manager {
         let mut watched = self.transition.lock().await;
         ensure!(self.ask(id, Action::Status).await.is_none(), "instance is already running");
         self.ensure_not_restoring(id)?;
+        self.recover_restore(id)?;
         if let Some(server) = &spec.server {
             crate::guard::ensure_safe_to_expose(&self.home(id), server.lan)?;
             let address = if server.lan { "0.0.0.0" } else { "127.0.0.1" };

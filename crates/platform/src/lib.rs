@@ -151,6 +151,9 @@ pub trait PlatformAdapter: Send + Sync {
     fn listen(&self, endpoint: &str) -> io::Result<Box<dyn IpcListener>>;
     async fn connect(&self, endpoint: &str) -> io::Result<Box<dyn IpcStream>>;
 
+    /// Bytes the current user can still write on the disk that holds `dir`.
+    fn free_space(&self, dir: &Path) -> io::Result<u64>;
+
     /// (performance, efficiency) physical cores, when the system tells them apart.
     fn cpu_cores(&self) -> Option<(u32, u32)> {
         None

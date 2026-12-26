@@ -13,6 +13,8 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio::time::{sleep, Instant};
 
 const POLICY: &str = "policy.json";
+/// Left free for the system and for running servers, which break on a full disk.
+const DISK_RESERVE: u64 = 512 * 1024 * 1024;
 const SAVE_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Marks an instance whose files are being copied or replaced.
@@ -36,6 +38,22 @@ impl Manager {
 
     fn snapshots(&self, id: &str) -> Snapshots {
         Snapshots::new(self.backup_root(id))
+    }
+
+    /// Refuses to fill the disk that holds the servers and the backups.
+    pub(crate) fn room(&self, needed: u64) -> Result<()> {
+        // When the system cannot tell, the write itself will.
+        match self.platform.free_space(&self.dirs.data) {
+            Ok(free) => enough_room(needed, free),
+            Err(_) => Ok(()),
+        }
+    }
+
+    /// Undoes a restore that was cut short, before anything uses the files.
+    pub(crate) fn recover_restore(&self, id: &str) -> Result<()> {
+        self.snapshots(id)
+            .recover(&self.home(id))
+            .context("un ripristino era rimasto a metà e non riesco ad annullarlo")
     }
 
     pub(crate) fn claim(self: &Arc<Self>, id: &str, exclusive: bool) -> Result<Busy> {
@@ -148,7 +166,7 @@ impl Manager {
         let backup = format!("{:x}-{}", now(), random_hex(3)?);
         let note: String = note.chars().take(200).collect();
         tokio::task::spawn_blocking(move || {
-            snapshots.create(&home, backup, kind, &note, &|done, total| {
+            snapshots.create(&home, backup, kind, &note, &|bytes| manager.room(bytes), &|done, total| {
                 manager.progress(job, "saving files", done, total)
             })
         })
@@ -200,8 +218,9 @@ impl Manager {
             let progress = manager.clone();
             let source = backup.clone();
             tokio::task::spawn_blocking(move || {
-                snapshots
-                    .restore(&home, &source, &|done, total| progress.progress(job, "restoring", done, total))
+                snapshots.restore(&home, &source, &|bytes| progress.room(bytes), &|done, total| {
+                    progress.progress(job, "restoring", done, total)
+                })
             })
             .await??;
             manager.adopt_properties(&id)?;
@@ -372,6 +391,17 @@ impl Manager {
     }
 }
 
+fn enough_room(needed: u64, free: u64) -> Result<()> {
+    const MB: u64 = 1024 * 1024;
+    ensure!(
+        free >= needed.saturating_add(DISK_RESERVE),
+        "spazio su disco insufficiente: servono {} MB liberi, ce ne sono {}",
+        needed.saturating_add(DISK_RESERVE).div_ceil(MB),
+        free / MB
+    );
+    Ok(())
+}
+
 struct SavingPaused {
     manager: Arc<Manager>,
     id: String,
@@ -385,5 +415,17 @@ impl Drop for SavingPaused {
                 eprintln!("could not switch saving back on for {id}: {e:#}");
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn some_space_is_always_left_free() {
+        assert!(enough_room(100, DISK_RESERVE + 100).is_ok());
+        assert!(enough_room(101, DISK_RESERVE + 100).is_err());
+        assert!(enough_room(u64::MAX, u64::MAX - 1).is_err());
     }
 }

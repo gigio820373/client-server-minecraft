@@ -6,7 +6,8 @@ mod security;
 
 use async_trait::async_trait;
 use cairn_platform::*;
-use std::{fs, io, path::Path, path::PathBuf};
+use std::{fs, io, os::windows::ffi::OsStrExt, path::Path, path::PathBuf};
+use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows_sys::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, RelationProcessorCore,
 };
@@ -110,6 +111,16 @@ impl PlatformAdapter for WindowsAdapter {
 
     async fn connect(&self, endpoint: &str) -> io::Result<Box<dyn IpcStream>> {
         ipc::connect(endpoint).await
+    }
+
+    fn free_space(&self, dir: &Path) -> io::Result<u64> {
+        let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+        let mut available = 0;
+        // SAFETY: the path ends with NUL and `available` outlives the call.
+        check(unsafe {
+            GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, std::ptr::null_mut(), std::ptr::null_mut())
+        })?;
+        Ok(available)
     }
 
     fn cpu_cores(&self) -> Option<(u32, u32)> {

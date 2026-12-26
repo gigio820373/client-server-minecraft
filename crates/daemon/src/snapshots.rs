@@ -18,6 +18,7 @@ const SKIPPED_DIRS: &[&str] = &["logs", "libraries", "versions", "cache", "crash
 /// Top-level files that describe the last run or the router, not the server.
 const SKIPPED_FILES: &[&str] = &[
     "console.log",
+    "console.previous.log",
     "shim.log",
     "last-exit.json",
     "install.log",
@@ -29,6 +30,15 @@ const SKIPPED_FILES: &[&str] = &[
 ];
 /// Held locked by a running server: unreadable on Windows, rebuilt on start.
 const LOCK_FILE: &str = "session.lock";
+/// Present only while a restore is replacing files: the names it puts in place.
+const JOURNAL: &str = "restore.journal";
+/// Checked, ready copies of the backup's files.
+const STAGING: &str = "restore.tmp";
+/// The server's own files, out of the way until the restore is complete.
+const ASIDE: &str = "replaced.tmp";
+
+/// Fails when the disk cannot take that many more bytes.
+pub type Room<'a> = &'a dyn Fn(u64) -> Result<()>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -87,9 +97,24 @@ fn skipped(relative: &str, is_dir: bool) -> bool {
     }
 }
 
+/// A name from an index or journal that stays below the server's folder.
+fn is_inside(relative: &str) -> bool {
+    !relative.is_empty()
+        && !relative.contains(['\\', ':'])
+        && relative.split('/').all(|part| !matches!(part, "" | "." | ".."))
+}
+
 /// Regular files under `home`, keyed by `/`-separated relative path. Links are
 /// neither followed nor saved.
 fn walk(home: &Path) -> Result<BTreeMap<String, PathBuf>> {
+    files_below(home, &skipped)
+}
+
+fn all_files(root: &Path) -> Result<BTreeMap<String, PathBuf>> {
+    files_below(root, &|_, _| false)
+}
+
+fn files_below(home: &Path, skipped: &dyn Fn(&str, bool) -> bool) -> Result<BTreeMap<String, PathBuf>> {
     let mut found = BTreeMap::new();
     let mut pending = vec![(home.to_owned(), String::new())];
     while let Some((dir, prefix)) = pending.pop() {
@@ -108,6 +133,35 @@ fn walk(home: &Path) -> Result<BTreeMap<String, PathBuf>> {
         }
     }
     Ok(found)
+}
+
+/// Moves a file, creating the folders it needs. Virus scanners and indexers may
+/// hold a file for a moment on Windows.
+fn relocate(from: &Path, to: &Path) -> io::Result<()> {
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut attempt = 1;
+    loop {
+        match fs::rename(from, to) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && attempt < 10 => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                attempt += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// Drops the folders above `path` that are now empty, such as a newer dimension.
+fn drop_empty_parents(path: &Path, home: &Path) {
+    let mut parent = path.parent();
+    while let Some(dir) = parent.filter(|d| *d != home) {
+        if fs::remove_dir(dir).is_err() {
+            break;
+        }
+        parent = dir.parent();
+    }
 }
 
 /// Copies `source` to `target`, returning what was actually written.
@@ -175,9 +229,11 @@ impl Snapshots {
         id: String,
         kind: Kind,
         note: &str,
+        room: Room<'_>,
         progress: &dyn Fn(u64, Option<u64>),
     ) -> Result<Info> {
         let manifest_path = self.manifest_path(&id)?;
+        self.recover(home)?;
         fs::create_dir_all(self.root.join("blobs"))?;
         let files = walk(home)?;
         let total = files.len() as u64;
@@ -185,11 +241,16 @@ impl Snapshots {
         let (mut bytes, mut new_bytes) = (0, 0);
         let staging = self.root.join("blobs").join("incoming.tmp");
         for (done, (relative, path)) in files.into_iter().enumerate() {
+            // Every file passes through a full copy, even one already saved before.
+            room(fs::metadata(&path).map_or(0, |m| m.len()))?;
             let entry = match copy_hashing(&path, &staging) {
                 Ok(entry) => entry,
                 // A running server removes temporary files under our feet.
                 Err(e) if e.kind() == io::ErrorKind::NotFound && !path.exists() => continue,
-                Err(e) => return Err(e).with_context(|| format!("saving {relative}")),
+                Err(e) => {
+                    let _ = fs::remove_file(&staging);
+                    return Err(e).with_context(|| format!("saving {relative}"));
+                }
             };
             let blob = self.blob(&entry.sha256);
             if fs::metadata(&blob).is_ok_and(|m| m.len() == entry.size) {
@@ -213,18 +274,53 @@ impl Snapshots {
     }
 
     /// Makes `home` match the backup. Everything is verified and staged before
-    /// the first file of `home` changes.
-    pub fn restore(&self, home: &Path, id: &str, progress: &dyn Fn(u64, Option<u64>)) -> Result<()> {
+    /// the first file of `home` changes, and a failure after that puts the
+    /// previous files back.
+    pub fn restore(
+        &self,
+        home: &Path,
+        id: &str,
+        room: Room<'_>,
+        progress: &dyn Fn(u64, Option<u64>),
+    ) -> Result<()> {
+        self.recover(home)?;
         let manifest = self.read(id)?;
         for relative in manifest.entries.keys() {
-            let safe = !relative.is_empty()
-                && !relative.contains(['\\', ':'])
-                && relative.split('/').all(|part| !matches!(part, "" | "." | ".."));
-            ensure!(safe, "the backup index names a file outside the server: {relative}");
+            ensure!(is_inside(relative), "the backup index names a file outside the server: {relative}");
         }
-        let staging = self.root.join("restore.tmp");
+        room(manifest.entries.values().map(|e| e.size).sum())?;
+        let staging = self.root.join(STAGING);
         let _ = fs::remove_dir_all(&staging);
         fs::create_dir_all(&staging)?;
+        let staged = self.stage(&manifest, &staging, progress);
+        if staged.is_err() {
+            let _ = fs::remove_dir_all(&staging);
+        }
+        staged?;
+
+        let names: Vec<&String> = manifest.entries.keys().collect();
+        let journal = self.root.join(JOURNAL);
+        let partial = journal.with_extension("journal.tmp");
+        fs::write(&partial, serde_json::to_vec(&names)?)?;
+        fs::rename(partial, &journal)?;
+        if let Err(error) = self.swap(home, &names) {
+            return Err(match self.recover(home) {
+                Ok(()) => {
+                    error.context("ripristino non riuscito: i file di prima sono tornati al loro posto")
+                }
+                Err(undo) => error.context(format!(
+                    "ripristino interrotto a metà: Cairn lo annullerà prima del prossimo avvio ({undo:#})"
+                )),
+            });
+        }
+        // From here on the restored files are the server.
+        fs::remove_file(&journal)?;
+        let _ = fs::remove_dir_all(staging);
+        let _ = fs::remove_dir_all(self.root.join(ASIDE));
+        Ok(())
+    }
+
+    fn stage(&self, manifest: &Manifest, staging: &Path, progress: &dyn Fn(u64, Option<u64>)) -> Result<()> {
         let total = manifest.entries.len() as u64;
         for (done, (relative, expected)) in manifest.entries.iter().enumerate() {
             let target = staging.join(relative);
@@ -234,26 +330,58 @@ impl Snapshots {
             ensure!(written.sha256 == expected.sha256, "the backup copy of {relative} is damaged");
             progress(done as u64 + 1, Some(total));
         }
+        Ok(())
+    }
 
+    /// First every current file goes aside, then every staged file comes in:
+    /// `recover` relies on this order.
+    fn swap(&self, home: &Path, names: &[&String]) -> Result<()> {
+        let (staging, aside) = (self.root.join(STAGING), self.root.join(ASIDE));
+        let _ = fs::remove_dir_all(&aside);
+        fs::create_dir_all(&aside)?;
         for (relative, path) in walk(home)? {
-            if !manifest.entries.contains_key(&relative) {
-                fs::remove_file(&path).with_context(|| format!("removing {relative}"))?;
-                // Drop folders that this emptied, such as a newer dimension.
-                let mut parent = path.parent();
-                while let Some(dir) = parent.filter(|d| *d != home) {
-                    if fs::remove_dir(dir).is_err() {
-                        break;
-                    }
-                    parent = dir.parent();
-                }
+            relocate(&path, &aside.join(&relative)).with_context(|| format!("replacing {relative}"))?;
+            drop_empty_parents(&path, home);
+        }
+        for relative in names {
+            relocate(&staging.join(relative), &home.join(relative))
+                .with_context(|| format!("restoring {relative}"))?;
+        }
+        Ok(())
+    }
+
+    /// Undoes a restore that did not finish, even one cut short by a power
+    /// failure. Does nothing when there is none.
+    pub fn recover(&self, home: &Path) -> Result<()> {
+        let journal = self.root.join(JOURNAL);
+        let names: Vec<String> = match fs::read(&journal) {
+            Ok(bytes) => serde_json::from_slice(&bytes).context("the restore journal is damaged")?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                // Leftovers of a restore that ended well or never began.
+                let _ = fs::remove_dir_all(self.root.join(STAGING));
+                let _ = fs::remove_dir_all(self.root.join(ASIDE));
+                return Ok(());
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let (staging, aside) = (self.root.join(STAGING), self.root.join(ASIDE));
+        // A name that left the staging folder is in place. It goes back there
+        // rather than away, so that this too can be cut short and run again.
+        for relative in names.iter().filter(|name| is_inside(name)) {
+            let (ready, target) = (staging.join(relative), home.join(relative));
+            if !ready.exists() && target.is_file() {
+                relocate(&target, &ready).with_context(|| format!("undoing {relative}"))?;
+                drop_empty_parents(&target, home);
             }
         }
-        for relative in manifest.entries.keys() {
-            let target = home.join(relative);
-            fs::create_dir_all(target.parent().context("backup entry")?)?;
-            fs::rename(staging.join(relative), &target).with_context(|| format!("restoring {relative}"))?;
+        if aside.exists() {
+            for (relative, path) in all_files(&aside)? {
+                relocate(&path, &home.join(&relative)).with_context(|| format!("putting back {relative}"))?;
+            }
         }
+        fs::remove_file(&journal)?;
         let _ = fs::remove_dir_all(staging);
+        let _ = fs::remove_dir_all(aside);
         Ok(())
     }
 
@@ -279,7 +407,9 @@ impl Snapshots {
         let mut used = HashSet::new();
         for entry in fs::read_dir(&self.root)? {
             let path = entry?.path();
-            if path.extension().is_some_and(|e| e == "json") {
+            // The schedule lives in the same folder and is not an index.
+            let id = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+            if path.extension().is_some_and(|e| e == "json") && self.manifest_path(id).is_ok() {
                 let Ok(manifest) = serde_json::from_slice::<Manifest>(&fs::read(&path)?) else {
                     return Ok(());
                 };
@@ -315,6 +445,10 @@ mod tests {
         }
     }
 
+    fn plenty(_: u64) -> Result<()> {
+        Ok(())
+    }
+
     fn put(root: &Path, file: &str, text: &str) {
         let path = root.join(file);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -333,13 +467,13 @@ mod tests {
         put(&home, "world/copy.dat", "uno");
         put(&home, "world/session.lock", "x");
         put(&home, "libraries/big.jar", "lib");
-        let first = store.create(&home, "a1".into(), Kind::Manual, "", &|_, _| {}).unwrap();
+        let first = store.create(&home, "a1".into(), Kind::Manual, "", &plenty, &|_, _| {}).unwrap();
         assert_eq!((first.files, first.bytes, first.new_bytes), (2, 6, 3));
 
         put(&home, "world/level.dat", "due");
         put(&home, "world/DIM1/new.mca", "nuovo");
         fs::remove_file(home.join("world/copy.dat")).unwrap();
-        store.restore(&home, "a1", &|_, _| {}).unwrap();
+        store.restore(&home, "a1", &plenty, &|_, _| {}).unwrap();
         assert_eq!(get(&home, "world/level.dat").as_deref(), Some("uno"));
         assert_eq!(get(&home, "world/copy.dat").as_deref(), Some("uno"));
         assert!(!home.join("world/DIM1").exists());
@@ -351,12 +485,12 @@ mod tests {
         let temp = Temp::new("damaged");
         let (home, store) = (temp.0.join("home"), Snapshots::new(temp.0.join("store")));
         put(&home, "a", "prima");
-        store.create(&home, "a1".into(), Kind::Manual, "", &|_, _| {}).unwrap();
+        store.create(&home, "a1".into(), Kind::Manual, "", &plenty, &|_, _| {}).unwrap();
         let blob = fs::read_dir(temp.0.join("store/blobs")).unwrap().next().unwrap().unwrap().path();
         fs::write(blob, "altro").unwrap();
         put(&home, "a", "dopo");
         put(&home, "b", "resta");
-        assert!(store.restore(&home, "a1", &|_, _| {}).is_err());
+        assert!(store.restore(&home, "a1", &plenty, &|_, _| {}).is_err());
         assert_eq!(get(&home, "a").as_deref(), Some("dopo"));
         assert_eq!(get(&home, "b").as_deref(), Some("resta"));
     }
@@ -366,16 +500,92 @@ mod tests {
         let temp = Temp::new("prune");
         let (home, store) = (temp.0.join("home"), Snapshots::new(temp.0.join("store")));
         put(&home, "same", "comune");
-        store.create(&home, "a0".into(), Kind::Manual, "", &|_, _| {}).unwrap();
+        store.create(&home, "a0".into(), Kind::Manual, "", &plenty, &|_, _| {}).unwrap();
         for id in ["a1", "a2", "a3"] {
             put(&home, "changing", id);
-            store.create(&home, id.into(), Kind::Auto, "", &|_, _| {}).unwrap();
+            store.create(&home, id.into(), Kind::Auto, "", &plenty, &|_, _| {}).unwrap();
         }
         store.prune(Kind::Auto, 1).unwrap();
         let ids: Vec<String> = store.list().unwrap().into_iter().map(|i| i.id).collect();
         assert_eq!(ids, ["a3", "a0"]);
         assert_eq!(fs::read_dir(temp.0.join("store/blobs")).unwrap().count(), 2);
-        store.restore(&home, "a0", &|_, _| {}).unwrap();
+        store.restore(&home, "a0", &plenty, &|_, _| {}).unwrap();
         assert!(store.delete("../a0").is_err());
+    }
+
+    /// A folder where the backup has a file: the swap fails after it began.
+    #[test]
+    fn a_restore_that_fails_halfway_puts_everything_back() {
+        let temp = Temp::new("rollback");
+        let (home, store) = (temp.0.join("home"), Snapshots::new(temp.0.join("store")));
+        put(&home, "a.dat", "vecchio a");
+        put(&home, "world/z.dat", "vecchio z");
+        store.create(&home, "a1".into(), Kind::Manual, "", &plenty, &|_, _| {}).unwrap();
+        put(&home, "a.dat", "nuovo a");
+        fs::remove_file(home.join("world/z.dat")).unwrap();
+        // Skipped files are not moved, so this folder stays in the way.
+        put(&home, "world/z.dat/session.lock", "x");
+        put(&home, "world/region/r.mca", "nuovo r");
+
+        let error = store.restore(&home, "a1", &plenty, &|_, _| {}).unwrap_err();
+        assert!(error.to_string().contains("tornati al loro posto"), "{error:#}");
+        assert_eq!(get(&home, "a.dat").as_deref(), Some("nuovo a"));
+        assert_eq!(get(&home, "world/region/r.mca").as_deref(), Some("nuovo r"));
+        assert!(!temp.0.join("store").join(JOURNAL).exists());
+    }
+
+    #[test]
+    fn a_restore_cut_by_a_power_failure_is_undone() {
+        for placed in [0, 1, 2] {
+            let temp = Temp::new(&format!("power{placed}"));
+            let (home, root) = (temp.0.join("home"), temp.0.join("store"));
+            let store = Snapshots::new(root.clone());
+            put(&home, "b.dat", "server");
+            put(&root, "restore.tmp/a.dat", "backup");
+            put(&root, "restore.tmp/b.dat", "backup");
+            fs::write(root.join(JOURNAL), r#"["a.dat","b.dat"]"#).unwrap();
+            if placed > 0 {
+                relocate(&home.join("b.dat"), &root.join(ASIDE).join("b.dat")).unwrap();
+                relocate(&root.join(STAGING).join("a.dat"), &home.join("a.dat")).unwrap();
+            }
+            if placed > 1 {
+                relocate(&root.join(STAGING).join("b.dat"), &home.join("b.dat")).unwrap();
+            }
+            // The undoing itself is cut short once, after its first half.
+            if placed > 1 {
+                relocate(&home.join("b.dat"), &root.join(STAGING).join("b.dat")).unwrap();
+                relocate(&root.join(ASIDE).join("b.dat"), &home.join("b.dat")).unwrap();
+            }
+            store.recover(&home).unwrap();
+            assert_eq!(get(&home, "b.dat").as_deref(), Some("server"), "{placed}");
+            assert!(!home.join("a.dat").exists() && !root.join(JOURNAL).exists());
+        }
+    }
+
+    #[test]
+    fn a_full_disk_stops_before_anything_changes() {
+        let temp = Temp::new("full");
+        let (home, store) = (temp.0.join("home"), Snapshots::new(temp.0.join("store")));
+        let full = |_: u64| -> Result<()> { bail!("disk full") };
+        put(&home, "a", "prima");
+        assert!(store.create(&home, "a1".into(), Kind::Manual, "", &full, &|_, _| {}).is_err());
+        assert!(store.list().unwrap().is_empty());
+        store.create(&home, "a2".into(), Kind::Manual, "", &plenty, &|_, _| {}).unwrap();
+        put(&home, "a", "dopo");
+        assert!(store.restore(&home, "a2", &full, &|_, _| {}).is_err());
+        assert_eq!(get(&home, "a").as_deref(), Some("dopo"));
+    }
+
+    #[test]
+    fn a_schedule_does_not_keep_old_files_forever() {
+        let temp = Temp::new("schedule");
+        let (home, store) = (temp.0.join("home"), Snapshots::new(temp.0.join("store")));
+        put(&temp.0.join("store"), "policy.json", r#"{"everyHours":1,"keep":1}"#);
+        for id in ["a1", "a2", "a3"] {
+            put(&home, "changing", id);
+            store.create(&home, id.into(), Kind::Auto, "", &plenty, &|_, _| {}).unwrap();
+        }
+        store.prune(Kind::Auto, 1).unwrap();
+        assert_eq!(fs::read_dir(temp.0.join("store/blobs")).unwrap().count(), 1);
     }
 }

@@ -86,6 +86,16 @@ impl PlatformAdapter for MacosAdapter {
         ipc::connect(endpoint).await
     }
 
+    fn free_space(&self, dir: &Path) -> io::Result<u64> {
+        let path = CString::new(dir.as_os_str().as_bytes())?;
+        // SAFETY: the path is NUL-terminated and `stats` is a plain C struct.
+        let mut stats: libc::statvfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statvfs(path.as_ptr(), &mut stats) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(u64::from(stats.f_bavail) * stats.f_frsize as u64)
+    }
+
     fn guard_self(&self) -> io::Result<()> {
         // macOS has no kill-on-close jobs; the daemon uses `kill_orphan`.
         Ok(())
