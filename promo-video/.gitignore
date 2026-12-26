@@ -1,0 +1,7 @@
+node_modules/
+out/
+# The soundtrack is not part of the repository: put your own track here (see LEGGIMI.md).
+public/audio/*.mp3
+public/audio/*.wav
+public/audio/sfx/*
+!public/audio/sfx/.gitkeep

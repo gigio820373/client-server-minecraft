@@ -1,6 +1,8 @@
 name: ci
 on:
   push:
+    # The trailer project builds nothing of the apps.
+    paths-ignore: ["promo-video/**"]
   pull_request:
   workflow_dispatch:
     inputs:

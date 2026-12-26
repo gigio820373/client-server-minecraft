@@ -1,0 +1,30 @@
+{
+  "name": "cairn-promo-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Trailer di Cairn (150 s) in 16:9 e 9:16, fatto con Remotion",
+  "scripts": {
+    "start": "remotion studio",
+    "render:horizontal": "remotion render MinecraftTrailerHorizontal out/cairn-trailer-16x9.mp4",
+    "render:vertical": "remotion render MinecraftTrailerVertical out/cairn-trailer-9x16.mp4",
+    "render:all": "npm run render:horizontal && npm run render:vertical",
+    "render:preview": "cross-env REMOTION_FPS=30 remotion render MinecraftTrailerHorizontal out/anteprima-16x9.mp4",
+    "check": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@remotion/cli": "^4.0.551",
+    "@remotion/fonts": "^4.0.551",
+    "@remotion/transitions": "^4.0.551",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "^4.0.551"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@types/react": "^19.3.4",
+    "cross-env": "^7.0.3",
+    "typescript": "^5.9.3"
+  }
+}
