@@ -2,6 +2,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "externalBin": ["binaries/cairnd", "binaries/cairn", "binaries/cairn-shim"]
+    "externalBin": ["binaries/cairnd", "binaries/cairn", "binaries/cairn-shim"],
+    "windows": { "nsis": { "installerHooks": "installer-hooks.nsh" } }
   }
 }
