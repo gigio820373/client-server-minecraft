@@ -44,6 +44,16 @@ object Addons {
         )
     }
 
+    /** Chunky draws the world in advance, so exploring later costs the server little. */
+    fun chunky(dir: File, type: String, version: String) {
+        val loader = URLEncoder.encode("[\"$type\"]", "UTF-8")
+        val game = URLEncoder.encode("[\"$version\"]", "UTF-8")
+        val base = "https://api.modrinth.com/v2/project/chunky/version?loaders=$loader&include_changelog=false"
+        val release = Net.array("$base&game_versions=$game").map { it }.firstOrNull() ?: error("Chunky non c'è ancora per $type $version")
+        val file = release.getJSONArray("files").map { it }.first { it.getBoolean("primary") }
+        Net.download(Remote(file.getString("url"), "SHA-512", file.getJSONObject("hashes").getString("sha512")), File(dir, "Chunky.jar"))
+    }
+
     data class Pack(val type: String, val version: String, val name: String)
 
     private fun index(zip: ZipFile): JSONObject {

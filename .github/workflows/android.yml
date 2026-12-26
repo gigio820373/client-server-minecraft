@@ -19,21 +19,24 @@ jobs:
       # The same signing key from one build to the next, so an update installs over the old one.
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: cairn-android-keystore
+          path: ~/cairn-key
+          key: cairn-android-signing
+      - name: Signing key
+        run: |
+          mkdir -p ~/cairn-key
+          test -f ~/cairn-key/beta.keystore || keytool -genkeypair -keystore ~/cairn-key/beta.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Cairn beta"
+          echo "CAIRN_KEYSTORE=$HOME/cairn-key/beta.keystore" >> "$GITHUB_ENV"
       - name: Java for Android
         run: python3 apps/android/fetch-jre.py
       - name: Build
         working-directory: apps/android
-        run: gradle --no-daemon assembleArm64Debug assembleArm32Debug assembleX64Debug
+        run: |
+          gradle --no-daemon assembleDeviceRelease
+          ls -l app/build/outputs/apk/device/release/
       - uses: actions/upload-artifact@v4
         with:
-          name: cairn-arm64
-          path: apps/android/app/build/outputs/apk/arm64/debug/*.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cairn-arm32
-          path: apps/android/app/build/outputs/apk/arm32/debug/*.apk
+          name: cairn-android
+          path: apps/android/app/build/outputs/apk/device/release/*.apk
       - name: Emulator access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

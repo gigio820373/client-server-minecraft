@@ -2,6 +2,7 @@ package dev.cairn.android
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -45,7 +46,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = Colors) {
                 Surface(Modifier.fillMaxSize(), color = Colors.background) {
-                    Box(Modifier.systemBarsPadding().imePadding()) { Root(app) }
+                    // On tablets the page stays a readable width, in the middle.
+                    Box(Modifier.systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max = 840.dp)) { Root(app) }
+                    }
                 }
             }
         }
@@ -140,13 +144,7 @@ private fun Home(app: App, tick: Int, open: (String) -> Unit, go: (String) -> Un
             Button({ go("new") }, Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Nuovo server") }
             OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Importa modpack (.mrpack)") }
             OutlinedButton({ go("remote") }, Modifier.fillMaxWidth()) { Text("Telegram e Discord") }
-            Box1 {
-                Text("Perché il server non si spenga", fontWeight = FontWeight.Bold)
-                Note("Tieni il telefono in carica e togli il risparmio batteria a Cairn. Questo telefono ha ${engine.totalMemoryMb()} MB di memoria.")
-                TextButton({
-                    runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))) }
-                }) { Text("Togli il risparmio batteria") }
-            }
+            DeviceCard(engine)
             Note("Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.")
         }
     }
@@ -214,7 +212,7 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
         "backup" -> BackupTab(engine, server, tick, stopped)
         "mod" -> Mods(engine, server, tick, stopped)
         "file" -> Files(engine, server, stopped)
-        "opzioni" -> Options(engine, server, stopped, gone)
+        "opzioni" -> Options(engine, server, tick, stopped, running, gone)
     }
 }
 
@@ -387,13 +385,33 @@ private fun Files(engine: Engine, server: Server, stopped: Boolean) {
 }
 
 @Composable
-private fun Options(engine: Engine, server: Server, stopped: Boolean, gone: () -> Unit) {
-    var memory by remember { mutableIntStateOf(server.memoryMb) }
+private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean, running: Boolean, gone: () -> Unit) {
+    var memory by remember(server.memoryMb) { mutableIntStateOf(server.memoryMb) }
+    val folder = Addons.folder(server, engine.store.game(server.id))
+    val chunky = remember(tick) { File(folder, "Chunky.jar").exists() }
     var sure by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Note("Memoria: $memory MB (consigliata ${engine.suggestedMemoryMb()})")
         Slider(memory.toFloat(), { memory = (it.toInt() / 128) * 128 }, valueRange = 512f..maxOf(1024f, engine.totalMemoryMb() * 0.6f),
             enabled = stopped, onValueChangeFinished = { engine.store.save(server.copy(memoryMb = memory)) })
+        Box1 {
+            Text("Ottimizza", fontWeight = FontWeight.Bold)
+            Note("Cambia distanze, giocatori, animali e memoria. Consigliato: ${engine.tier().label}. A server spento.")
+            Chips(Tune.Tier.entries.map { it.label }, "") { label ->
+                if (stopped) engine.optimize(server, Tune.Tier.entries.first { it.label == label })
+            }
+        }
+        if (server.type != "vanilla") Box1 {
+            Text("Pre-genera il mondo", fontWeight = FontWeight.Bold)
+            Note("È la cosa che toglie più scatti: il mondo viene creato prima, per 1000 blocchi attorno all'inizio. Fallo una volta, in carica.")
+            if (!chunky) Button({ engine.job("Scarico Chunky") { Addons.chunky(folder, server.type, server.version) } }, enabled = stopped) { Text("Installa") }
+            else if (!running) Note("Installato ✓ Avvia il server, poi torna qui.")
+            else Row {
+                TextButton({ engine.command("chunky radius 1000"); engine.command("chunky start") }) { Text("Comincia") }
+                TextButton({ engine.command("chunky pause") }) { Text("Pausa") }
+                TextButton({ engine.command("chunky continue") }) { Text("Riprendi") }
+            }
+        }
         if (Providers.plugins(server.type)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(server.helper, { engine.store.save(server.copy(helper = it)); engine.refresh() }, enabled = stopped)
@@ -438,5 +456,31 @@ private fun Remote(app: App) {
             }
         }
         if (code.isNotEmpty()) Text("Codice (vale 10 minuti): $code", fontSize = 20.sp, color = Accent)
+    }
+}
+
+/** What this device is, and what its maker does to apps that work in the background. */
+@Composable
+private fun DeviceCard(engine: Engine) {
+    val context = LocalContext.current
+    val tier = engine.tier()
+    val maker = Build.MANUFACTURER.lowercase()
+    fun open(intent: Intent) = runCatching { context.startActivity(intent) }
+    val app = Uri.parse("package:" + context.packageName)
+    Box1 {
+        Text("${Build.MANUFACTURER} ${Build.MODEL}", fontWeight = FontWeight.Bold)
+        Note("${engine.totalMemoryMb()} MB di memoria · profilo ${tier.label} · server con ${engine.suggestedMemoryMb()} MB")
+        if (engine.hot()) Note("Il dispositivo è molto caldo e sta rallentando: toglilo dal sole o dalla custodia.")
+        Note("Perché il server non si spenga: tienilo in carica e fai questo.")
+        Note(
+            when {
+                maker == "xiaomi" -> "Xiaomi, POCO, Redmi: nelle impostazioni dell'app attiva Avvio automatico, metti Risparmio batteria su Nessuna restrizione e blocca Cairn nelle app recenti (lucchetto)."
+                maker == "samsung" -> "Samsung: Batteria > Limiti utilizzo in background: togli Cairn dalle app in sospensione e metti la batteria dell'app su Senza restrizioni."
+                maker == "google" -> "Pixel: Batteria dell'app su Senza restrizioni. Se il server si chiude da solo, attiva nelle Opzioni sviluppatore la voce che disattiva i limiti dei processi secondari."
+                else -> "Nelle impostazioni dell'app, batteria: Senza restrizioni."
+            }
+        )
+        TextButton({ open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app)) }) { Text("Togli il risparmio batteria") }
+        TextButton({ open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }) { Text("Impostazioni dell'app") }
     }
 }

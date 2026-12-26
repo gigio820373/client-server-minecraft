@@ -38,13 +38,21 @@ class ServerTest {
         assertTrue(engine.error, engine.error == null)
         val server = engine.store.list().first { it.name == "prova-$type" }
         val plugins = java.io.File(engine.store.game(server.id), "plugins")
-        if (type == "paper") Addons.playit(plugins)
+        if (type == "paper") {
+            Addons.playit(plugins)
+            Addons.chunky(plugins, type, version)
+        }
         engine.start(server.id)
         waitFor(900, "avvio $type") { engine.state == Engine.State.RUNNING || engine.state == Engine.State.STOPPED }
         assertTrue(engine.error + engine.console().takeLast(30), engine.state == Engine.State.RUNNING)
         if (type == "paper") {
             waitFor(90, "playit non mostra il link") { engine.console().any { "playit.gg" in it } }
             engine.console().filter { "playit" in it.lowercase() }.forEach { Log.i("CairnTest", it) }
+        }
+        if (type == "paper") {
+            engine.command("chunky radius 100")
+            engine.command("chunky start")
+            waitFor(300, "Chunky non finisce") { engine.console().any { "Task finished" in it } }
         }
         engine.backup(server.id)
         assertTrue(Backups.list(engine.store.backups(server.id)).isNotEmpty())

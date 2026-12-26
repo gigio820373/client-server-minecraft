@@ -33,7 +33,15 @@ class Engine(private val context: Context) {
     /** News for the bots: started, stopped, who joined. */
     var notify: (String) -> Unit = {}
 
-    private fun changed() = main.post { listeners.forEach { it() } }
+    private val pending = java.util.concurrent.atomic.AtomicBoolean()
+
+    /** Many console lines in a moment make one redraw: the screen never competes with the server. */
+    private fun changed() {
+        if (pending.compareAndSet(false, true)) main.postDelayed({
+            pending.set(false)
+            listeners.forEach { it() }
+        }, 250)
+    }
 
     fun refresh() { changed() }
 
@@ -53,10 +61,21 @@ class Engine(private val context: Context) {
         return (info.totalMem / 1_048_576).toInt()
     }
 
-    /** About 40% of the phone's memory; a 32-bit phone cannot go much past 1 GB. */
-    fun suggestedMemoryMb(): Int {
-        val wanted = (totalMemoryMb() * 2 / 5).coerceIn(768, 4096)
-        return if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) wanted.coerceAtMost(1024) else wanted
+    val is64Bit = Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+
+    fun tier() = Tune.tier(totalMemoryMb(), is64Bit)
+    fun suggestedMemoryMb() = Tune.memoryMb(tier())
+
+    /** "hot" when Android reports that the device is throttling. */
+    fun hot(): Boolean = Build.VERSION.SDK_INT >= 29 &&
+        (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+
+    /** Writes the light settings into a server, on request or when it is created. */
+    fun optimize(server: Server, tier: Tune.Tier) {
+        store.setProperties(server.id, Tune.properties(tier))
+        if (Providers.plugins(server.type)) Tune.writeYaml(store.game(server.id), tier)
+        store.save(server.copy(memoryMb = Tune.memoryMb(tier)))
+        changed()
     }
 
     fun address(port: String): String {
@@ -123,9 +142,9 @@ class Engine(private val context: Context) {
                 File(game, "eula.txt").writeText("eula=true\n")
                 store.setProperties(server.id, mapOf(
                     "server-ip" to "127.0.0.1", "server-port" to "25565", "online-mode" to "true",
-                    "use-native-transport" to "false", "view-distance" to "6", "simulation-distance" to "4",
-                    "max-players" to "8", "motd" to "Server Cairn su Android", "sync-chunk-writes" to "false",
-                ))
+                    "use-native-transport" to "false", "motd" to "Server Cairn su Android",
+                ) + Tune.properties(tier()))
+                if (Providers.plugins(type)) Tune.writeYaml(game, tier())
                 if (pack != null) Addons.install(pack, game, progress)
                 store.save(server)
             } catch (e: Exception) {
@@ -164,7 +183,7 @@ class Engine(private val context: Context) {
         Thread {
             try {
                 val game = store.game(id)
-                val args = mutableListOf("-Xms256M", "-Xmx${server.memoryMb}M")
+                val args = Tune.javaFlags(server.memoryMb, is64Bit).toMutableList()
                 if (Providers.plugins(server.type)) {
                     if (server.helper) {
                         val target = File(game, "plugins/CairnBridge.jar").apply { parentFile!!.mkdirs() }

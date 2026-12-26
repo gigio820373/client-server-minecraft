@@ -1,6 +1,8 @@
 package dev.cairn.android
 
 import android.content.Context
+import android.os.Build
+import org.tukaani.xz.XZInputStream
 import java.io.File
 import java.util.zip.ZipInputStream
 
@@ -15,7 +17,11 @@ class Jre(private val context: Context) {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
         if (stamp.exists() && stamp.readText() == version) return
         home.deleteRecursively()
-        ZipInputStream(context.assets.open("jre.zip").buffered()).use { zip ->
+        // The first of the processor's kinds the app carries a Java for.
+        val packed = context.assets.list("").orEmpty()
+        val asset = Build.SUPPORTED_ABIS.map { "jre-$it.zip.xz" }.firstOrNull { it in packed }
+            ?: error("Questo processore non è supportato")
+        ZipInputStream(XZInputStream(context.assets.open(asset).buffered()).buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val out = File(home, entry.name)

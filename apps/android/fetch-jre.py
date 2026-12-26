@@ -4,7 +4,8 @@ Every package is checked against the SHA-256 of the repository index."""
 import hashlib, io, lzma, os, posixpath, subprocess, sys, tarfile, urllib.request, zipfile, shutil
 
 REPO = "https://packages.termux.dev/apt/termux-main/"
-ARCHES = {"arm64": "aarch64", "arm32": "arm", "x64": "x86_64"}
+# flavor -> (Android's name of the processor, Termux's)
+ARCHES = {"device": [("arm64-v8a", "aarch64"), ("armeabi-v7a", "arm")], "x64": [("x86_64", "x86_64")]}
 ROOT = "jdk-25"
 # Desktop-only parts: printing, sound, fonts and windows.
 SKIP = {"alsa-plugins", "alsa-lib", "cups", "libjpeg-turbo-static"}
@@ -71,7 +72,7 @@ def check(out):
                     print(f"WARNING {path} needs {lib}")
 
 
-def build(flavor, arch):
+def build(flavor, abi, arch):
     packages = index(arch)
     if "openjdk-25" not in packages:
         raise SystemExit(f"no openjdk-25 for {arch}")
@@ -114,20 +115,28 @@ def build(flavor, arch):
     certs = [b for p, b in files.items() if p.endswith(("/cacerts", "/jssecacerts"))]
     assert certs, "no certificate store"
     out["lib/security/cacerts"] = max(certs, key=len)
-    out.pop("lib/src.zip", None)
+    # Compiler data, desktop windows and sound: a server needs none of it.
+    for rel in list(out):
+        if rel.endswith(("/src.zip", "/ct.sym", "/libjsound.so", "/libawt_xawt.so", "/libsplashscreen.so")) or rel.startswith("lib/jmods/"):
+            del out[rel]
 
     check(out)
     assets = os.path.join(HERE, "app", "src", flavor, "assets")
     os.makedirs(assets, exist_ok=True)
-    with zipfile.ZipFile(os.path.join(assets, "jre.zip"), "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    # Files are stored as they are and the whole zip goes through xz, which is far smaller.
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w", zipfile.ZIP_STORED) as z:
         for rel in sorted(out):
             z.writestr(rel, out[rel])
-    print(flavor, len(out), "files")
+    with open(os.path.join(assets, f"jre-{abi}.zip.xz"), "wb") as f:
+        f.write(lzma.compress(raw.getvalue(), preset=9))
+    print(flavor, abi, len(out), "files", os.path.getsize(f.name) // 1_000_000, "MB packed", len(raw.getvalue()) // 1_000_000, "MB unpacked")
 
 
 if __name__ == "__main__":
     for flavor in sys.argv[1:] or ARCHES:
-        build(flavor, ARCHES[flavor])
+        for abi, arch in ARCHES[flavor]:
+            build(flavor, abi, arch)
     bridge = os.path.join(HERE, "..", "..", "crates", "daemon", "bridge", "CairnBridge.jar")
     main = os.path.join(HERE, "app", "src", "main", "assets")
     os.makedirs(main, exist_ok=True)

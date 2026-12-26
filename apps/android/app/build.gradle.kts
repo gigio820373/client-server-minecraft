@@ -12,17 +12,35 @@ android {
         minSdk = 26
         // 28 on purpose: from 29 Android forbids running programs (Java) unpacked by the app.
         targetSdk = 28
-        versionCode = 1
-        versionName = "0.1.0-beta"
+        versionCode = 2
+        versionName = "0.2.0-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // One APK per processor, each with its own Java.
+    // "device" is the one app for every phone and tablet; "x64" only serves the emulator tests.
     flavorDimensions += "cpu"
     productFlavors {
-        create("arm64") { ndk { abiFilters += "arm64-v8a" } }
-        create("arm32") { ndk { abiFilters += "armeabi-v7a" } }
-        create("x64") { ndk { abiFilters += "x86_64" } }
+        create("device") {}
+        create("x64") {}
     }
+    // The same key from one build to the next, so an update installs over the old one.
+    val key = System.getenv("CAIRN_KEYSTORE")
+    signingConfigs {
+        if (key != null) getByName("debug") {
+            storeFile = file(key)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    androidResources { noCompress += "xz" }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -37,6 +55,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.tukaani:xz:1.10")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
