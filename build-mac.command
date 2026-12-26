@@ -20,6 +20,8 @@ main() {
   cargo --version
 
   step "test del motore"
+  # The end-to-end tests start the real programs: build them first.
+  cargo build --workspace --exclude cairn-desktop || fail "compilazione per i test"
   cargo test --workspace --exclude cairn-desktop || fail "test"
   step "motore (release)"
   cargo build --release -p cairn-daemon -p cairn-cli -p cairn-shim || fail "compilazione del motore"
