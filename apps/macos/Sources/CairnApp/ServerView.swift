@@ -21,6 +21,7 @@ struct ServerView: View {
     @State private var problem = ""
     @State private var busy = false
     @State private var deleting = false
+    @State private var killing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -63,7 +64,7 @@ struct ServerView: View {
             if server.isActive {
                 Button("Ferma", systemImage: "stop.fill") { act("instance.stop") }
                     .disabled(busy || server.state == "stopping")
-                Button("Termina", systemImage: "xmark.octagon") { act("instance.kill") }
+                Button("Termina", systemImage: "xmark.octagon") { killing = true }
                     .disabled(busy)
             } else {
                 Button("Elimina", systemImage: "trash") { deleting = true }
@@ -77,6 +78,11 @@ struct ServerView: View {
             Button("Elimina server e mondo", role: .destructive) { act("instance.delete") }
         } message: {
             Text("Si cancella anche il mondo. Non si può annullare.")
+        }
+        .confirmationDialog("Terminare «\(server.name)» di colpo?", isPresented: $killing) {
+            Button("Termina senza salvare", role: .destructive) { act("instance.kill") }
+        } message: {
+            Text("Usalo solo se il server è bloccato: quello che non è salvato si perde.")
         }
     }
 
@@ -115,6 +121,7 @@ struct HealthView: View {
     @State private var drift: Drift?
     @State private var findings: [Finding] = []
     @State private var note = ""
+    @State private var failed = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -149,7 +156,7 @@ struct HealthView: View {
                 }
                 .glassCard()
             }
-            if !note.isEmpty { Text(note).foregroundStyle(.green) }
+            if !note.isEmpty { Text(note).foregroundStyle(failed ? .red : .green) }
         }
         .padding(.horizontal, 20)
         .task(id: "\(server.state) \(server.server?.port ?? 0) \(server.server?.lan ?? false)") { await load() }
@@ -203,8 +210,10 @@ struct HealthView: View {
             do {
                 try await Daemon.send(method, params)
                 note = "Fatto."
+                failed = false
             } catch {
                 note = error.localizedDescription
+                failed = true
             }
             await model.refresh()
             await load()

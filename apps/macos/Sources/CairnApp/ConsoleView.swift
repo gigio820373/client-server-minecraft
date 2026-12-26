@@ -127,14 +127,23 @@ struct ConsoleView: View {
         .polling("console \(server.id)", every: 0.6) { await read() }
     }
 
+    /// Reads up to the end, then shows the new lines together: a long console
+    /// appears at once.
     private func read() async {
-        let from = offset
-        guard let logs: Logs = try? await Daemon.call("instance.logs", ["instanceId": server.id, "fromOffset": from]),
-              offset == from else { return }
-        offset = logs.nextOffset
-        guard !logs.lines.isEmpty else { return }
+        var fresh: [String] = []
+        while !Task.isCancelled {
+            let from = offset
+            guard let logs: Logs = try? await Daemon.call("instance.logs", ["instanceId": server.id, "fromOffset": from])
+            else { break }
+            // The server restarted while waiting: this answer is about the old log.
+            guard offset == from else { return }
+            offset = logs.nextOffset
+            if logs.lines.isEmpty { break }
+            fresh = Array((fresh + logs.lines).suffix(1500))
+        }
+        guard !fresh.isEmpty else { return }
         var next = lines
-        for text in logs.lines {
+        for text in fresh {
             counter += 1
             next.append(LogLine(id: counter, text: text))
         }
