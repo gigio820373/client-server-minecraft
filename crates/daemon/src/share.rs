@@ -27,9 +27,15 @@ fn with_server_ip(properties: &str, ip: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// `host` or `host:port`, so it is safe to display and copy.
+/// A public `host` or `host:port`: safe to display, and not a code or a home
+/// address pasted by mistake.
 fn valid_address(address: &str) -> bool {
-    address.len() <= 260 && address.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c))
+    let host = address.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    address.len() <= 260
+        && address.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c))
+        && host.contains('.')
+        && !host.starts_with("127.")
+        && !host.starts_with("192.168.")
 }
 
 impl Manager {
@@ -141,7 +147,10 @@ impl Manager {
     pub fn save_address(&self, id: &str, address: &str) -> Result<()> {
         self.server_of(id)?;
         let address = address.trim();
-        ensure!(valid_address(address), "that does not look like a server address");
+        ensure!(
+            address.is_empty() || valid_address(address),
+            "that does not look like a public server address"
+        );
         let mut share = self.share(id);
         share.address = (!address.is_empty()).then(|| address.to_owned());
         self.save_share(id, &share)
@@ -163,5 +172,7 @@ mod tests {
     fn addresses_are_plain_hosts() {
         assert!(valid_address("abc-def.gl.joinmc.link") && valid_address("93.1.2.3:25565"));
         assert!(!valid_address("<script>") && !valid_address("a b"));
+        assert!(!valid_address("0123456789abcdef0123456789abcdef"));
+        assert!(!valid_address("localhost:25565") && !valid_address("192.168.1.5:25565"));
     }
 }

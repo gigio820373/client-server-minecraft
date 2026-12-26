@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { rpc } from "./api";
 import type { Instance, RouterCheck, ShareStatus } from "./types";
 
@@ -25,6 +26,133 @@ function Card({ title, note, children }: { title: string; note: string; children
       </summary>
       <div className="mt-3 space-y-2 text-sm">{children}</div>
     </details>
+  );
+}
+
+/** What the pasted text is: only a real public address can be saved. */
+function addressKind(text: string): "empty" | "ok" | "secret" | "local" | "wrong" {
+  const value = text.trim();
+  if (!value) return "empty";
+  if (/^[0-9a-f-]{24,}$/i.test(value)) return "secret";
+  const host = value.split(":")[0].toLowerCase();
+  if (host === "localhost" || host.startsWith("127.") || host.startsWith("192.168.")) return "local";
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/i.test(value) ? "ok" : "wrong";
+}
+
+const PROBLEM = {
+  secret: "Questo è un codice segreto, non l'indirizzo. Non darlo a nessuno. L'indirizzo ha dei punti, per esempio nome-nome.gl.joinmc.link",
+  local: "Questo è l'indirizzo di casa: va scritto dentro playit (passo 3), non qui.",
+  wrong: "Non sembra un indirizzo. Copialo da playit con il tasto Copy address: per esempio nome-nome.gl.joinmc.link",
+};
+
+function Open({ url, children }: { url: string; children: ReactNode }) {
+  return (
+    <button className="button" onClick={() => void invoke("open_link", { url })}>
+      {children}
+    </button>
+  );
+}
+
+function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-ember font-semibold text-ember">
+        {number}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="font-semibold">{title}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function Playit({ status, version, busy, address, setAddress, save, recheck }: {
+  status: ShareStatus;
+  version?: string;
+  busy: boolean;
+  address: string;
+  setAddress: (value: string) => void;
+  save: (value: string) => void;
+  recheck: () => void;
+}) {
+  const kind = addressKind(address);
+  const saved = status.address && addressKind(status.address) === "ok" ? status.address : null;
+  const { installed, running } = status.playit;
+  const invite = `Vieni sul mio server Minecraft Java${version ? ` (versione ${version})` : ""}. Multigiocatore > Aggiungi server > come indirizzo scrivi: ${saved}`;
+  return (
+    <section className="rounded-lg border border-ember bg-slab p-4 text-sm">
+      <h3 className="font-semibold">Un amico da casa sua (playit.gg, gratis)</h3>
+      <p className="mb-4 text-xs text-dim">
+        playit è un programma di terzi che ti dà un indirizzo da mandare agli amici. Loro non installano nulla; il
+        traffico di gioco passa dai suoi server.
+      </p>
+      <ol className="space-y-5">
+        <Step number={1} title="Installa playit su questo computer">
+          <p className={running ? "text-moss" : "text-sand"}>
+            {running ? "✔ Installato e acceso" : installed ? "▲ Installato ma spento: aprilo" : "○ Non lo vedo ancora"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {!installed && (
+              <Open url={status.os === "windows" ? "https://playit.gg/download/windows" : "https://playit.gg/download"}>
+                Scarica playit
+              </Open>
+            )}
+            <button className="button" onClick={recheck}>Ricontrolla</button>
+          </div>
+        </Step>
+        <Step number={2} title="Collega il computer al tuo account playit">
+          <p>
+            Apri <b>Playit.gg</b> dal menu Start e premi il pulsante o il link che mostra. Si apre il sito: entra o
+            crea un account gratuito e conferma.
+          </p>
+        </Step>
+        <Step number={3} title="Crea il tunnel sul sito">
+          <p>
+            In <b>Tunnels</b> scegli questo computer e il gioco <b>Minecraft Java</b>, controlla che la porta sia{" "}
+            <b>{status.port}</b> e premi <b>Create tunnel</b>.
+          </p>
+          <Open url="https://playit.gg/account/tunnels">Apri la pagina dei tunnel</Open>
+          <p className="text-xs text-dim">
+            Se chiede l'indirizzo locale: <Copy value={`localhost:${status.port}`} />
+          </p>
+        </Step>
+        <Step number={4} title="Incolla qui l'indirizzo del tunnel">
+          <p className="text-xs text-dim">
+            Sul tunnel appena creato premi <b>Copy address</b>. Finisce di solito con <b>.joinmc.link</b> o{" "}
+            <b>.playit.gg</b>.
+          </p>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (kind === "ok" || kind === "empty") save(address.trim());
+            }}
+          >
+            <input
+              className="field min-w-0 flex-1"
+              aria-label="Indirizzo del tunnel"
+              placeholder="nome-nome.gl.joinmc.link"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            <button className="button" disabled={busy || (kind !== "ok" && kind !== "empty")}>Salva</button>
+          </form>
+          {kind !== "ok" && kind !== "empty" && <p className="text-rust">{PROBLEM[kind]}</p>}
+        </Step>
+      </ol>
+      {saved && (
+        <div className="mt-5 space-y-2 rounded-lg border border-moss p-3">
+          <p className="font-semibold">Manda questo al tuo amico</p>
+          <p><Copy value={saved} /></p>
+          <p className="text-xs">Messaggio già pronto: <Copy value={invite} /></p>
+          <p className="text-xs text-dim">
+            Perché entri devono essere accesi il server e playit, e il suo nome va ammesso (punto 1 in alto) se la
+            whitelist è attiva.
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -194,52 +322,17 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
 
         <h3 className="pt-2 text-sm font-semibold">2 · Scegli come si collegano</h3>
 
-        <Card title="Tunnel playit.gg" note="gratis e consigliato: niente porte, gli amici non installano nulla">
-          <p className="text-xs text-dim">
-            Servizio di terzi: il traffico di gioco passa dai suoi server. Il programma e l'account li crei tu. Il
-            piano gratuito basta: non serve Premium.
-          </p>
-          <p>
-            Programma:{" "}
-            {status.playit.running ? "✔ installato e attivo" : status.playit.installed ? "▲ installato ma fermo" : "○ non installato"}
-          </p>
-          <ol className="list-decimal space-y-2 pl-5">
-            {!status.playit.installed && (
-              <li>
-                {status.os === "windows" ? (
-                  <>Installa: <Copy value="winget install DevelopedMethods.playit" /></>
-                ) : (
-                  <>Scarica il pacchetto .pkg da <Copy value="https://playit.gg/download" /></>
-                )}
-              </li>
-            )}
-            <li>Apri playit e segui il link che mostra, per collegare questo computer al tuo account.</li>
-            <li>
-              In <b>Tunnels</b> scegli il computer e il tipo <b>Minecraft Java</b> (i tunnel TCP generici sono a
-              pagamento), con indirizzo locale <Copy value={`localhost:${port}`} />
-            </li>
-            <li>Incolla qui l'indirizzo pubblico che ottieni.</li>
-          </ol>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run("address", () => rpc("share.saveAddress", { instanceId: id, address }));
-            }}
-          >
-            <input
-              className="field flex-1"
-              aria-label="Indirizzo del tunnel"
-              placeholder="indirizzo dato da playit"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
-            <button className="button" disabled={!!busy}>Salva</button>
-          </form>
-          {status.address && (
-            <p>Da dare agli amici: <Copy value={status.address} /></p>
-          )}
-        </Card>
+        <Playit
+          status={status}
+          version={instance.server?.version}
+          busy={!!busy}
+          address={address}
+          setAddress={setAddress}
+          save={(value) => void run("address", () => rpc("share.saveAddress", { instanceId: id, address: value }))}
+          recheck={() => void load()}
+        />
+
+        <p className="pt-2 text-xs text-dim">Altri modi, se playit non ti va:</p>
 
         <Card title="Tailscale" note="gratis (piano Personal): rete privata, ogni amico la installa">
           {lanGate(

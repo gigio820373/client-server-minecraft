@@ -97,11 +97,12 @@ struct FriendsView: View {
             if !status.playit.installed {
                 Link("Scarica playit (.pkg)", destination: URL(string: "https://playit.gg/download")!)
             }
-            Text("Apri playit e segui il link che mostra. In Tunnels scegli questo Mac e il tipo Minecraft Java (i tunnel TCP generici sono a pagamento), poi incolla qui l'indirizzo pubblico.")
+            Text("1. Installa playit. 2. Aprilo e premi il link per collegare questo Mac al tuo account. 3. Sul sito, in Tunnels, scegli questo Mac e Minecraft Java, poi Create tunnel. 4. Premi Copy address e incolla qui: finisce di solito con .joinmc.link o .playit.gg. Un codice senza punti non è l'indirizzo e non va dato a nessuno.")
                 .font(.callout)
+            Link("Apri la pagina dei tunnel", destination: URL(string: "https://playit.gg/account/tunnels")!)
             Copyable(label: "Indirizzo locale del tunnel", value: "localhost:\(status.port)")
             HStack {
-                TextField("Indirizzo pubblico dato da playit", text: $address)
+                TextField("nome-nome.gl.joinmc.link", text: $address)
                 Button("Salva") {
                     run { try await Daemon.send("share.saveAddress", ["instanceId": server.id, "address": address]) }
                 }
