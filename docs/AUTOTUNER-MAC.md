@@ -1,6 +1,6 @@
 # Auto-Tuner su Mac
 
-Scheda **Prestazioni** di un server. Stesso motore di Windows (vedi AUTOTUNER-WINDOWS.md).
+Scheda **Ottimizzazione** di un server (su Windows si chiama Prestazioni). Stesso motore di Windows (vedi AUTOTUNER-WINDOWS.md).
 
 In più, su Mac: core veloci e a basso consumo letti dai livelli del sistema (nessun modello di chip
 scritto nel codice), memoria unificata, pressione della memoria, batteria, stato termico (solo il

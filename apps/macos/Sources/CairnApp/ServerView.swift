@@ -4,7 +4,7 @@ enum Page: String, CaseIterable, Identifiable {
     case console = "Console"
     case stats = "Prestazioni"
     case friends = "Amici"
-    case tuner = "Prestazioni"
+    case tuner = "Ottimizzazione"
     case backups = "Backup"
     case helper = "Aiutante"
     case mods = "Mod"
