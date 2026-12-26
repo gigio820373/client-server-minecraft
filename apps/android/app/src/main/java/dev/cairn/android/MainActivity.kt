@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -105,11 +106,73 @@ private fun Root(app: App) {
 }
 
 @Composable
-private fun Note(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+fun Note(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
 
 @Composable
-private fun Box1(content: @Composable ColumnScope.() -> Unit) =
+fun Box1(content: @Composable ColumnScope.() -> Unit) =
     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Column(Modifier.padding(12.dp), content = content) }
+
+/** One measure of the running server. */
+@Composable
+private fun Tile(label: String, value: String, modifier: Modifier, colour: Color = Color.Unspecified) =
+    Card(modifier) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
+            Text(value, color = colour, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+        }
+    }
+
+@Composable
+private fun Tiles(engine: Engine, server: Server) {
+    val stats = remember { Stats() }
+    val sample by produceState<Stats.Sample?>(null) {
+        while (true) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { stats.read() }
+            kotlinx.coroutines.delay(2000)
+        }
+    }
+    val tick = engine.tickMs
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // A tick has 50 ms: close to it, players start to notice.
+        Tile("Fluidità", when {
+            tick == null -> "…"
+            tick < 35 -> "Ottima"
+            tick < 50 -> "Al limite"
+            else -> "In affanno"
+        }, Modifier.weight(1.2f), when {
+            tick == null -> Color.Unspecified
+            tick < 35 -> Green
+            tick < 50 -> Yellow
+            else -> Red
+        })
+        Tile("Processore", sample?.let { "${it.cpuPercent}%" } ?: "…", Modifier.weight(1f))
+        Tile("Memoria", sample?.let { "%.1f GB".format(it.memoryMb / 1024f) } ?: "…", Modifier.weight(1f))
+        Tile("Giocatori", "${engine.players.size}", Modifier.weight(1f))
+    }
+}
+
+/** What the files of all the servers take on the device. */
+@Composable
+private fun StorageCard(engine: Engine, tick: Int) {
+    val context = LocalContext.current
+    var cleaned by remember { mutableIntStateOf(0) }
+    val sizes by produceState<Pair<Long, Long>?>(null, cleaned, engine.busy == null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            fun size(f: File) = f.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            size(File(engine.store.root, "servers")) to size(context.cacheDir)
+        }
+    }
+    val (servers, cache) = sizes ?: return
+    Box1 {
+        Text("Spazio usato", fontWeight = FontWeight.Bold)
+        Note("Server, mondi e backup: ${servers / 1_000_000} MB · file temporanei: ${cache / 1_000_000} MB")
+        // Java and installers work in there: only when nothing is running.
+        TextButton(
+            { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }; cleaned++ },
+            enabled = engine.busy == null && engine.active == null && cache > 0,
+        ) { Text("Libera i file temporanei") }
+    }
+}
 
 /** A button that asks before doing what cannot be undone. */
 @Composable
@@ -206,6 +269,7 @@ private fun Home(app: App, tick: Int, open: (String) -> Unit, go: (String) -> Un
             OutlinedButton({ go("link") }, Modifier.fillMaxWidth()) { Text("Telecomando") }
             OutlinedButton({ go("remote") }, Modifier.fillMaxWidth()) { Text("Telegram e Discord") }
             DeviceCard(engine)
+            StorageCard(engine, tick)
             TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/gigiogi820373"))) }) { Text("☕ Offrimi un caffè") }
             Note("Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.")
         }
@@ -230,26 +294,81 @@ private fun NewServer(engine: Engine, done: () -> Unit) {
             .onFailure { problem = "Non riesco a leggere le versioni: ${it.message}" }
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        OutlinedTextField(name, { name = it }, label = { Text("Nome") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Note("Tipo (Paper è il consigliato)")
-        Chips(Providers.types, type) { type = it }
-        Box {
-            OutlinedButton({ menu = true }) { Text(if (version.isEmpty()) "Carico le versioni…" else "Versione $version") }
-            DropdownMenu(menu, { menu = false }) {
-                versions.forEach { v -> DropdownMenuItem({ Text(v) }, { version = v; menu = false }) }
+        Text("Crea il tuo server", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Note("Se non sai cosa scegliere, lascia Paper e l'ultima versione.")
+        Box1 {
+            Step(1, "Che tipo di server")
+            Providers.types.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { t ->
+                        OutlinedCard(
+                            onClick = { type = t }, modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                            border = BorderStroke(if (type == t) 2.dp else 1.dp, if (type == t) Accent else Color(0xFF4A4038)),
+                        ) {
+                            Column(Modifier.padding(10.dp).heightIn(min = 56.dp)) {
+                                Text(t.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Bold, color = if (type == t) Accent else Color.Unspecified)
+                                Note(ABOUT_TYPE[t] ?: "")
+                            }
+                        }
+                    }
+                }
             }
         }
-        if (problem.isNotEmpty()) Note(problem)
-        Note("Memoria: $memory MB (consigliata ${engine.suggestedMemoryMb()})")
-        Slider(memory.toFloat(), { memory = (it.toInt() / 128) * 128 }, valueRange = 512f..maxOf(1024f, engine.totalMemoryMb() * 0.6f))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(eula, { eula = it })
-            Text("Accetto l'EULA di Minecraft")
+        Box1 {
+            Step(2, "Versione di Minecraft")
+            Box {
+                OutlinedButton({ menu = true }, enabled = version.isNotEmpty()) {
+                    Text(if (version.isEmpty()) "Carico le versioni…" else "Versione $version  ▾")
+                }
+                DropdownMenu(menu, { menu = false }) {
+                    versions.forEach { v -> DropdownMenuItem({ Text(v) }, { version = v; menu = false }) }
+                }
+            }
+            if (problem.isNotEmpty()) Text(problem, color = Red)
         }
-        TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aka.ms/MinecraftEULA"))) }) { Text("Leggi l'EULA") }
-        Button({ engine.create(name, type, version, memory, eula); done() }, Modifier.fillMaxWidth(), enabled = eula && version.isNotEmpty() && engine.busy == null) { Text("Crea") }
+        Box1 {
+            Step(3, "Quanta memoria dargli")
+            Note("$memory MB (consigliata ${engine.suggestedMemoryMb()})")
+            val most = maxOf(1024f, engine.totalMemoryMb() * 0.6f)
+            Slider(memory.toFloat(), { memory = (it.toInt() / 128) * 128 }, valueRange = 512f..most)
+            Chips(listOf(1024, 2048, 3072, 4096).filter { it <= most }.map { "${it / 1024} GB" }, "${memory / 1024} GB".takeIf { memory % 1024 == 0 } ?: "") {
+                memory = it.substringBefore(' ').toInt() * 1024
+            }
+        }
+        Box1 {
+            Step(4, "Nome")
+            OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        }
+        Box1 {
+            Step(5, "Regole di Minecraft")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(eula, { eula = it })
+                Text("Accetto l'EULA di Minecraft")
+            }
+            TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aka.ms/MinecraftEULA"))) }) { Text("Leggi l'EULA") }
+        }
+        if (!eula) Note("Per creare il server accetta l'EULA.")
+        Button(
+            { engine.create(name, type, version, memory, eula); done() }, Modifier.fillMaxWidth(),
+            enabled = eula && name.isNotBlank() && version.isNotEmpty() && engine.busy == null,
+        ) { Text("Crea il server") }
     }
 }
+
+private val ABOUT_TYPE = mapOf(
+    "paper" to "Veloce, con i plugin. Il consigliato",
+    "purpur" to "Come Paper, con più opzioni",
+    "vanilla" to "Il gioco originale",
+    "folia" to "Per tantissimi giocatori",
+    "fabric" to "Mod leggere",
+    "quilt" to "Mod, derivato da Fabric",
+    "neoforge" to "Mod, il nuovo Forge",
+    "forge" to "Mod classiche",
+)
+
+@Composable
+private fun Step(number: Int, title: String) =
+    Text("$number · $title", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
 
 @Composable
 private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) {
@@ -269,12 +388,34 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
         }
     }
     if (stopped && engine.active != null) Note("C'è già un altro server acceso: fermalo prima.")
-    val tabs = listOf("console" to "Console", "amici" to "Amici", "backup" to "Backup", "mod" to "Mod", "file" to "File", "opzioni" to "Opzioni")
+    if (running) Tiles(engine, server)
+    val failed = engine.error
+    if (stopped && failed != null && "Memoria insufficiente" in failed) TextButton({ tab = "opzioni" }) { Text("Cambia la memoria") }
+    if (stopped && failed != null && "porta è già usata" in failed) {
+        val next = (engine.store.property(id, "server-port")?.toIntOrNull() ?: 25565) + 1
+        TextButton({ engine.store.setProperties(id, mapOf("server-port" to "$next")); engine.error = null; engine.refresh() }) { Text("Usa la porta $next") }
+    }
+    val tabs = listOfNotNull(
+        "console" to "Console", "amici" to "Amici", "backup" to "Backup", "mod" to "Mod", "file" to "File",
+        if (Providers.plugins(server.type)) "aiutante" to "Aiutante" else null, "opzioni" to "Opzioni",
+    )
     ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }, edgePadding = 0.dp) {
         tabs.forEach { (value, label) -> Tab(selected = tab == value, onClick = { tab = value }, text = { Text(label) }) }
     }
+    Note(
+        when (tab) {
+            "console" -> "Cosa scrive il server. Quando compare \"Done\" è pronto."
+            "amici" -> "Per far entrare i tuoi amici: ammetti i nomi, poi scegli come si collegano."
+            "backup" -> "Copie del mondo, per tornare indietro se qualcosa va storto."
+            "mod" -> "Aggiunte che cambiano il gioco."
+            "file" -> "Le configurazioni del server."
+            "aiutante" -> "L'aiutante che lavora con voi dentro al gioco."
+            else -> "Memoria, prestazioni e mondo."
+        }
+    )
     when (tab) {
         "console" -> ConsoleTab(engine, mine, tick)
+        "aiutante" -> HelperTab(engine, server, stopped)
         "amici" -> Friends(engine, server, tick, mine, running, stopped)
         "backup" -> BackupTab(engine, server, tick, stopped)
         "mod" -> Mods(engine, server, tick, stopped)
@@ -299,24 +440,42 @@ private fun ConsoleTab(engine: Engine, mine: Boolean, tick: Int) {
     var command by remember { mutableStateOf("") }
     // Stays at the bottom until the user scrolls up to read.
     var follow by remember { mutableStateOf(true) }
+    var search by remember { mutableStateOf("") }
+    var searching by remember { mutableStateOf(false) }
+    var recent by remember { mutableStateOf(listOf<String>()) }
+    val clipboard = LocalClipboardManager.current
+    val shown = if (search.isBlank()) lines else lines.filter { it.contains(search.trim(), ignoreCase = true) }
+    fun send(line: String) {
+        val clean = line.trim()
+        if (clean.isEmpty()) return
+        engine.command(clean)
+        recent = (listOf(clean) + recent.filter { it != clean }).take(4)
+        follow = true
+    }
     LaunchedEffect(state.isScrollInProgress) { if (!state.isScrollInProgress) follow = !state.canScrollForward }
-    LaunchedEffect(lines.size, lines.lastOrNull(), follow) { if (follow && lines.isNotEmpty()) state.scrollToItem(lines.lastIndex) }
+    LaunchedEffect(shown.size, shown.lastOrNull(), follow) { if (follow && shown.isNotEmpty()) state.scrollToItem(shown.lastIndex) }
     Column(Modifier.fillMaxSize()) {
         if (lines.isEmpty()) Note("La console è vuota. Premi Avvia: qui vedrai cosa fa il server.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ searching = !searching; search = "" }) { Text(if (searching) "Chiudi ricerca" else "Cerca") }
+            Spacer(Modifier.weight(1f))
+            TextButton({ clipboard.setText(AnnotatedString(shown.joinToString("\n"))) }, enabled = shown.isNotEmpty()) { Text("Copia tutto") }
+        }
+        if (searching) OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("parola da cercare") }, singleLine = true)
         SelectionContainer(Modifier.weight(1f)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-                items(lines) { Text(it, color = lineColour(it), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
+                items(shown) { Text(it, color = lineColour(it), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
             }
         }
         if (!follow) TextButton({ follow = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("↓ Ultime righe") }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            QUICK.forEach { (label, line) ->
-                AssistChip(onClick = { engine.command(line) }, label = { Text(label) }, enabled = mine, modifier = Modifier.padding(end = 6.dp))
+            (QUICK + recent.filter { r -> QUICK.none { it.second == r } }.map { it to it }).forEach { (label, line) ->
+                AssistChip(onClick = { send(line) }, label = { Text(label) }, enabled = mine, modifier = Modifier.padding(end = 6.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(command, { command = it }, Modifier.weight(1f), placeholder = { Text(if (mine) "comando" else "il server è fermo") }, singleLine = true, enabled = mine)
-            TextButton({ engine.command(command); command = ""; follow = true }, enabled = mine && command.isNotBlank()) { Text("Invia") }
+            TextButton({ send(command); command = "" }, enabled = mine && command.isNotBlank()) { Text("Invia") }
         }
     }
 }
@@ -384,6 +543,13 @@ private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, ru
     }
 }
 
+/** "2026-12-26_18-20-05" as people write a date. */
+private fun readable(f: File): String {
+    val parts = Regex("(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})-(\\d{2}).*").matchEntire(f.nameWithoutExtension)?.groupValues
+        ?: return f.nameWithoutExtension
+    return "${parts[3]}/${parts[2]}/${parts[1]} alle ${parts[4]}:${parts[5]}"
+}
+
 @Composable
 private fun BackupTab(engine: Engine, server: Server, tick: Int, stopped: Boolean) {
     val context = LocalContext.current
@@ -404,7 +570,7 @@ private fun BackupTab(engine: Engine, server: Server, tick: Int, stopped: Boolea
         if (files.isEmpty()) Note("Ancora nessun backup.")
         files.forEach { f ->
             Box1 {
-                Text(f.nameWithoutExtension)
+                Text(readable(f))
                 Note("${f.length() / 1_000_000} MB")
                 Row {
                     Confirm("Ripristina", "Il mondo di adesso viene sostituito da questo backup. Prima ne salvo una copia.", stopped) {
@@ -523,12 +689,6 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
                 TextButton({ engine.command("chunky radius 1000"); engine.command("chunky start") }) { Text("Comincia") }
                 TextButton({ engine.command("chunky pause") }) { Text("Pausa") }
                 TextButton({ engine.command("chunky continue") }) { Text("Riprendi") }
-            }
-        }
-        if (Providers.plugins(server.type)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(server.helper, { engine.store.save(server.copy(helper = it)); engine.refresh() }, enabled = stopped)
-                Text("  Aiutante in gioco (/bot)")
             }
         }
         if (!sure) TextButton({ sure = true }, enabled = stopped) { Text("Elimina server") }

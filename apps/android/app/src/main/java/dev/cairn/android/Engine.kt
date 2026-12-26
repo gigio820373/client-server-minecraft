@@ -26,6 +26,9 @@ class Engine(private val context: Context) {
     /** What the long job in progress is doing, or null. */
     @Volatile var busy: String? = null; private set
     @Volatile var error: String? = null
+    /** Time of a game tick, 95th percentile, in ms; null until the server has said. */
+    @Volatile var tickMs: Float? = null; private set
+    @Volatile private var askedTick = 0L
     val players = CopyOnWriteArrayList<String>()
     private val lines = ArrayDeque<String>()
     @Volatile private var process: Process? = null
@@ -181,6 +184,7 @@ class Engine(private val context: Context) {
         state = State.STARTING
         active = server
         error = null
+        tickMs = null
         players.clear()
         synchronized(lines) { lines.clear() }
         keepAlive(true)
@@ -199,9 +203,11 @@ class Engine(private val context: Context) {
                 val p = jre.process(game, args + launchArgs(game) + "nogui").start()
                 process = p
                 val auto = autoBackup(server)
+                val meter = tickMeter(server)
                 p.inputStream.bufferedReader().forEachLine { read(it) }
                 val code = p.waitFor()
                 auto?.interrupt()
+                meter?.interrupt()
                 if (code != 0 && state != State.STOPPING) {
                     error = "Il server si è chiuso (codice $code). ${cause()}"
                     notify("Il server si è chiuso da solo.")
@@ -232,7 +238,39 @@ class Engine(private val context: Context) {
     private val joined = Regex("""]: (\.?\w{2,16}) joined the game""")
     private val left = Regex("""]: (\.?\w{2,16}) left the game""")
 
+    /** "tick query" exists from 1.20.3; Folia does not have it. */
+    private fun hasTickQuery(server: Server): Boolean {
+        if (server.type == "folia") return false
+        val v = server.version.split('.').map { it.toIntOrNull() ?: 0 }
+        val minor = v.getOrElse(1) { 0 }
+        return v[0] > 1 || minor > 20 || (minor == 20 && v.getOrElse(2) { 0 } >= 3)
+    }
+
+    private fun tickMeter(server: Server): Thread? {
+        if (!hasTickQuery(server)) return null
+        return Thread {
+            try {
+                while (true) {
+                    Thread.sleep(15_000)
+                    if (state == State.RUNNING) {
+                        askedTick = System.currentTimeMillis()
+                        command("tick query")
+                    }
+                }
+            } catch (_: InterruptedException) {
+            }
+        }.also { it.start() }
+    }
+
+    private val percentile = Regex("""P95: ([0-9.]+)ms""")
+    private val tickAnswer = Regex("The game is (running|frozen)|Target tick rate|Average time per tick|Percentiles:")
+
     private fun read(line: String) {
+        // The answers to our own measuring question stay out of the console.
+        if (System.currentTimeMillis() - askedTick < 3000 && tickAnswer.containsMatchIn(line)) {
+            percentile.find(line)?.let { tickMs = it.groupValues[1].toFloatOrNull(); changed() }
+            return
+        }
         log(line)
         if (state == State.STARTING && "Done (" in line) {
             state = State.RUNNING
