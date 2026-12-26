@@ -245,6 +245,16 @@ async fn dispatch(
             let params: CrossplayParams = parse(params)?;
             app(manager.set_helper(&params.instance_id, params.enabled).await)
         }
+        "world.fromMap" => {
+            let id = params["instanceId"].as_str().unwrap_or_default().to_owned();
+            app(serde_json::from_value(params.clone())
+                .map_err(anyhow::Error::from)
+                .and_then(|request| manager.arnis_job(&id, request))
+                .map(|job| serde_json::json!({ "jobId": job })))
+        }
+        "link.get" => app(manager.link_status().await),
+        "link.set" => app(manager.link_set(params["enabled"] == true).await),
+        "link.newCode" => app(manager.link_new_code().await),
         "remote.get" => app(Ok(manager.remote_status())),
         "remote.connect" => {
             let p: RemoteConnectParams = parse(params)?;

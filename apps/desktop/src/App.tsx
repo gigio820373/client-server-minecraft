@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import { rpc, startDaemon, useDaemonEvent, useTauriEvent } from "./api";
 import Composer from "./Composer";
@@ -105,6 +106,12 @@ export default function App() {
           ))}
         </nav>
         {connected && <Storage />}
+        <button
+          className="px-4 py-1.5 text-left text-xs text-dim hover:underline"
+          onClick={() => void invoke("open_link", { url: "https://ko-fi.com/gigiogi820373" })}
+        >
+          ☕ Offrimi un caffè
+        </button>
         {!connected && (
           <div className="border-t border-edge p-3 text-xs text-rust">
             <p className="mb-2 break-words">Motore non raggiungibile. {error}</p>

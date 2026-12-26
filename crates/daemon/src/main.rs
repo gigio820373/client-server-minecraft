@@ -1,6 +1,7 @@
 //! `cairnd`: headless engine. Owns the database and the instance lifecycle;
 //! the game processes belong to their shims.
 
+mod arnis;
 mod bots;
 mod crossplay;
 mod data;
@@ -10,6 +11,7 @@ mod guard;
 mod helper;
 mod instances;
 mod jobs;
+mod link;
 mod metrics;
 mod packs;
 mod remote;
@@ -54,6 +56,7 @@ async fn main() -> Result<()> {
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
     manager.refresh().await;
     manager.remote_start();
+    manager.link_start().await;
 
     server::run(manager, listener, token).await?;
     drop(lock);

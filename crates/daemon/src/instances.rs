@@ -41,6 +41,7 @@ pub struct Manager {
     pub(crate) jobs: crate::jobs::Jobs,
     pub(crate) bots: Mutex<crate::bots::Bots>,
     pub(crate) remote: crate::remote::Hub,
+    pub(crate) link: crate::link::Link,
     /// Modpacks read and waiting for the user's review.
     pub(crate) drafts: Mutex<std::collections::BTreeMap<u64, Arc<crate::packs::Draft>>>,
     /// One Java install at a time: two servers may need the same runtime.
@@ -91,6 +92,7 @@ impl Manager {
             jobs: Default::default(),
             bots: Default::default(),
             remote: Default::default(),
+            link: Default::default(),
             java_install: Default::default(),
             busy: Default::default(),
             probe: Default::default(),
@@ -337,6 +339,10 @@ impl Manager {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn log_path(&self, id: &str) -> PathBuf {
+        self.files(id).log
     }
 
     pub async fn logs(&self, id: &str, from_offset: u64) -> Result<LogsResult> {

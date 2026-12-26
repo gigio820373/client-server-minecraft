@@ -2,6 +2,11 @@
 
 Un'unica app per telefoni e tablet, che misura il dispositivo e si adatta da sola.
 
+Novità della 0.3.0-beta:
+- **Telecomando:** comanda i server del PC, del Mac o di un altro telefono nella stessa Wi-Fi, o lascia che siano loro a comandare questo;
+- **Importa mondo:** in "opzioni", apre una mappa vera creata con Cairn sul computer (file .zip);
+- link "Offrimi un caffè" nella schermata iniziale.
+
 Scarica `Cairn-android-beta.apk`, aprilo e consenti l'installazione (l'app non viene dal Play Store). Serve Android 8 o successivo e un processore ARM.
 
 Cosa sapere:

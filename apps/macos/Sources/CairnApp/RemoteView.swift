@@ -39,6 +39,7 @@ struct RemoteView: View {
                     Text("Con un bot tuo, gratuito. Risponde solo a chi scrive il codice mostrato qui, e non apre porte. Funziona finché questo Mac è acceso.")
                         .foregroundStyle(.secondary)
                 }
+                PhoneLinkSection()
                 if let status {
                     BotSection(service: "telegram", account: status.telegram, reload: load)
                     BotSection(service: "discord", account: status.discord, reload: load)
@@ -90,6 +91,49 @@ struct RemoteView: View {
                 problem = error.localizedDescription
             }
             await load()
+        }
+    }
+}
+
+private struct LinkStatus: Decodable, Equatable {
+    let enabled: Bool
+    let code: String
+    let address: String?
+    let error: String?
+}
+
+/// The Cairn app on a phone or tablet, on the same network. Off until asked.
+private struct PhoneLinkSection: View {
+    @State private var link: LinkStatus?
+    @State private var problem = ""
+
+    var body: some View {
+        Section("App Cairn su iPhone, iPad o Android") {
+            Toggle("Permetti il telecomando dalla stessa rete", isOn: Binding(
+                get: { link?.enabled ?? false },
+                set: { on in call("link.set", ["enabled": on]) }
+            ))
+            if let link, link.enabled {
+                LabeledContent("Indirizzo", value: link.address ?? "nessuna rete")
+                Text(link.code).font(.title2.monospaced()).textSelection(.enabled)
+                Text("Solo stato, log, avvia e ferma.").font(.caption).foregroundStyle(.secondary)
+                Button("Nuovo codice (scollega tutti)") { call("link.newCode") }
+            }
+            if let error = link?.error { Text(error).foregroundStyle(.red) }
+            if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
+        }
+        .task { await load("link.get") }
+    }
+
+    private func call(_ method: String, _ params: [String: Any] = [:]) {
+        Task { await load(method, params) }
+    }
+
+    private func load(_ method: String, _ params: [String: Any] = [:]) async {
+        do {
+            link = try await Daemon.call(method, params)
+        } catch {
+            problem = error.localizedDescription
         }
     }
 }

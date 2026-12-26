@@ -8,3 +8,4 @@ apps/desktop/src-tauri/binaries/
 *.log
 .DS_Store
 remote.json
+/apps/ios/build/

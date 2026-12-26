@@ -87,6 +87,7 @@ private fun Root(app: App) {
                     "home" -> Home(app, tick, { selected = it; page = "server" }, { page = it })
                     "new" -> NewServer(engine) { page = "home" }
                     "remote" -> Remote(app)
+                    "link" -> LinkScreen(app)
                     "server" -> ServerPage(engine, selected, tick) { page = "home" }
                 }
             }
@@ -143,8 +144,10 @@ private fun Home(app: App, tick: Int, open: (String) -> Unit, go: (String) -> Un
             if (servers.isEmpty()) Note("Non hai ancora un server.")
             Button({ go("new") }, Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Nuovo server") }
             OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Importa modpack (.mrpack)") }
+            OutlinedButton({ go("link") }, Modifier.fillMaxWidth()) { Text("Telecomando") }
             OutlinedButton({ go("remote") }, Modifier.fillMaxWidth()) { Text("Telegram e Discord") }
             DeviceCard(engine)
+            TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/gigiogi820373"))) }) { Text("☕ Offrimi un caffè") }
             Note("Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.")
         }
     }
@@ -391,7 +394,16 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
     val folder = Addons.folder(server, engine.store.game(server.id))
     val chunky = remember(tick) { File(folder, "Chunky.jar").exists() }
     var sure by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val pickWorld = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) engine.importWorld(server.id) { context.contentResolver.openInputStream(uri)!! }
+    }
     Column(Modifier.verticalScroll(rememberScrollState())) {
+        Box1 {
+            Text("Mondo da mappa vera", fontWeight = FontWeight.Bold)
+            Note("Crea la zona sul PC o Mac (\"Mappa vera\"), copia qui il file .zip e importalo. Il mondo attuale viene messo da parte. Mondi Arnis: crediti Arnis e © OpenStreetMap contributors.")
+            Button({ pickWorld.launch(arrayOf("*/*")) }, enabled = stopped && engine.busy == null) { Text("Importa mondo (.zip)") }
+        }
         Note("Memoria: $memory MB (consigliata ${engine.suggestedMemoryMb()})")
         Slider(memory.toFloat(), { memory = (it.toInt() / 128) * 128 }, valueRange = 512f..maxOf(1024f, engine.totalMemoryMb() * 0.6f),
             enabled = stopped, onValueChangeFinished = { engine.store.save(server.copy(memoryMb = memory)) })
