@@ -259,3 +259,11 @@ Auto-Tuner, backup e aiutante. Per ora mancano import dei modpack, gestione dell
 Sul Mac, inoltre, il motore impedisce lo stop automatico finché un server è acceso (`caffeinate`) e conta i core
 veloci leggendo il nome di ogni livello (M5 Pro e Max non hanno core a basso consumo).
 
+
+## Licenza e note
+
+Codice rilasciato con licenza MIT (vedi `LICENSE`).
+
+Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.
+
+Alcune parti non sono ancora state provate su server o computer reali: usalo tenendo un backup dei tuoi mondi.
