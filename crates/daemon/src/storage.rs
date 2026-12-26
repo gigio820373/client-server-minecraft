@@ -60,7 +60,11 @@ impl Manager {
         ensure!(!self.jobs.any_running(), "aspetta che finisca il lavoro in corso, poi riprova");
         let before = self.storage()?;
         for (runtime, folder) in self.unused_java()? {
-            fs::remove_dir_all(&folder)?;
+            match fs::remove_dir_all(&folder) {
+                // Something else removed it already: only the record is left.
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
             self.store.lock().unwrap().delete_runtime(&runtime.id)?;
         }
         self.vault.clear()?;

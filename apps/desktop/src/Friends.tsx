@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { invoke } from "@tauri-apps/api/core";
 import { rpc } from "./api";
 import type { Instance, RouterCheck, ShareStatus } from "./types";
+import { usePolling } from "./usePolling";
 
 function Copy({ value }: { value: string }) {
   const [done, setDone] = useState(false);
@@ -286,11 +287,7 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
 
   // The plugin prints its link and address a little after the server starts.
   const waiting = running && !!status?.plugin.enabled && (!!status.plugin.claim || !status.plugin.address);
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => void load(), 3000);
-    return () => clearInterval(timer);
-  }, [waiting, load]);
+  usePolling(load, 3000, waiting);
 
   async function run(label: string, action: () => Promise<unknown>) {
     setBusy(label);

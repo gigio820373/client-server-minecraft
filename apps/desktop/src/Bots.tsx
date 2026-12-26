@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { rpc } from "./api";
 import Helper from "./Helper";
 import type { BotsStatus, Instance } from "./types";
+import { usePolling } from "./usePolling";
 
 export default function Bots({ instance }: { instance: Instance }) {
   const [status, setStatus] = useState<BotsStatus | null>(null);
@@ -20,11 +21,7 @@ export default function Bots({ instance }: { instance: Instance }) {
     }
   }, [id]);
 
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 2000);
-    return () => clearInterval(timer);
-  }, [load, instance.state]);
+  usePolling(load, 2000);
 
   async function run(method: string, params: object) {
     setBusy(true);
@@ -78,7 +75,7 @@ export default function Bots({ instance }: { instance: Instance }) {
       )}
       {status.blocker === null && (
         <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2">
               Quanti
               <input

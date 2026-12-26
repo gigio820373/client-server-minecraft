@@ -155,6 +155,7 @@ fn show_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        let _ = app.emit("window-visible", true);
     }
 }
 
@@ -208,6 +209,8 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                // The page rests until the window is back.
+                let _ = window.emit("window-visible", false);
             }
         })
         .run(tauri::generate_context!())

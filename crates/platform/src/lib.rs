@@ -69,6 +69,19 @@ impl AppDirs {
     }
 }
 
+/// Starts a log over once it is larger than `limit`, keeping the last one as
+/// `<name>.previous.log`. A log that cannot be moved just goes on.
+pub fn rotate_log(log: &Path, limit: u64) -> io::Result<()> {
+    if std::fs::metadata(log).is_ok_and(|m| m.len() > limit) {
+        std::fs::rename(log, previous_log(log))?;
+    }
+    Ok(())
+}
+
+pub fn previous_log(log: &Path) -> PathBuf {
+    log.with_extension("previous.log")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkKind {
     Clone,
@@ -151,6 +164,9 @@ pub trait PlatformAdapter: Send + Sync {
     fn listen(&self, endpoint: &str) -> io::Result<Box<dyn IpcListener>>;
     async fn connect(&self, endpoint: &str) -> io::Result<Box<dyn IpcStream>>;
 
+    /// Bytes the current user can still write on the disk that holds `dir`.
+    fn free_space(&self, dir: &Path) -> io::Result<u64>;
+
     /// (performance, efficiency) physical cores, when the system tells them apart.
     fn cpu_cores(&self) -> Option<(u32, u32)> {
         None
@@ -167,6 +183,8 @@ pub trait PlatformAdapter: Send + Sync {
     fn spawn_supervised(&self, spec: &ProcessSpec) -> io::Result<Box<dyn ProcessHandle>>;
     /// Starts a process that outlives the caller.
     fn spawn_detached(&self, program: &Path, args: &[&str], log: &Path) -> io::Result<()>;
+    /// Whether some process has this id now.
+    fn is_running(&self, pid: u32) -> bool;
     /// Kills a process left behind by a dead supervisor. Returns false if it
     /// is already gone or the PID now belongs to someone else.
     fn kill_orphan(&self, identity: ProcessIdentity) -> io::Result<bool>;

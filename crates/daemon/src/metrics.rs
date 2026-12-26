@@ -80,6 +80,8 @@ pub struct Series {
     pub samples: VecDeque<Sample>,
     pub players: BTreeSet<String>,
     pub log_offset: u64,
+    /// The part of the console before its split has been read.
+    pub caught_up: bool,
 }
 
 impl Series {

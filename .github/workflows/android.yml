@@ -2,7 +2,7 @@ name: android
 on:
   push:
     # Version tags build only what release.yml says.
-    branches: ["**", "!release/**"]
+    branches: ["**", "!release/**", "!private/**", "private/android-*"]
     paths: ["apps/android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 

@@ -23,7 +23,7 @@ fn unzip(archive: &Path, target: &Path) -> Result<()> {
     let mut total = 0;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i)?;
-        let relative = entry.enclosed_name().with_context(|| format!("unsafe path: {}", entry.name()))?;
+        let relative = entry.enclosed_name().with_context(|| format!("unsafe path: {:?}", entry.name()))?;
         let path = target.join(relative);
         if entry.is_dir() {
             fs::create_dir_all(&path)?;

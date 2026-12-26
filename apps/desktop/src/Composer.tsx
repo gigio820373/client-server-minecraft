@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { rpc } from "./api";
-import type { Job, Level, Validation } from "./types";
+import type { Level, Validation } from "./types";
+import { JobBar, useJob } from "./useJob";
 
 /** What each kind of server is for, in one line. */
 const ABOUT: Record<string, string> = {
@@ -65,8 +66,9 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
   });
   const [check, setCheck] = useState<Validation | null>(null);
   const [checking, setChecking] = useState(false);
-  const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState("");
+  const built = useCallback((result: { id: string }) => onBuilt(result.id), [onBuilt]);
+  const { job, running, start, cancel } = useJob(built, setError);
   const patch = (change: Partial<typeof stack>) => setStack((old) => ({ ...old, ...change }));
 
   useEffect(() => {
@@ -105,37 +107,12 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
     };
   }, [stack, connected]);
 
-  const running = job?.state === "running";
-
-  useEffect(() => {
-    if (!running) return;
-    const id = job.jobId;
-    const timer = setInterval(async () => {
-      try {
-        const next = await rpc<Job>("job.get", { jobId: id });
-        setJob(next);
-        if (next.state === "done" && next.result) onBuilt((next.result as { id: string }).id);
-        if (next.state === "failed") setError(next.error ?? "creazione non riuscita");
-      } catch (e) {
-        setError(String(e));
-        setJob(null);
-      }
-    }, 400);
-    return () => clearInterval(timer);
-  }, [running, job?.jobId, onBuilt]);
-
-  async function build() {
-    setError("");
-    try {
-      const { jobId } = await rpc<{ jobId: number }>("server.create", stack);
-      setJob({ jobId, state: "running", stage: "in coda", done: 0, total: null, result: null, error: null });
-    } catch (e) {
-      setError(String(e));
-    }
-  }
-
   const plan = check?.plan;
-  const percent = job?.total ? Math.round((job.done / job.total) * 100) : null;
+
+  function build() {
+    setError("");
+    void start("server.create", stack);
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -156,7 +133,9 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
                   }`}
                   onClick={() => patch({ provider: p, version: "" })}
                 >
-                  <span className={`block text-sm font-semibold capitalize ${stack.provider === p ? "text-ember" : ""}`}>{p}</span>
+                  <span className={`block text-sm font-semibold capitalize ${stack.provider === p ? "text-ember" : ""}`}>
+                    {p === "neoforge" ? "NeoForge" : p}
+                  </span>
                   <span className="block text-xs text-dim">{ABOUT[p]}</span>
                 </button>
               ))}
@@ -171,7 +150,7 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
               onChange={(e) => patch({ version: e.target.value })}
             >
               <option value="">
-                {stack.provider ? (versions.length ? "Versione…" : "Carico le versioni…") : "Prima scegli il core"}
+                {stack.provider ? (versions.length ? "Versione…" : "Carico le versioni…") : "Prima scegli il tipo di server"}
               </option>
               {versions.map((v) => (
                 <option key={v}>{v}</option>
@@ -247,24 +226,8 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
       </div>
       {error && <p className="border-t border-edge px-5 py-2 text-sm break-words text-rust">{error}</p>}
       <footer className="flex items-center gap-4 border-t border-edge bg-slab px-5 py-3">
-        {running ? (
-          <>
-            <div className="min-w-0 flex-1">
-              <p className="mb-1 text-xs">
-                {job.stage}
-                {percent !== null && ` · ${percent}%`}
-              </p>
-              <div className="h-1.5 rounded bg-edge">
-                <div className="h-full rounded bg-ember" style={{ width: `${percent ?? 5}%` }} />
-              </div>
-            </div>
-            <button
-              className="button"
-              onClick={() => rpc("job.cancel", { jobId: job.jobId }).catch((e) => setError(String(e)))}
-            >
-              Annulla
-            </button>
-          </>
+        {running && job ? (
+          <JobBar job={job} onCancel={cancel} />
         ) : (
           <>
             <p className="min-w-0 flex-1 text-xs text-dim">
@@ -274,7 +237,7 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
                   ` · TCP ${stack.port}`
                 : "Niente viene scaricato finché non premi Crea il server."}
             </p>
-            <button className="primary" disabled={!connected || checking || !check?.ready} onClick={() => void build()}>
+            <button className="primary" disabled={!connected || checking || !check?.ready} onClick={build}>
               Crea il server
             </button>
           </>

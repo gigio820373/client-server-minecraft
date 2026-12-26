@@ -85,7 +85,11 @@ pub struct Remote {
 /// Called with bytes received so far and the total, when known.
 pub type Progress<'a> = &'a (dyn Fn(u64, Option<u64>) + Send + Sync);
 
+/// Fails when the disk cannot take that many more bytes.
+pub type Room = Box<dyn Fn(u64) -> Result<()> + Send + Sync>;
+
 pub struct Vault {
+    room: Option<Room>,
     root: PathBuf,
     http: Http,
     next_temp: AtomicU64,
@@ -99,7 +103,12 @@ impl Vault {
             fs::remove_dir_all(&temp)?;
         }
         fs::create_dir_all(&temp)?;
-        Ok(Self { root, http, next_temp: AtomicU64::new(0) })
+        Ok(Self { room: None, root, http, next_temp: AtomicU64::new(0) })
+    }
+
+    /// Asked before each download that says how big it is.
+    pub fn with_room(self, room: Room) -> Self {
+        Self { room: Some(room), ..self }
     }
 
     /// Forgets every download. Files already placed in servers are unaffected.
@@ -185,6 +194,9 @@ impl Vault {
         let mut response = self.http.get(&remote.url).await?;
         let total = remote.size.or(response.content_length());
         let limit = remote.size.unwrap_or(MAX_DOWNLOAD);
+        if let (Some(room), Some(total)) = (&self.room, total) {
+            room(total)?;
+        }
         let mut expected = remote.digest.hasher();
         let mut sha512: Box<dyn DynDigest + Send> = Box::new(Sha512::default());
         let mut file = tokio::fs::File::create(temp).await?;
@@ -263,6 +275,20 @@ mod tests {
         let remote = Remote { url, digest: Digest::Sha1(ABC_SHA1.into()), size: None };
         let error = vault.fetch(&remote, &|_, _| {}).await.unwrap_err();
         assert!(error.to_string().contains("checksum mismatch"), "{error}");
+        assert_eq!(fs::read_dir(vault.root.join("tmp")).unwrap().count(), 0);
+        let _ = fs::remove_dir_all(&vault.root);
+    }
+
+    #[tokio::test]
+    async fn a_full_disk_stops_the_download() {
+        let (url, _) = serve(b"abc");
+        let vault = vault("full").with_room(Box::new(|bytes| {
+            assert_eq!(bytes, 3);
+            bail!("disk full")
+        }));
+        let remote = Remote { url, digest: Digest::Sha1(ABC_SHA1.into()), size: None };
+        let error = vault.fetch(&remote, &|_, _| {}).await.unwrap_err();
+        assert!(format!("{error:#}").contains("disk full"), "{error:#}");
         assert_eq!(fs::read_dir(vault.root.join("tmp")).unwrap().count(), 0);
         let _ = fs::remove_dir_all(&vault.root);
     }

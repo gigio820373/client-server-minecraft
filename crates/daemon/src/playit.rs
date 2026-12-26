@@ -7,7 +7,7 @@ use cairn_core::ServerInfo;
 use cairn_protocol::shim::Action;
 use cairn_providers::{playit_plugin, PLAYIT_FILE};
 use serde_json::{json, Value};
-use std::fs;
+use std::{fs, path::Path};
 
 const CLAIM: &str = "https://playit.gg/claim/";
 const CLAIMED: &str = "keys setup complete";
@@ -28,16 +28,61 @@ fn read_console(log: &str) -> (Option<String>, Option<String>) {
     (claim, address)
 }
 
+/// What the plugin said since the server started. The console can be long and
+/// is asked about every few seconds: only its new lines are read.
+#[derive(Default)]
+pub(crate) struct Heard {
+    pid: Option<u32>,
+    offset: Option<u64>,
+    claim: Option<String>,
+    address: Option<String>,
+}
+
+impl Heard {
+    fn note(&mut self, text: &str) {
+        let (claim, address) = read_console(text);
+        if claim.is_some() || text.contains(CLAIMED) {
+            self.claim = claim;
+        }
+        self.address = address.or(self.address.take());
+    }
+
+    fn follow(&mut self, log: &Path) -> Result<()> {
+        if self.offset.is_none() {
+            // The address is printed once, maybe before the console was split.
+            let earlier = fs::read(cairn_platform::previous_log(log)).unwrap_or_default();
+            self.note(&String::from_utf8_lossy(&earlier));
+        }
+        loop {
+            let (lines, next) = crate::instances::read_lines(log, self.offset.unwrap_or(0))?;
+            self.offset = Some(next);
+            if lines.is_empty() {
+                return Ok(());
+            }
+            self.note(&lines.join("\n"));
+        }
+    }
+}
+
 impl Manager {
+    async fn hear_playit(&self, id: &str, pid: Option<u32>) -> Result<(Option<String>, Option<String>)> {
+        let mut heard = self.playit.lock().unwrap().remove(id).unwrap_or_default();
+        if pid.is_some() && heard.pid != pid {
+            heard = Heard { pid, ..Heard::default() };
+        }
+        let log = self.log_path(id);
+        let heard = tokio::task::spawn_blocking(move || heard.follow(&log).map(|()| heard)).await??;
+        let found = (heard.claim.clone(), heard.address.clone());
+        self.playit.lock().unwrap().insert(id.to_owned(), heard);
+        Ok(found)
+    }
+
     pub(crate) async fn playit_status(&self, id: &str, server: &ServerInfo) -> Value {
         let enabled = self.home(id).join("plugins").join(PLAYIT_FILE).is_file();
-        let running = self.ask(id, Action::Status).await.is_some();
-        let (claim, address) = if enabled {
-            let log = tokio::fs::read(self.files(id).log).await.unwrap_or_default();
-            read_console(&String::from_utf8_lossy(&log))
-        } else {
-            (None, None)
-        };
+        let pid = self.ask(id, Action::Status).await.map(|reply| reply.pid);
+        let running = pid.is_some();
+        let (claim, address) =
+            if enabled { self.hear_playit(id, pid).await.unwrap_or_default() } else { (None, None) };
         json!({
             "available": cairn_providers::runs_paper_plugins(&server.provider),
             "enabled": enabled,
@@ -93,5 +138,26 @@ mod tests {
         assert_eq!(read_console(waiting).0.as_deref(), Some("https://playit.gg/claim/0a1b2c"));
         let done = format!("{waiting}keys setup complete, ready to connect\nfound minecraft java tunnel: abc.gl.joinmc.link\n");
         assert_eq!(read_console(&done), (None, Some("abc.gl.joinmc.link".into())));
+    }
+
+    #[test]
+    fn remembers_the_address_and_reads_only_what_is_new() {
+        let dir = std::env::temp_dir().join(format!("cairn-playit-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("console.log");
+        fs::write(cairn_platform::previous_log(&log), "please visit: https://playit.gg/claim/0a1b\n")
+            .unwrap();
+        fs::write(&log, "other\n").unwrap();
+        let mut heard = Heard::default();
+        heard.follow(&log).unwrap();
+        assert_eq!(heard.claim.as_deref(), Some("https://playit.gg/claim/0a1b"));
+        let text = "other\nkeys setup complete\nfound minecraft java tunnel: abc.gl.joinmc.link\n";
+        fs::write(&log, text).unwrap();
+        heard.follow(&log).unwrap();
+        assert_eq!((heard.claim.as_ref(), heard.offset), (None, Some(text.len() as u64)));
+        fs::write(&log, format!("{text}much later\n")).unwrap();
+        heard.follow(&log).unwrap();
+        assert_eq!(heard.address.as_deref(), Some("abc.gl.joinmc.link"));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

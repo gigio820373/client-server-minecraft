@@ -3,7 +3,7 @@
 
 use anyhow::{bail, ensure, Context, Result};
 use cairn_core::{InstanceSpec, InstanceState, Lifecycle};
-use cairn_platform::{AppDirs, PlatformAdapter, ProcessIdentity};
+use cairn_platform::{previous_log, rotate_log, AppDirs, PlatformAdapter, ProcessIdentity};
 use cairn_protocol::{rpc::*, shim::*};
 use cairn_store::Store;
 use serde::de::DeserializeOwned;
@@ -19,12 +19,13 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     sync::broadcast,
     time::{sleep, timeout, Instant},
 };
 
 const LOG_CHUNK: u64 = 256 * 1024;
+const SHIM_LOG_LIMIT: u64 = 1024 * 1024;
 const MINECRAFT_FAILURES: &[&str] = &[
     "This crash report has been saved to",
     "Failed to start the minecraft server",
@@ -38,10 +39,13 @@ pub struct Manager {
     shim: PathBuf,
     pub(crate) store: Mutex<Store>,
     pub(crate) vault: cairn_vault::Vault,
+    /// Something the user must know about this start.
+    notice: Option<String>,
     pub(crate) jobs: crate::jobs::Jobs,
     pub(crate) bots: Mutex<crate::bots::Bots>,
     pub(crate) remote: crate::remote::Hub,
     pub(crate) link: crate::link::Link,
+    pub(crate) playit: Mutex<HashMap<String, crate::playit::Heard>>,
     /// Modpacks read and waiting for the user's review.
     pub(crate) drafts: Mutex<std::collections::BTreeMap<u64, Arc<crate::packs::Draft>>>,
     /// One Java install at a time: two servers may need the same runtime.
@@ -83,16 +87,32 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 impl Manager {
     pub fn new(platform: Arc<dyn PlatformAdapter>, dirs: AppDirs, shim: PathBuf) -> Result<Self> {
         let store = Store::open(&dirs.database())?;
-        let vault = cairn_vault::Vault::open(dirs.data.join("vault"), cairn_vault::Http::new()?)?;
+        let notice = store.damaged.as_ref().map(|d| {
+            let outcome = if d.copy_used {
+                "Ho ripreso l'ultima copia buona."
+            } else {
+                "Non c'era una copia: i server non compaiono, ma le loro cartelle sono intatte."
+            };
+            format!(
+                "L'elenco dei server era danneggiato. {outcome} Il file rovinato è qui: {}",
+                d.kept_as.display()
+            )
+        });
+        let (adapter, data) = (platform.clone(), dirs.data.clone());
+        let vault = cairn_vault::Vault::open(dirs.data.join("vault"), cairn_vault::Http::new()?)?
+            .with_room(Box::new(move |bytes| crate::data::room_on(adapter.as_ref(), &data, bytes)));
         // Drafts do not survive a restart.
         let _ = std::fs::remove_dir_all(dirs.data.join("drafts"));
+        cairn_java::discard_leftovers(&dirs.data.join("java"));
         Ok(Self {
             vault,
+            notice,
             drafts: Default::default(),
             jobs: Default::default(),
             bots: Default::default(),
             remote: Default::default(),
             link: Default::default(),
+            playit: Default::default(),
             java_install: Default::default(),
             busy: Default::default(),
             probe: Default::default(),
@@ -121,6 +141,7 @@ impl Manager {
             "totalRamBytes": host.total_ram_bytes,
             "dataDir": self.dirs.data,
             "pid": std::process::id(),
+            "notice": self.notice,
         }))
     }
 
@@ -217,10 +238,13 @@ impl Manager {
     }
 
     pub async fn start(&self, id: &str) -> Result<InstanceView> {
-        let mut spec = self.spec(id)?;
+        // Before the lock: a download must not hold up the other servers.
+        self.restore_java(id).await?;
         let mut watched = self.transition.lock().await;
+        let mut spec = self.spec(id)?;
         ensure!(self.ask(id, Action::Status).await.is_none(), "instance is already running");
         self.ensure_not_restoring(id)?;
+        self.recover_restore(id)?;
         if let Some(server) = &spec.server {
             crate::guard::ensure_safe_to_expose(&self.home(id), server.lan)?;
             let address = if server.lan { "0.0.0.0" } else { "127.0.0.1" };
@@ -237,6 +261,7 @@ impl Manager {
         self.platform.create_private_dir(&files.home)?;
         let _ = std::fs::remove_file(&files.exit);
         let _ = std::fs::remove_file(&files.log);
+        let _ = std::fs::remove_file(previous_log(&files.log));
 
         let launch = LaunchFile {
             endpoint: self.platform.endpoint(&self.dirs, id)?,
@@ -257,8 +282,10 @@ impl Manager {
         };
         self.platform.write_private(&files.launch, &serde_json::to_vec(&launch)?)?;
         let launch_path = files.launch.to_str().context("data directory is not valid Unicode")?;
+        let shim_log = files.home.join("shim.log");
+        let _ = rotate_log(&shim_log, SHIM_LOG_LIMIT);
         self.platform
-            .spawn_detached(&self.shim, &[launch_path], &files.home.join("shim.log"))
+            .spawn_detached(&self.shim, &[launch_path], &shim_log)
             .with_context(|| format!("starting {}", self.shim.display()))?;
 
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -397,13 +424,16 @@ impl Manager {
         }
     }
 
-    /// Orderly daemon exit: stops everything that must not outlive us.
-    pub async fn shutdown(&self) -> Result<()> {
-        // A half-restored server is worse than a slow exit.
+    /// A half-restored server is worse than a slow exit.
+    pub async fn finish_copies(&self) {
         let deadline = Instant::now() + Duration::from_secs(10 * 60);
         while !self.busy.lock().unwrap().is_empty() && Instant::now() < deadline {
             sleep(Duration::from_millis(200)).await;
         }
+    }
+
+    /// Orderly daemon exit: stops everything that must not outlive us.
+    pub async fn shutdown(&self) -> Result<()> {
         let mut waiting = Vec::new();
         for view in self.list().await? {
             let active = matches!(view.state, InstanceState::Running | InstanceState::Stopping);
@@ -426,46 +456,51 @@ impl Manager {
 
 /// Complete lines starting at `from`, at most `LOG_CHUNK` bytes.
 async fn read_log(path: &Path, from: u64) -> Result<LogsResult> {
-    let empty = |next_offset| Ok(LogsResult { lines: Vec::new(), next_offset });
-    let mut file = match tokio::fs::File::open(path).await {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return empty(0),
-        Err(e) => return Err(e.into()),
-    };
-    // A shorter file means the instance was restarted.
-    let from = if from > file.metadata().await?.len() { 0 } else { from };
-    file.seek(SeekFrom::Start(from)).await?;
-    let mut bytes = Vec::new();
-    file.take(LOG_CHUNK).read_to_end(&mut bytes).await?;
-    let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else {
-        return empty(from);
-    };
-    let lines = bytes[..end]
-        .split(|b| *b == b'\n')
-        .map(|l| String::from_utf8_lossy(l).trim_end_matches('\r').to_owned())
-        .collect();
-    Ok(LogsResult { lines, next_offset: from + end as u64 + 1 })
+    let path = path.to_owned();
+    let (lines, next_offset) = tokio::task::spawn_blocking(move || read_lines(&path, from)).await??;
+    Ok(LogsResult { lines, next_offset })
 }
 
 /// Like `read_log`, for callers outside the async runtime's file API.
 pub(crate) fn read_lines(path: &Path, from: u64) -> Result<(Vec<String>, u64)> {
     use std::io::{Read, Seek};
-    let mut file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), 0)),
-        Err(e) => return Err(e.into()),
+    let open = |path: &Path| -> Result<Option<(std::fs::File, u64)>> {
+        match std::fs::File::open(path) {
+            Ok(file) => {
+                let length = file.metadata()?.len();
+                Ok(Some((file, length)))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
     };
-    let from = if from > file.metadata()?.len() { 0 } else { from };
-    file.seek(SeekFrom::Start(from))?;
+    let Some((mut file, length)) = open(path)? else {
+        return Ok((Vec::new(), 0));
+    };
+    let mut start = from;
+    // Where a reader goes on once this file is finished.
+    let mut previous_length = None;
+    if from > length {
+        // A shorter file: the instance restarted, or the console was split and
+        // the previous part may still hold lines nobody read.
+        start = 0;
+        if let Some((older, older_length)) = open(&previous_log(path))? {
+            if older_length > from {
+                (file, start, previous_length) = (older, from, Some(older_length));
+            }
+        }
+    }
+    file.seek(SeekFrom::Start(start))?;
     let mut bytes = Vec::new();
     file.take(LOG_CHUNK).read_to_end(&mut bytes)?;
     let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else {
-        return Ok((Vec::new(), from));
+        return Ok((Vec::new(), if previous_length.is_some() { 0 } else { start }));
     };
     // The final line feed stays in: without it `lines` would keep the carriage
     // return of a Windows log on the last line.
     let lines = String::from_utf8_lossy(&bytes[..=end]).lines().map(str::to_owned).collect();
-    Ok((lines, from + end as u64 + 1))
+    let next = start + end as u64 + 1;
+    Ok((lines, if previous_length.is_some_and(|l| next >= l) { 0 } else { next }))
 }
 
 #[cfg(test)]
@@ -478,5 +513,22 @@ mod windows_log {
         std::fs::remove_file(&path).unwrap();
         assert_eq!(lines, ["one", "Saved the game"]);
         assert_eq!(next, 21);
+    }
+
+    #[test]
+    fn lines_before_a_split_are_still_read() {
+        let dir = std::env::temp_dir().join(format!("cairn-split-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("console.log");
+        std::fs::write(&path, "one\ntwo\n").unwrap();
+        let (_, next) = super::read_lines(&path, 0).unwrap();
+        std::fs::write(super::previous_log(&path), "one\ntwo\nthree\n").unwrap();
+        std::fs::write(&path, "four\n").unwrap();
+        let (lines, next) = super::read_lines(&path, next).unwrap();
+        assert_eq!((lines, next), (vec!["three".to_owned()], 0));
+        assert_eq!(super::read_lines(&path, next).unwrap().0, ["four"]);
+        // Nothing left unread before the split: straight to the new part.
+        assert_eq!(super::read_lines(&path, 14).unwrap().0, ["four"]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

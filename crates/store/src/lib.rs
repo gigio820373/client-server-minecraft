@@ -5,13 +5,32 @@ use anyhow::{Context, Result};
 use cairn_core::{InstanceSpec, JavaRuntime, Lifecycle};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use rusqlite_migration::{Migrations, M};
-use std::path::Path;
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_servers.sql"),
     include_str!("../migrations/0003_audit.sql"),
 ];
+
+const COPY: &str = ".copy";
+
+/// A complete, compact copy; the old one is replaced only once it is ready.
+fn copy_to(db: &Connection, target: &Path) -> Result<()> {
+    let partial = beside(target, ".tmp");
+    match fs::remove_file(&partial) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
+    db.execute("VACUUM INTO ?1", [partial.to_str().context("the data folder is not valid Unicode")?])?;
+    sync(&partial)?;
+    fs::rename(partial, target)?;
+    Ok(())
+}
 
 /// One change Cairn made to a server, for the user to read back.
 #[derive(Debug, serde::Serialize)]
@@ -24,12 +43,114 @@ pub struct AuditEntry {
 
 pub struct Store {
     db: Connection,
+    path: Option<PathBuf>,
+    /// The damaged file that `open` had to set aside, if any.
+    pub damaged: Option<Damaged>,
+}
+
+/// What happened to a database that could not be read. Nothing is deleted.
+#[derive(Debug, Clone)]
+pub struct Damaged {
+    pub kept_as: PathBuf,
+    /// False when there was no usable copy and the list of servers is empty.
+    pub copy_used: bool,
+}
+
+/// `cairn.db` -> `cairn.db.<suffix>`
+fn beside(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
+}
+
+/// A connection to a file that SQLite can read from end to end.
+fn connect(path: &Path) -> rusqlite::Result<Connection> {
+    let db = Connection::open(path)?;
+    let verdict: String = db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+    if verdict == "ok" {
+        return Ok(db);
+    }
+    let code = rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT);
+    Err(rusqlite::Error::SqliteFailure(code, Some(verdict)))
+}
+
+/// Locked or unreadable for lack of permission is not damaged.
+fn is_damage(error: &rusqlite::Error) -> bool {
+    use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+    matches!(error.sqlite_error_code(), Some(DatabaseCorrupt | NotADatabase))
+}
+
+/// Moves the database out of the way together with its journal, which must not
+/// be replayed over the copy that takes its place.
+fn set_aside(path: &Path) -> io::Result<PathBuf> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let kept_as = beside(path, &format!(".damaged-{now}"));
+    for suffix in ["-wal", "-shm", ""] {
+        match fs::rename(beside(path, suffix), beside(&kept_as, suffix)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(kept_as)
+}
+
+/// Puts the last good copy in place, whole or not at all.
+fn bring_back(copy: &Path, path: &Path) -> Result<()> {
+    let partial = beside(path, ".tmp");
+    fs::copy(copy, &partial)?;
+    sync(&partial)?;
+    fs::rename(partial, path)?;
+    Ok(())
+}
+
+fn sync(path: &Path) -> io::Result<()> {
+    fs::File::options().write(true).open(path)?.sync_all()
 }
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
-        let db = Connection::open(path).with_context(|| format!("opening {}", path.display()))?;
-        Self::init(db)
+        let copy = beside(path, COPY);
+        // SQLite would create a missing file and call it fine.
+        let copy_is_good = || copy.is_file() && connect(&copy).is_ok();
+        // Gone or empty is a new installation only when there is no copy: it is
+        // also what a power failure leaves while the copy is coming back.
+        let blank = fs::metadata(path).map_or(true, |m| m.len() == 0);
+        let failure = if blank { None } else { connect(path).err() };
+        let lost = match &failure {
+            Some(e) => is_damage(e),
+            None => blank && copy_is_good(),
+        };
+        let mut damaged = None;
+        if lost {
+            let kept_as = set_aside(path).with_context(|| format!("setting aside {}", path.display()))?;
+            let copy_used = copy_is_good();
+            if copy_used {
+                bring_back(&copy, path)?;
+            }
+            damaged = Some(Damaged { kept_as, copy_used });
+        } else if let Some(e) = failure {
+            return Err(e).with_context(|| format!("opening {}", path.display()));
+        }
+        let db = connect(path).with_context(|| format!("opening {}", path.display()))?;
+        let version: u32 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if (1..MIGRATIONS.len()).contains(&(version as usize)) {
+            // The way back, should an update go wrong.
+            copy_to(&db, &beside(path, &format!(".v{version}")))
+                .context("copying the database before updating it")?;
+        }
+        let mut store = Self::init(db)?;
+        (store.path, store.damaged) = (Some(path.to_owned()), damaged);
+        store.keep_copy();
+        Ok(store)
+    }
+
+    /// Refreshes the copy that `open` falls back on. A server never fails to be
+    /// created because this did.
+    fn keep_copy(&self) {
+        let Some(path) = &self.path else { return };
+        if let Err(e) = copy_to(&self.db, &beside(path, COPY)) {
+            eprintln!("copying the database: {e:#}");
+        }
     }
 
     fn init(mut db: Connection) -> Result<Self> {
@@ -38,7 +159,7 @@ impl Store {
         Migrations::new(MIGRATIONS.iter().map(|sql| M::up(sql)).collect())
             .to_latest(&mut db)
             .context("migrating the database")?;
-        Ok(Self { db })
+        Ok(Self { db, path: None, damaged: None })
     }
 
     pub fn insert(&self, spec: &InstanceSpec) -> Result<()> {
@@ -63,6 +184,7 @@ impl Store {
                 ],
             )
             .with_context(|| format!("creating instance '{}'", spec.name))?;
+        self.keep_copy();
         Ok(())
     }
 
@@ -81,6 +203,7 @@ impl Store {
             "UPDATE instance SET server_json = ?2 WHERE id = ?1",
             params![id, serde_json::to_string(server)?],
         )?;
+        self.keep_copy();
         Ok(())
     }
 
@@ -89,6 +212,19 @@ impl Store {
             "UPDATE instance SET args = ?2 WHERE id = ?1",
             params![id, serde_json::to_string(args)?],
         )?;
+        Ok(())
+    }
+
+    /// Points a server at another Java. Read again here: the rest may have
+    /// changed while that Java was being downloaded.
+    pub fn set_java(&self, id: &str, program: &str, java_id: &str) -> Result<()> {
+        let mut server = self.get(id)?.and_then(|spec| spec.server).context("no such instance")?;
+        server.java_id = java_id.to_owned();
+        self.db.execute(
+            "UPDATE instance SET program = ?2, server_json = ?3 WHERE id = ?1",
+            params![id, program, serde_json::to_string(&server)?],
+        )?;
+        self.keep_copy();
         Ok(())
     }
 
@@ -115,6 +251,7 @@ impl Store {
 
     pub fn delete(&self, id: &str) -> Result<()> {
         self.db.execute("DELETE FROM instance WHERE id = ?1", [id])?;
+        self.keep_copy();
         Ok(())
     }
 
@@ -192,10 +329,8 @@ fn from_row(row: &Row) -> rusqlite::Result<InstanceSpec> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn roundtrip_and_unique_name() {
-        let store = Store::init(Connection::open_in_memory().unwrap()).unwrap();
-        let spec = InstanceSpec {
+    fn sample() -> InstanceSpec {
+        InstanceSpec {
             id: "a".into(),
             name: "Survival".into(),
             program: "java".into(),
@@ -213,11 +348,99 @@ mod tests {
                 port: 25565,
                 lan: false,
             }),
+        }
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cairn store è {name} {}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_damaged_database_comes_back_from_its_copy() {
+        let dir = folder("damaged");
+        let path = dir.join("cairn.db");
+        let store = Store::open(&path).unwrap();
+        assert!(store.damaged.is_none());
+        store.insert(&sample()).unwrap();
+        drop(store);
+
+        fs::write(&path, "not a database, much longer than a header ".repeat(40)).unwrap();
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.get("a").unwrap(), Some(sample()));
+        let damaged = store.damaged.clone().unwrap();
+        assert!(damaged.copy_used);
+        assert!(fs::read_to_string(damaged.kept_as).unwrap().starts_with("not a database"));
+        drop(store);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What a power failure leaves while the copy is coming back.
+    #[test]
+    fn a_missing_or_empty_database_never_replaces_the_copy() {
+        for empty in [false, true] {
+            let dir = folder(&format!("blank{empty}"));
+            let path = dir.join("cairn.db");
+            let store = Store::open(&path).unwrap();
+            store.insert(&sample()).unwrap();
+            drop(store);
+            fs::remove_file(&path).unwrap();
+            if empty {
+                fs::write(&path, "").unwrap();
+            }
+            for first in [true, false] {
+                let store = Store::open(&path).unwrap();
+                assert_eq!(store.list().unwrap().len(), 1);
+                assert_eq!(store.damaged.is_some(), first);
+            }
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn without_a_copy_the_damaged_file_is_kept_and_cairn_opens() {
+        let dir = folder("nocopy");
+        let path = dir.join("cairn.db");
+        fs::write(&path, "x".repeat(5000)).unwrap();
+        let store = Store::open(&path).unwrap();
+        assert!(store.list().unwrap().is_empty());
+        let damaged = store.damaged.clone().unwrap();
+        assert!(!damaged.copy_used && damaged.kept_as.exists());
+        drop(store);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_update_keeps_the_database_it_started_from() {
+        let dir = folder("update");
+        let path = dir.join("cairn.db");
+        let mut old = Connection::open(&path).unwrap();
+        Migrations::new(vec![M::up(MIGRATIONS[0])]).to_latest(&mut old).unwrap();
+        drop(old);
+        drop(Store::open(&path).unwrap());
+        let version = |file: &Path| -> i64 {
+            Connection::open(file).unwrap().pragma_query_value(None, "user_version", |r| r.get(0)).unwrap()
         };
+        assert_eq!((version(&dir.join("cairn.db.v1")), version(&path)), (1, MIGRATIONS.len() as i64));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn roundtrip_and_unique_name() {
+        let store = Store::init(Connection::open_in_memory().unwrap()).unwrap();
+        let spec = sample();
         store.insert(&spec).unwrap();
         assert_eq!(store.get("a").unwrap(), Some(spec.clone()));
-        let clash = InstanceSpec { id: "b".into(), name: "survival".into(), ..spec };
+        let clash = InstanceSpec { id: "b".into(), name: "survival".into(), ..spec.clone() };
         assert!(store.insert(&clash).is_err());
+        let server = cairn_core::ServerInfo { java_id: "temurin-26".into(), ..spec.server.clone().unwrap() };
+        store.set_java("a", "java26", "temurin-26").unwrap();
+        let moved = store.get("a").unwrap().unwrap();
+        assert_eq!((moved.program.as_str(), moved.server), ("java26", Some(server)));
+        assert_eq!(moved.args, spec.args);
+
         store.delete("a").unwrap();
         assert!(store.list().unwrap().is_empty());
     }
