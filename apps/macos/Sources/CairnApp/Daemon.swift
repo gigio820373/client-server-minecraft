@@ -49,7 +49,7 @@ enum Daemon {
         try socket.upgrade()
         let token = try String(contentsOfFile: dataDirectory + "/run/daemon.token", encoding: .utf8)
         _ = try request(socket, 1, "session.hello",
-                        ["protocol": protocolVersion, "token": token, "client": "mac/0.5.3"])
+                        ["protocol": protocolVersion, "token": token, "client": "mac/0.6.0"])
         let object = try JSONSerialization.jsonObject(with: params)
         return try request(socket, 2, method, object)
     }

@@ -40,6 +40,8 @@ jobs:
           if-no-files-found: error
 
   mac:
+    # For now a version tag publishes Windows only.
+    if: github.ref_type != 'tag'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4

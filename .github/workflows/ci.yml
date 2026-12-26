@@ -1,6 +1,8 @@
 name: ci
 on:
   push:
+    # Version tags build only what release.yml says.
+    branches: ["**", "!release/**"]
     # The trailer project builds nothing of the apps.
     paths-ignore: ["promo-video/**"]
   pull_request:
