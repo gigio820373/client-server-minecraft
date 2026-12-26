@@ -9,6 +9,27 @@ with a graphical interface (currently in Italian).
 
 Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli amici non possono entrare.
 
+## Scarica
+
+Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
+
+| Hai... | Scarica qui | Stato |
+|---|---|---|
+| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/latest)**: in "Assets" prendi il file che finisce con `x64-setup.exe` | Pronta |
+| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/latest/download/Cairn.dmg)** | Pronta |
+| 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta |
+| 📱 **iPhone o iPad** | Non ancora disponibile | In arrivo |
+
+> La versione 0.5.0 (mappa vera, telecomando) non è ancora pubblicata per Windows e Mac: il download qui sopra è la 0.4.1.
+
+I file "Source code" contengono il codice: per usare Cairn non servono.
+Sui Mac con processore Intel l'app non funziona.
+
+Serve internet per creare un server. Java e il server Minecraft li scarica Cairn dalle fonti ufficiali.
+Per far girare un server conviene avere almeno 8 GB di RAM.
+
+`SHA256SUMS.txt` contiene le impronte dei file, per chi vuole controllare che il download sia integro.
+
 **Novità della 0.5.0:** mappa vera con [Arnis](#mappa-vera-con-arnis) (un posto reale diventa il tuo mondo),
 [telecomando](#telefono-e-tablet) tra computer, telefoni e tablet, e la prima app per iPhone e iPad.
 Tutti i dettagli nelle [note della versione](docs/novita/v0.5.0.md).
@@ -56,25 +77,6 @@ Schermate vere delle due app, con un server Paper di prova in locale.
 | Backup | Telegram e Discord |
 |---|---|
 | ![Elenco dei backup](docs/img/backup.jpg) | ![Collegamento dei bot](docs/img/telegram-discord.jpg) |
-
-## Scarica
-
-**[Vai all'ultima versione](../../releases/latest)** e, in fondo alla pagina, sotto "Assets", prendi **un solo file**:
-
-| Il tuo computer | File da scaricare |
-|---|---|
-| Windows 10 o 11 a 64 bit (processore Intel o AMD) | `Cairn_..._x64-setup.exe` |
-| Mac con chip Apple (M1 o successivo) e macOS 26 o successivo | `Cairn.dmg` |
-| Telefono o tablet Android 8 o successivo (beta) | `Cairn-android-beta.apk`, nella versione [android-beta](https://github.com/gigio820373/client-server-minecraft/releases/tag/android-beta) |
-| iPhone o iPad con iOS 17 o successivo (beta sperimentale) | `Cairn-ios-beta.ipa`, nella versione [ios-beta](https://github.com/gigio820373/client-server-minecraft/releases/tag/ios-beta) |
-
-I file "Source code" contengono il codice: per usare Cairn non servono.
-Sui Mac con processore Intel l'app non funziona.
-
-Serve internet per creare un server. Java e il server Minecraft li scarica Cairn dalle fonti ufficiali.
-Per far girare un server conviene avere almeno 8 GB di RAM.
-
-`SHA256SUMS.txt` contiene le impronte dei file, per chi vuole controllare che il download sia integro.
 
 ## Installazione
 
