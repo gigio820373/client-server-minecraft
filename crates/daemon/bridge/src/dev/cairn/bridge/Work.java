@@ -206,12 +206,16 @@ final class Work {
                     continue;
                 }
                 for (int y = -height; y <= height; y++) {
-                    Block block = world.getBlockAt(from.getBlockX() + x, from.getBlockY() + y, from.getBlockZ() + z);
-                    if (!wanted.test(block) || helper.skipped.contains(block)) {
+                    // Distance first: what could not be closer is not even read.
+                    double dx = from.getBlockX() + x - at.getX();
+                    double dy = from.getBlockY() + y - at.getY();
+                    double dz = from.getBlockZ() + z - at.getZ();
+                    double distance = dx * dx + dy * dy + dz * dz;
+                    if (distance >= closest) {
                         continue;
                     }
-                    double distance = block.getLocation().distanceSquared(at);
-                    if (distance < closest) {
+                    Block block = world.getBlockAt(from.getBlockX() + x, from.getBlockY() + y, from.getBlockZ() + z);
+                    if (wanted.test(block) && !helper.skipped.contains(block)) {
                         best = block;
                         closest = distance;
                     }

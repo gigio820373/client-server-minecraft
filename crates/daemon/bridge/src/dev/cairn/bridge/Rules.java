@@ -10,11 +10,14 @@ final class Rules {
             "ANVIL", "BOOKSHELF", "REDSTONE_WIRE", "REPEATER", "COMPARATOR", "PISTON", "HOPPER", "LEVER", "BUTTON",
             "PRESSURE_PLATE", "SHULKER", "BEACON", "SPAWNER", "PORTAL", "FARMLAND", "COBBLE");
 
+    private static final java.util.Map<String, Boolean> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
     private Rules() {}
 
     /** Whether a block looks put there by someone. Badlands terracotta counts too: better safe. */
     static boolean built(String material) {
-        return BUILT.stream().anyMatch(material::contains) && !material.equals("BEDROCK");
+        return KNOWN.computeIfAbsent(material,
+                name -> BUILT.stream().anyMatch(name::contains) && !name.equals("BEDROCK"));
     }
 
     /** Notices that walking is getting nowhere. */

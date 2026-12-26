@@ -417,8 +417,9 @@ final class Gather {
         } else if (order == Order.FOGLIE) {
             tool = Bag.find(helper.bag, m -> m == Material.SHEARS);
         }
-        Block block = work.aim(helper, 16, 6, b -> !(b.getState() instanceof TileState)
-                && wanted(order, helper, owner, b));
+        // The block state is costly to read: only for blocks already wanted.
+        Block block = work.aim(helper, 16, 6, b -> wanted(order, helper, owner, b)
+                && !(b.getState() instanceof TileState));
         if (block == null) {
             work.end(helper, owner, helper.done > 0 ? "Presi " + helper.done + "." : "Qui non ne vedo.");
             return;
