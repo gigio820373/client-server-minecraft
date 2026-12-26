@@ -1,0 +1,57 @@
+# Takes pictures of the Windows app for the README and puts them on the "screenshots" branch.
+name: screenshots
+on:
+  workflow_dispatch:
+    inputs:
+      accept_eula:
+        description: "I accept https://aka.ms/MinecraftEULA (a test server is started)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    if: ${{ inputs.accept_eula }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build
+        shell: bash
+        run: |
+          (cd apps/desktop && npm ci && npm run tauri build -- --debug --no-bundle)
+          cargo build --locked -p cairn-daemon -p cairn-cli -p cairn-shim
+      - name: Photograph
+        shell: bash
+        env:
+          CAIRN_HOME: ${{ runner.temp }}\cairn
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+        run: |
+          cli=./target/debug/cairn.exe
+          "$cli" daemon start
+          "$cli" server create demo --type paper --version 26.3 --port 25599 --accept-eula
+          "$cli" start demo
+          sleep 90
+          "$cli" backup demo create "prima prova"
+          ./target/debug/cairn-desktop.exe &
+          sleep 20
+          mkdir shots
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright-core@1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node .github/screenshots/shoot.js
+          "$cli" stop demo
+      - name: Publish on the screenshots branch
+        shell: bash
+        run: |
+          mv shots "$RUNNER_TEMP/shots"
+          git checkout --orphan screenshots
+          git rm -rfq .
+          cp "$RUNNER_TEMP"/shots/*.png .
+          git add ./*.png
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Windows screenshots"
+          git push -f origin screenshots
