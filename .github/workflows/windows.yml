@@ -51,7 +51,9 @@ jobs:
       - name: Checksum
         shell: bash
         run: cd target/release/bundle/nsis && sha256sum *.exe | tee SHA256SUMS.txt
+      # In a public repository anybody signed in can download artifacts.
       - uses: actions/upload-artifact@v7
+        if: github.event.repository.private
         with:
           name: cairn-windows-x64-unsigned
           path: target/release/bundle/nsis/*
