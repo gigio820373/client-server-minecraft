@@ -456,6 +456,21 @@ pub(crate) fn read_lines(path: &Path, from: u64) -> Result<(Vec<String>, u64)> {
     let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else {
         return Ok((Vec::new(), from));
     };
-    let lines = String::from_utf8_lossy(&bytes[..end]).lines().map(str::to_owned).collect();
+    // The final line feed stays in: without it `lines` would keep the carriage
+    // return of a Windows log on the last line.
+    let lines = String::from_utf8_lossy(&bytes[..=end]).lines().map(str::to_owned).collect();
     Ok((lines, from + end as u64 + 1))
+}
+
+#[cfg(test)]
+mod windows_log {
+    #[test]
+    fn last_line_has_no_carriage_return() {
+        let path = std::env::temp_dir().join(format!("cairn-crlf-{}.log", std::process::id()));
+        std::fs::write(&path, "one\r\nSaved the game\r\n").unwrap();
+        let (lines, next) = super::read_lines(&path, 0).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(lines, ["one", "Saved the game"]);
+        assert_eq!(next, 21);
+    }
 }
