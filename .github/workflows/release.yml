@@ -54,9 +54,14 @@ jobs:
 
   publish:
     needs: [windows, mac]
-    if: startsWith(github.ref, 'refs/tags/')
+    # GitHub's Mac machines are sometimes unavailable: Windows is published anyway, and re-running
+    # the Mac job adds its file to the same release.
+    if: always() && startsWith(github.ref, 'refs/tags/') && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
       - uses: actions/download-artifact@v4
         with:
           path: files
@@ -65,7 +70,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes="source/docs/novita/$GITHUB_REF_NAME.md"
           cd files
-          sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
-            --title "Cairn $GITHUB_REF_NAME" --generate-notes
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The files already published count in the checksums too.
+            gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --skip-existing --pattern '*.exe' --pattern '*.dmg'
+            sha256sum *.exe *.dmg > SHA256SUMS.txt
+            gh release upload "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            sha256sum * > SHA256SUMS.txt
+          fi
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            true
+          elif [ -f "../$notes" ]; then
+            gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
+              --title "Cairn $GITHUB_REF_NAME" --notes-file "../$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
+              --title "Cairn $GITHUB_REF_NAME" --generate-notes
+          fi

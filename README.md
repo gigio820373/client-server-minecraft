@@ -1,7 +1,7 @@
 # Cairn – creare e gestire un server Minecraft Java gratis (Windows e Mac)
 
 Cairn crea e gestisce **server Minecraft Java sul tuo computer**, con pulsanti al posto del terminale.
-È gratuito, in italiano, per Windows e per Mac. Supporta Vanilla, Paper, Purpur, Folia, Fabric, Quilt, Forge
+È gratuito, in italiano, per Windows e per Mac, con le app per Android e iPhone in prova. Supporta Vanilla, Paper, Purpur, Folia, Fabric, Quilt, Forge
 e NeoForge, l'importazione di modpack, i backup dei mondi e il crossplay con Bedrock (su Paper, con Geyser).
 
 **In English:** Cairn is a free, open source Minecraft Java server manager and launcher for Windows and macOS,
@@ -9,15 +9,21 @@ with a graphical interface (currently in Italian).
 
 Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli amici non possono entrare.
 
-- [Android (beta)](#android-beta-in-prova)
+**Novità della 0.5.0:** mappa vera con [Arnis](#mappa-vera-con-arnis) (un posto reale diventa il tuo mondo),
+[telecomando](#telefono-e-tablet) tra computer, telefoni e tablet, e la prima app per iPhone e iPad.
+Tutti i dettagli nelle [note della versione](docs/novita/v0.5.0.md).
+
 - [Scarica](#scarica)
 - [Installazione](#installazione)
 - [Il primo server](#il-primo-server)
 - [Far entrare gli amici](#far-entrare-gli-amici)
 - [Cosa puoi fare](#cosa-puoi-fare)
+- [Mappa vera (con Arnis)](#mappa-vera-con-arnis)
+- [Telefono e tablet](#telefono-e-tablet)
 - [Problemi comuni](#problemi-comuni)
 - [Dati e privacy](#dati-e-privacy)
 - [Cosa è stato provato](#cosa-è-stato-provato)
+- [Offrimi un caffè](#offrimi-un-caffè)
 
 ## Schermate
 
@@ -51,24 +57,6 @@ Schermate vere delle due app, con un server Paper di prova in locale.
 |---|---|
 | ![Elenco dei backup](docs/img/backup.jpg) | ![Collegamento dei bot](docs/img/telegram-discord.jpg) |
 
-## Mappa vera (con Arnis)
-
-Su PC e Mac, "Mappa vera" trasforma un posto reale nel mondo del server: cerchi la città, disegni la zona
-sulla mappa e scegli il punto di partenza (fino a 25.000 km², il limite di Arnis; le zone grandi chiedono molto
-tempo, memoria e disco). Il file .zip per l'app Android si crea spuntando la casella. Serve un server
-Minecraft Java 1.21.4 o più recente.
-
-Crediti: [Arnis](https://github.com/louis-e/arnis) di Louis Erbkamm (louis-e) e collaboratori
-(Apache 2.0); dati © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL);
-[Building data by the Arnis project](https://tiles.arnisproject.com/entries/v1/TERMS.txt), solo per uso non
-commerciale. Arnis è scaricato dalle sue versioni ufficiali e non è modificato.
-
-## Android (beta, in prova)
-
-**Stiamo lavorando alla versione Android.** È un'unica app per telefoni e tablet, che si adatta da sola al
-dispositivo. La stiamo ancora testando, ma puoi già provarla:
-[scarica l'APK](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk) · [note sulla beta](apps/android/RELEASE.md).
-
 ## Scarica
 
 **[Vai all'ultima versione](../../releases/latest)** e, in fondo alla pagina, sotto "Assets", prendi **un solo file**:
@@ -77,6 +65,8 @@ dispositivo. La stiamo ancora testando, ma puoi già provarla:
 |---|---|
 | Windows 10 o 11 a 64 bit (processore Intel o AMD) | `Cairn_..._x64-setup.exe` |
 | Mac con chip Apple (M1 o successivo) e macOS 26 o successivo | `Cairn.dmg` |
+| Telefono o tablet Android 8 o successivo (beta) | `Cairn-android-beta.apk`, nella versione [android-beta](https://github.com/gigio820373/client-server-minecraft/releases/tag/android-beta) |
+| iPhone o iPad con iOS 17 o successivo (beta sperimentale) | `Cairn-ios-beta.ipa`, nella versione [ios-beta](https://github.com/gigio820373/client-server-minecraft/releases/tag/ios-beta) |
 
 I file "Source code" contengono il codice: per usare Cairn non servono.
 Sui Mac con processore Intel l'app non funziona.
@@ -160,11 +150,47 @@ Cairn installa Geyser, Floodgate e ViaVersion dai siti ufficiali. La porta è UD
 | Mod | rimettere o togliere le mod di un modpack |
 | Aiutante in gioco | su Paper e Purpur, si chiama con `/bot`: orto, legna, animali, difesa. Ha regole fisse, non è un'intelligenza artificiale |
 | Bot di prova | fino a 10 giocatori finti per vedere se il server regge. Richiede [Node.js](https://nodejs.org) 22 o successivo e scarica circa 550 MB |
+| Mappa vera | un posto reale diventa il mondo del server, con il punto di partenza che scegli tu ([dettagli](#mappa-vera-con-arnis)) |
+| Telecomando | comandare i server da un altro computer, telefono o tablet della stessa rete ([dettagli](#telefono-e-tablet)) |
 | Telegram e Discord | comandare i server dal telefono con un bot creato da te |
 | Spazio su disco | quanto occupa Cairn e pulizia dei file riscaricabili |
 
 Dopo un crash Cairn mostra la causa probabile, quando la riconosce. Con CurseForge serve una tua chiave
 API gratuita.
+
+## Mappa vera (con Arnis)
+
+Su PC e Mac, nel server premi **Mappa vera**:
+
+1. cerca la città, oppure muovi la mappa;
+2. **Disegna la zona**: tieni premuto e trascina;
+3. **Punto di partenza**: clicca dove vuoi comparire (se non lo metti, parti al centro);
+4. a server fermo, premi **Crea la mappa**.
+
+Puoi rifarla quando vuoi: il mondo di prima viene messo da parte, non cancellato. Il limite è quello di
+Arnis, 25.000 km², ma già oltre i 200 km² servono più di 6 GB di memoria e molto tempo: comincia con pochi
+km². Serve un server Minecraft Java 1.21.4 o più recente. Spuntando la casella, Cairn crea anche un file
+.zip nei Download da aprire nell'app Android con "Importa mondo".
+
+Crediti: [Arnis](https://github.com/louis-e/arnis) di Louis Erbkamm (louis-e) e collaboratori
+(Apache 2.0); dati © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL);
+[Building data by the Arnis project](https://tiles.arnisproject.com/entries/v1/TERMS.txt), solo per uso non
+commerciale. Arnis è scaricato dalle sue versioni ufficiali e non è modificato. Una traduzione italiana
+dell'interfaccia di Arnis è in [docs/arnis-it](docs/arnis-it).
+
+## Telefono e tablet
+
+**Android (beta, in prova).** Un'unica app per telefoni e tablet, che si adatta da sola al dispositivo:
+crea e gestisce server sul telefono, fa da telecomando e importa i mondi creati con "Mappa vera".
+[Scarica l'APK](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk) · [note sulla beta](apps/android/RELEASE.md).
+
+**iPhone e iPad (beta sperimentale).** Telecomando per i server del computer e un server Vanilla
+sperimentale dentro il dispositivo. Si installa con SideStore o AltStore, non dall'App Store.
+[Scarica l'IPA](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa) · [note sulla beta](apps/ios/RELEASE.md).
+
+**Telecomando.** Sul dispositivo con i server (PC, Mac o tablet Android) attiva il telecomando: compare un
+codice. Sull'altro dispositivo inserisci indirizzo e codice. Funziona solo nella stessa rete, è spento
+finché non lo attivi e un nuovo codice disattiva quello vecchio.
 
 ## Problemi comuni
 
@@ -199,7 +225,9 @@ a cui tieni.
   prestazioni, Auto-Tuner, installazione dei plugin Bedrock.
 - **Windows**, su un computer di prova di GitHub: compilazione, test automatici, creazione e avvio di un
   server Paper, backup a server acceso, apertura delle schermate. L'installer non è stato provato.
-- **Non ancora provati dal vivo**: aiutante in gioco, bot di prova, importazione di modpack sul Mac,
+- **Mappa vera** su Windows: provata dal vivo con una zona piccola.
+- **Telecomando**: provato in automatico tra il motore del computer, l'app Android e il codice iPhone.
+- **Non ancora provati dal vivo**: app iPhone e iPad, telecomando tra dispositivi veri, aiutante in gioco, bot di prova, importazione di modpack sul Mac,
   ingresso di giocatori veri (anche Bedrock), Telegram, Discord, playit.gg, porta sul router.
 
 Se qualcosa non va apri una [segnalazione](../../issues), scrivendo sistema, versione di Minecraft e cosa
