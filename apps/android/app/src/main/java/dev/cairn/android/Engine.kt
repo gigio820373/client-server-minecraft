@@ -35,6 +35,8 @@ class Engine(private val context: Context) {
 
     private fun changed() = main.post { listeners.forEach { it() } }
 
+    fun refresh() { changed() }
+
     fun console(): List<String> = synchronized(lines) { lines.toList() }
 
     private fun log(line: String) {
@@ -93,10 +95,10 @@ class Engine(private val context: Context) {
 
     private fun keepAlive(on: Boolean) {
         val intent = Intent(context, KeepAlive::class.java)
-        runCatching {
-            if (!on) context.stopService(intent)
-            else context.startForegroundService(intent)
-        }
+        // Stopping goes through the service too: Android closes an app whose service
+        // is stopped before it has shown its notification.
+        if (!on) intent.action = "stop"
+        runCatching { context.startForegroundService(intent) }
     }
 
     fun create(name: String, type: String, version: String, memoryMb: Int, acceptEula: Boolean, pack: File? = null) =

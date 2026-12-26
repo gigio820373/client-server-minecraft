@@ -303,7 +303,7 @@ private fun BackupTab(engine: Engine, server: Server, tick: Int, stopped: Boolea
         Note("Automatico a server acceso (ne tengo 10):")
         Chips(listOf("mai", "30 min", "60 min"), if (server.backupMinutes == 0) "mai" else "${server.backupMinutes} min") {
             engine.store.save(server.copy(backupMinutes = it.substringBefore(' ').toIntOrNull() ?: 0))
-            engine.job("Salvo") {}
+            engine.refresh()
         }
         files.forEach { f ->
             Box1 {
@@ -312,7 +312,7 @@ private fun BackupTab(engine: Engine, server: Server, tick: Int, stopped: Boolea
                 Row {
                     TextButton({ engine.job("Ripristino") { Backups.restore(f, engine.store.game(server.id), engine.store.backups(server.id)) } }, enabled = stopped) { Text("Ripristina") }
                     TextButton({ chosen = f; save.launch("${server.name}-${f.name}") }) { Text("Salva fuori") }
-                    TextButton({ f.delete(); engine.job("Elimino") {} }) { Text("Elimina") }
+                    TextButton({ f.delete(); engine.refresh() }) { Text("Elimina") }
                 }
             }
         }
@@ -335,7 +335,7 @@ private fun Mods(engine: Engine, server: Server, tick: Int, stopped: Boolean) {
             dir.mkdirs()
             context.contentResolver.openInputStream(uri)!!.use { i -> File(dir, safe).outputStream().use { i.copyTo(it) } }
             changed++
-        }.onFailure { engine.error = it.message; engine.job("") {} }
+        }.onFailure { engine.error = it.message; engine.refresh() }
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Note(if (Providers.plugins(server.type)) "Plugin" else "Mod")
@@ -373,7 +373,7 @@ private fun Files(engine: Engine, server: Server, stopped: Boolean) {
                     // Offline mode lets anyone use any name: only allowed on this phone alone.
                     val risky = file.name == "server.properties" && Regex("(?m)^online-mode=false").containsMatchIn(text) &&
                         !Regex("(?m)^server-ip=127\\.0\\.0\\.1").containsMatchIn(text)
-                    if (risky) { engine.error = "online-mode=false solo con server-ip=127.0.0.1"; engine.job("") {} }
+                    if (risky) { engine.error = "online-mode=false solo con server-ip=127.0.0.1"; engine.refresh() }
                     else { file.copyTo(File(file.path + ".bak"), overwrite = true); file.writeText(text); open = null }
                 }, enabled = stopped) { Text("Salva") }
                 TextButton({ open = null }) { Text("Annulla") }
@@ -392,7 +392,7 @@ private fun Options(engine: Engine, server: Server, stopped: Boolean, gone: () -
             enabled = stopped, onValueChangeFinished = { engine.store.save(server.copy(memoryMb = memory)) })
         if (Providers.plugins(server.type)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(server.helper, { engine.store.save(server.copy(helper = it)); engine.job("Salvo") {} }, enabled = stopped)
+                Switch(server.helper, { engine.store.save(server.copy(helper = it)); engine.refresh() }, enabled = stopped)
                 Text("  Aiutante in gioco (/bot)")
             }
         }

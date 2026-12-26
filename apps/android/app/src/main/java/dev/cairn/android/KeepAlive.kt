@@ -33,6 +33,10 @@ class KeepAlive : Service() {
             wifi = applicationContext.getSystemService(WifiManager::class.java)
                 .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "cairn:server").apply { acquire() }
         }
+        if (intent?.action == "stop") {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
