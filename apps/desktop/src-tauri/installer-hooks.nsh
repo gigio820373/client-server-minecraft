@@ -23,7 +23,17 @@
     ; The servers keep running: the new engine finds them again.
     nsExec::Exec '"$INSTDIR\cairn.exe" daemon stop --detach'
     Pop $R8
-    Sleep 1000
+    ; It may be finishing a backup or a restore: up to a minute.
+    StrCpy $R7 0
+    ${Do}
+      Sleep 250
+      ClearErrors
+      Delete "$INSTDIR\cairnd.exe"
+      IntOp $R7 $R7 + 1
+      ${IfNot} ${Errors}
+        ${Break}
+      ${EndIf}
+    ${LoopUntil} $R7 >= 240
   ${EndIf}
   !insertmacro CAIRN_RETIRE "cairnd"
   !insertmacro CAIRN_RETIRE "cairn-shim"
@@ -32,12 +42,18 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   ${If} ${FileExists} "$INSTDIR\cairn.exe"
-    ; Without Cairn nobody could stop the servers: they save and close now.
-    DetailPrint "Fermo i server e salvo i mondi..."
-    nsExec::Exec '"$INSTDIR\cairn.exe" daemon stop'
+    nsExec::Exec '"$INSTDIR\cairn.exe" daemon info'
     Pop $R8
     ${If} $R8 == 0
+      ; Without Cairn nobody could stop the servers: they save and close now.
+      MessageBox MB_OKCANCEL|MB_ICONINFORMATION "I server accesi verranno salvati e fermati. I mondi restano su questo computer.$\n$\nPer aggiornare senza fermarli, annulla e scegli di non disinstallare." /SD IDOK IDOK cairn_stop
+      Abort
+      cairn_stop:
+      DetailPrint "Fermo i server e salvo i mondi..."
+      nsExec::Exec '"$INSTDIR\cairn.exe" daemon stop'
+      Pop $R8
       StrCpy $R7 0
       ${Do}
         Sleep 500
