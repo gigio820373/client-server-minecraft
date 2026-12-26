@@ -218,6 +218,34 @@ impl Manager {
         Ok(runtime)
     }
 
+    /// Fetches again a Java that Cairn had installed and that is gone, for
+    /// example removed by a clean-up program. The user's own is only reported.
+    pub(crate) async fn restore_java(&self, spec: InstanceSpec) -> Result<InstanceSpec> {
+        let Some(mut server) = spec.server.clone() else { return Ok(spec) };
+        if Path::new(&spec.program).is_file() {
+            return Ok(spec);
+        }
+        let known = self.java_list()?.into_iter().find(|r| r.id == server.java_id && r.managed);
+        let Some(known) = known else {
+            bail!("il Java scelto per questo server non c'è più: {}", spec.program);
+        };
+        let native = cairn_java::arch_name(self.platform.host_info()?.arch);
+        let job = self.jobs.add();
+        let runtime = match self.runtime_for(job, known.major, known.arch != native).await {
+            Ok(runtime) => runtime,
+            Err(e) => {
+                self.finish(job, JobState::Failed, None, Some(format!("{e:#}")));
+                return Err(e.context("il Java di questo server non c'è più e non riesco a riscaricarlo"));
+            }
+        };
+        self.finish(job, JobState::Done, None, None);
+        server.java_id = runtime.id;
+        let program = runtime.executable.to_str().context("Java path is not valid Unicode")?.to_owned();
+        self.store.lock().unwrap().set_java(&spec.id, &program, &server)?;
+        self.audit(&spec.id, "java", &known.id, &server.java_id)?;
+        Ok(InstanceSpec { program, server: Some(server), ..spec })
+    }
+
     async fn create_server(&self, job: u64, params: CreateServerParams) -> Result<InstanceSpec> {
         let request = ServerRequest {
             name: params.name,

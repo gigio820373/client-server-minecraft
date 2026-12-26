@@ -111,7 +111,9 @@ pub async fn ensure_daemon(client_name: &str) -> Result<bool> {
             return Ok(false);
         }
     }
-    platform.create_private_dir(&dirs.data)?;
+    platform
+        .create_private_dir(&dirs.data)
+        .with_context(|| format!("Cairn non può usare la cartella dei dati {}", dirs.data.display()))?;
     let daemon = std::env::current_exe()?.with_file_name(format!("cairnd{}", std::env::consts::EXE_SUFFIX));
     let log = dirs.data.join("daemon.log");
     let _ = rotate_log(&log, DAEMON_LOG_LIMIT);

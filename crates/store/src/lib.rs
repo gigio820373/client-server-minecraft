@@ -194,6 +194,16 @@ impl Store {
         Ok(())
     }
 
+    /// Points a server at another Java; everything else stays.
+    pub fn set_java(&self, id: &str, program: &str, server: &cairn_core::ServerInfo) -> Result<()> {
+        self.db.execute(
+            "UPDATE instance SET program = ?2, server_json = ?3 WHERE id = ?1",
+            params![id, program, serde_json::to_string(server)?],
+        )?;
+        self.keep_copy();
+        Ok(())
+    }
+
     pub fn audit(&self, instance: &str, key: &str, old: &str, new: &str) -> Result<()> {
         self.db.execute(
             "INSERT INTO config_audit_log (at, instance_id, key, old, new)
@@ -377,8 +387,14 @@ mod tests {
         let spec = sample();
         store.insert(&spec).unwrap();
         assert_eq!(store.get("a").unwrap(), Some(spec.clone()));
-        let clash = InstanceSpec { id: "b".into(), name: "survival".into(), ..spec };
+        let clash = InstanceSpec { id: "b".into(), name: "survival".into(), ..spec.clone() };
         assert!(store.insert(&clash).is_err());
+        let server = cairn_core::ServerInfo { java_id: "temurin-26".into(), ..spec.server.clone().unwrap() };
+        store.set_java("a", "java26", &server).unwrap();
+        let moved = store.get("a").unwrap().unwrap();
+        assert_eq!((moved.program.as_str(), moved.server), ("java26", Some(server)));
+        assert_eq!(moved.args, spec.args);
+
         store.delete("a").unwrap();
         assert!(store.list().unwrap().is_empty());
     }
