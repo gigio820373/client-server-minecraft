@@ -1,8 +1,8 @@
 # Novità in arrivo
 
-Sono scritte dopo la 0.5.3. Android è **già pubblicata** (0.4.0 beta); le altre **non sono ancora nei file da scaricare**.
+Android (0.4.0 beta) e Windows (0.6.0) sono **già pubblicati**. Il Mac **non è ancora nei file da scaricare**.
 
-## Windows
+## Windows (0.6.0) — pubblicata
 
 - Grafica nuova: barra laterale, schede con icone, stato del server sempre in vista.
 - Indirizzo del server con il pulsante per copiarlo.

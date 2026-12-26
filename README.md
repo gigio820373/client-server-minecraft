@@ -15,7 +15,7 @@ Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
 
 | Hai... | Scarica qui | Stato |
 |---|---|---|
-| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.3/Cairn_0.5.3_x64-setup.exe)** | Pronta |
+| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.6.0/Cairn_0.6.0_x64-setup.exe)** | Pronta (versione 0.6.0) |
 | 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.2/Cairn.dmg)** | Pronta (versione 0.5.2) |
 | 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta 0.4.0 |
 | 📱 **iPhone o iPad** con iOS 17 o successivo | **[⬇ Cairn per iPhone e iPad](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa)** ([come installarlo](apps/ios/RELEASE.md)) | Beta sperimentale |
@@ -28,14 +28,13 @@ Per far girare un server conviene avere almeno 8 GB di RAM.
 
 `SHA256SUMS.txt` contiene le impronte dei file, per chi vuole controllare che il download sia integro.
 
-Le versioni sono due perché la 0.5.3 corregge un problema che c'era solo su Windows: per il Mac resta buona la 0.5.2.
+La 0.6.0 per ora c'è solo per Windows ([novità](docs/novita/v0.6.0.md)): per il Mac l'ultima è la 0.5.2. La grafica nuova e il nuovo aiutante sono provati solo in automatico.
 
 ## In arrivo
 
 Queste novità sono già scritte, ma **non sono ancora nei file da scaricare** qui sopra:
 
-- **Windows:** grafica rinnovata, console con ricerca e comandi rapidi, creazione del server a passi.
-- **Aiutante in gioco:** più mestieri, coda dei lavori con pausa e annulla, impostazioni.
+- **Aiutante in gioco sul Mac:** il nuovo aiutante, già su Windows e Android.
 - **Mac:** console e impostazioni dell'aiutante come su Windows (ancora nel ramo di prova `mac`).
 
 Cosa cambia, nel dettaglio, e cosa è stato provato: [novità in arrivo](docs/novita/in-arrivo.md).
