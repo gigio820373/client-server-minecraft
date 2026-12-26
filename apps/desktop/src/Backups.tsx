@@ -11,8 +11,10 @@ const KINDS: Record<Backup["kind"], string> = {
   before_change: "Prima di una modifica",
 };
 
-const size = (bytes: number) =>
-  bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+const size = (bytes: number) => {
+  const [unit, name] = bytes >= 1024 ** 3 ? [1024 ** 3, "GB"] : bytes >= 1024 ** 2 ? [1024 ** 2, "MB"] : [1024, "KB"];
+  return `${(bytes / (unit as number)).toLocaleString("it-IT", { maximumFractionDigits: 1 })} ${name}`;
+};
 
 export default function Backups({ id, stopped }: { id: string; stopped: boolean }) {
   const [data, setData] = useState<Data | null>(null);

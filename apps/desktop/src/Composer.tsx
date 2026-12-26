@@ -133,7 +133,9 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
                   }`}
                   onClick={() => patch({ provider: p, version: "" })}
                 >
-                  <span className={`block text-sm font-semibold capitalize ${stack.provider === p ? "text-ember" : ""}`}>{p}</span>
+                  <span className={`block text-sm font-semibold capitalize ${stack.provider === p ? "text-ember" : ""}`}>
+                    {p === "neoforge" ? "NeoForge" : p}
+                  </span>
                   <span className="block text-xs text-dim">{ABOUT[p]}</span>
                 </button>
               ))}
@@ -148,7 +150,7 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
               onChange={(e) => patch({ version: e.target.value })}
             >
               <option value="">
-                {stack.provider ? (versions.length ? "Versione…" : "Carico le versioni…") : "Prima scegli il core"}
+                {stack.provider ? (versions.length ? "Versione…" : "Carico le versioni…") : "Prima scegli il tipo di server"}
               </option>
               {versions.map((v) => (
                 <option key={v}>{v}</option>

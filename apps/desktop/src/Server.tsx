@@ -17,7 +17,7 @@ const Mods = lazy(() => import("./Mods"));
 const Tuner = lazy(() => import("./Tuner"));
 
 export const STATES: Record<InstanceState, { label: string; dot: string }> = {
-  stopped: { label: "Fermo", dot: "bg-edge" },
+  stopped: { label: "Fermo", dot: "border-2 border-dim" },
   running: { label: "Acceso", dot: "bg-moss" },
   stopping: { label: "In arresto", dot: "bg-sand" },
   crashed: { label: "Crash", dot: "bg-rust" },

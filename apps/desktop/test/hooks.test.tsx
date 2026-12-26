@@ -3,7 +3,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>());
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
+    heard.set(name, handler);
+    return () => {};
+  },
+}));
 
 import { useJob } from "../src/useJob";
 import { usePolling } from "../src/usePolling";
@@ -36,6 +42,18 @@ test("nothing is asked while the window is hidden, and it catches up on return",
   unmount();
   await pass(10_000);
   expect(read).toHaveBeenCalledTimes(4);
+});
+
+test("nothing is asked from the notification area", async () => {
+  const read = vi.fn(async () => {});
+  renderHook(() => usePolling(read, 1000));
+  await pass(0);
+  heard.get("window-visible")!({ payload: false });
+  await pass(10_000);
+  expect(read).toHaveBeenCalledTimes(1);
+  heard.get("window-visible")!({ payload: true });
+  await pass(0);
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 test("a slow answer does not pile up questions", async () => {

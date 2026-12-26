@@ -66,32 +66,35 @@ button:disabled {
   background-clip: padding-box;
 }
 
-.field {
-  @apply rounded-lg border border-edge bg-ground px-3 py-2 text-sm outline-none transition-colors focus:border-ember;
-}
+/* In a layer, so that a colour or size written on one element wins. */
+@layer components {
+  .field {
+    @apply rounded-lg border border-edge bg-ground px-3 py-2 text-sm outline-none transition-colors focus:border-ember;
+  }
 
-.button {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-edge bg-raised px-3 py-1.5 text-sm transition-colors enabled:hover:border-dim;
-}
+  .button {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-edge bg-raised px-3 py-1.5 text-sm transition-colors enabled:hover:border-dim;
+  }
 
-.primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ember px-4 py-1.5 text-sm font-semibold text-ground transition enabled:hover:brightness-110;
-}
+  .primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ember px-4 py-1.5 text-sm font-semibold text-ground transition enabled:hover:brightness-110;
+  }
 
-.ghost {
-  @apply inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-dim transition-colors enabled:hover:bg-raised enabled:hover:text-ink;
-}
+  .ghost {
+    @apply inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-dim transition-colors enabled:hover:bg-raised enabled:hover:text-ink;
+  }
 
-.card {
-  @apply rounded-xl border border-edge bg-slab p-4;
-}
+  .card {
+    @apply rounded-xl border border-edge bg-slab p-4;
+  }
 
-.tab {
-  @apply inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-dim transition-colors hover:text-ink;
-}
+  .tab {
+    @apply inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-dim transition-colors hover:text-ink;
+  }
 
-.tab[aria-selected="true"] {
-  @apply border-ember font-semibold text-ink;
+  .tab[aria-selected="true"] {
+    @apply border-ember font-semibold text-ink;
+  }
 }
 
 /* The settings screens: one readable column in the middle. */
