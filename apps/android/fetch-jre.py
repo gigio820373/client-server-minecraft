@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Packs Termux's OpenJDK 25 and the libraries it needs into assets/jre.zip, one per processor.
+Every package is checked against the SHA-256 of the repository index."""
+import hashlib, io, lzma, os, posixpath, subprocess, sys, tarfile, urllib.request, zipfile, shutil
+
+REPO = "https://packages.termux.dev/apt/termux-main/"
+ARCHES = {"arm64": "aarch64", "arm32": "arm", "x64": "x86_64"}
+ROOT = "jdk-25"
+# Desktop-only parts: printing, sound, fonts and windows.
+SKIP = {"alsa-plugins", "alsa-lib", "cups", "libjpeg-turbo-static"}
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "cairn-android-build"}), timeout=300) as r:
+        return r.read()
+
+
+def index(arch):
+    found = {}
+    for block in get(f"{REPO}dists/stable/main/binary-{arch}/Packages").decode().split("\n\n"):
+        fields = dict(l.split(": ", 1) for l in block.splitlines() if ": " in l and not l.startswith(" "))
+        if "Package" in fields:
+            found[fields["Package"]] = fields
+    return found
+
+
+def closure(packages, start):
+    todo, done = [start], {}
+    while todo:
+        name = todo.pop()
+        if name in done or name in SKIP:
+            continue
+        done[name] = packages[name]
+        for dep in packages[name].get("Depends", "").split(","):
+            dep = dep.split("|")[0].split("(")[0].strip()
+            if dep:
+                todo.append(dep)
+    return done
+
+
+def data_tar(deb):
+    assert deb[:8] == b"!<arch>\n"
+    at = 8
+    while at < len(deb):
+        name, size = deb[at:at + 16].decode().strip(), int(deb[at + 48:at + 58])
+        body = deb[at + 60:at + 60 + size]
+        if name.startswith("data.tar"):
+            return tarfile.open(fileobj=io.BytesIO(body), mode="r:*")
+        at += 60 + size + size % 2
+    raise SystemExit("deb without data")
+
+
+def build(flavor, arch):
+    packages = index(arch)
+    if "openjdk-25" not in packages:
+        raise SystemExit(f"no openjdk-25 for {arch}")
+    files, links = {}, {}
+    for name, info in closure(packages, "openjdk-25").items():
+        deb = get(REPO + info["Filename"])
+        assert hashlib.sha256(deb).hexdigest() == info["SHA256"], f"checksum of {name}"
+        print(flavor, name, info["Version"])
+        tar = data_tar(deb)
+        for m in tar.getmembers():
+            path = m.name.lstrip("./")
+            path = path.split("com.termux/files/usr/", 1)[-1]
+            if m.isfile():
+                files[path] = tar.extractfile(m).read()
+            elif m.issym() or m.islnk():
+                target = m.linkname
+                if "com.termux/files/usr/" in target:
+                    links[path] = target.split("com.termux/files/usr/", 1)[1]
+                elif m.islnk():
+                    links[path] = target.lstrip("./").split("com.termux/files/usr/", 1)[-1]
+                else:
+                    links[path] = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+    for _ in range(6):
+        for path, target in links.items():
+            if target in files:
+                files[path] = files[target]
+
+    jdk = next(p.split("/bin/java")[0] for p in files if p.startswith("lib/jvm/") and p.endswith("/bin/java"))
+    out = {}
+    for path, body in files.items():
+        if path.startswith(jdk + "/"):
+            rel = path[len(jdk) + 1:]
+            if rel.split("/")[0] in ("bin", "lib", "conf", "release", "legal"):
+                if not rel.startswith(("bin/j", "bin/")) or rel == "bin/java":
+                    out[rel] = body
+        elif path.startswith("lib/") and path.count("/") == 1 and ".so" in path:
+            out["termux-lib/" + posixpath.basename(path)] = body
+        elif "/legal/" in path or path.startswith("share/doc/") and "copyright" in path.lower():
+            out["legal/termux/" + path.replace("/", "_")] = body
+    certs = [b for p, b in files.items() if p.endswith(("/cacerts", "/jssecacerts"))]
+    assert certs, "no certificate store"
+    out["lib/security/cacerts"] = max(certs, key=len)
+    out.pop("lib/src.zip", None)
+
+    assets = os.path.join(HERE, "app", "src", flavor, "assets")
+    os.makedirs(assets, exist_ok=True)
+    with zipfile.ZipFile(os.path.join(assets, "jre.zip"), "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for rel in sorted(out):
+            z.writestr(rel, out[rel])
+    print(flavor, len(out), "files")
+
+
+if __name__ == "__main__":
+    for flavor in sys.argv[1:] or ARCHES:
+        build(flavor, ARCHES[flavor])
+    bridge = os.path.join(HERE, "..", "..", "crates", "daemon", "bridge", "CairnBridge.jar")
+    main = os.path.join(HERE, "app", "src", "main", "assets")
+    os.makedirs(main, exist_ok=True)
+    shutil.copy(bridge, main)

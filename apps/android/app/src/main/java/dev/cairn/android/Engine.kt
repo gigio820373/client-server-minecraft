@@ -1,0 +1,282 @@
+package dev.cairn.android
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+
+/** The one running server and everything done to the others. Lives as long as the app process. */
+class Engine(private val context: Context) {
+    enum class State { STOPPED, STARTING, RUNNING, STOPPING }
+
+    val store = Store(context.filesDir)
+    private val jre = Jre(context)
+    private val work = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    @Volatile var state = State.STOPPED; private set
+    @Volatile var active: Server? = null; private set
+    /** What the long job in progress is doing, or null. */
+    @Volatile var busy: String? = null; private set
+    @Volatile var error: String? = null
+    val players = CopyOnWriteArrayList<String>()
+    private val lines = ArrayDeque<String>()
+    @Volatile private var process: Process? = null
+    val listeners = CopyOnWriteArrayList<() -> Unit>()
+    /** News for the bots: started, stopped, who joined. */
+    var notify: (String) -> Unit = {}
+
+    private fun changed() = main.post { listeners.forEach { it() } }
+
+    fun console(): List<String> = synchronized(lines) { lines.toList() }
+
+    private fun log(line: String) {
+        synchronized(lines) {
+            lines.addLast(line.take(600))
+            while (lines.size > 500) lines.removeFirst()
+        }
+        changed()
+    }
+
+    fun totalMemoryMb(): Int {
+        val info = ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
+        return (info.totalMem / 1_048_576).toInt()
+    }
+
+    /** About 40% of the phone's memory; a 32-bit phone cannot go much past 1 GB. */
+    fun suggestedMemoryMb(): Int {
+        val wanted = (totalMemoryMb() * 2 / 5).coerceIn(768, 4096)
+        return if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) wanted.coerceAtMost(1024) else wanted
+    }
+
+    fun address(port: String): String {
+        val ip = runCatching {
+            NetworkInterface.getNetworkInterfaces().asSequence()
+                .filter { it.isUp && !it.isLoopback && (it.name.startsWith("wlan") || it.name.startsWith("ap") || it.name.startsWith("swlan") || it.name.startsWith("eth")) }
+                .flatMap { it.inetAddresses.asSequence() }.filterIsInstance<Inet4Address>().firstOrNull()?.hostAddress
+        }.getOrNull()
+        return if (ip == null) "collegati a una Wi-Fi" else "$ip:$port"
+    }
+
+    /** Runs a slow job off the screen thread, one at a time, and keeps its error. */
+    fun job(label: String, block: ((String) -> Unit) -> Unit) {
+        if (busy != null) {
+            error = "Aspetta che finisca: $busy"
+            changed()
+            return
+        }
+        busy = label
+        error = null
+        keepAlive(true)
+        changed()
+        work.execute {
+            try {
+                block { busy = it; changed() }
+            } catch (e: Exception) {
+                error = e.message ?: e.javaClass.simpleName
+                log("Errore: $error")
+            } finally {
+                busy = null
+                if (state == State.STOPPED) keepAlive(false)
+                changed()
+            }
+        }
+    }
+
+    private fun keepAlive(on: Boolean) {
+        val intent = Intent(context, KeepAlive::class.java)
+        runCatching {
+            if (!on) context.stopService(intent)
+            else context.startForegroundService(intent)
+        }
+    }
+
+    fun create(name: String, type: String, version: String, memoryMb: Int, acceptEula: Boolean, pack: File? = null) =
+        job("Preparo il server") { progress ->
+            require(acceptEula) { "Devi accettare l'EULA di Minecraft" }
+            require(name.isNotBlank()) { "Dai un nome al server" }
+            val server = Server("s" + System.currentTimeMillis(), name.trim().take(40), type, version, memoryMb)
+            val game = store.game(server.id).apply { mkdirs() }
+            try {
+                progress("Cerco $type $version")
+                val plan = Providers.plan(type, version)
+                val jar = File(game, if (plan.installer == null) "server.jar" else "installer.jar")
+                var shown = 0L
+                Net.download(plan.file, jar) { if (it - shown > 2_000_000) { shown = it; progress("Scarico: ${it / 1_000_000} MB") } }
+                if (plan.installer != null) {
+                    progress("Installo $type (può durare diversi minuti)")
+                    val p = jre.process(game, listOf("-jar", jar.name) + plan.installer).start()
+                    p.inputStream.bufferedReader().forEachLine { log(it) }
+                    check(p.waitFor() == 0) { "L'installazione di $type non è riuscita: guarda la console" }
+                    jar.delete()
+                }
+                File(game, "eula.txt").writeText("eula=true\n")
+                store.setProperties(server.id, mapOf(
+                    "server-ip" to "127.0.0.1", "server-port" to "25565", "online-mode" to "true",
+                    "use-native-transport" to "false", "view-distance" to "6", "simulation-distance" to "4",
+                    "max-players" to "8", "motd" to "Server Cairn su Android", "sync-chunk-writes" to "false",
+                ))
+                if (pack != null) Addons.install(pack, game, progress)
+                store.save(server)
+            } catch (e: Exception) {
+                store.home(server.id).deleteRecursively()
+                throw e
+            }
+        }
+
+    private fun launchArgs(game: File): List<String> {
+        for (jar in listOf("quilt-server-launch.jar", "fabric-server-launch.jar", "server.jar")) {
+            if (File(game, jar).exists()) return listOf("-jar", jar)
+        }
+        // Forge and NeoForge list their arguments in a file.
+        val args = File(game, "libraries").walkTopDown().firstOrNull { it.name == "unix_args.txt" }
+        if (args != null) return listOf("@" + args.relativeTo(game).invariantSeparatorsPath)
+        val jar = game.listFiles().orEmpty().firstOrNull { it.name.startsWith("forge-") && it.extension == "jar" }
+            ?: error("Non trovo il file del server: ricrealo")
+        return listOf("-jar", jar.name)
+    }
+
+    @Synchronized
+    fun start(id: String) {
+        if (state != State.STOPPED || busy != null) {
+            error = "C'è già un server acceso o un lavoro in corso"
+            changed()
+            return
+        }
+        val server = store.get(id)
+        state = State.STARTING
+        active = server
+        error = null
+        players.clear()
+        synchronized(lines) { lines.clear() }
+        keepAlive(true)
+        changed()
+        Thread {
+            try {
+                val game = store.game(id)
+                val args = mutableListOf("-Xms256M", "-Xmx${server.memoryMb}M")
+                if (Providers.plugins(server.type)) {
+                    if (server.helper) {
+                        val target = File(game, "plugins/CairnBridge.jar").apply { parentFile!!.mkdirs() }
+                        context.assets.open("CairnBridge.jar").use { i -> target.outputStream().use { i.copyTo(it) } }
+                        args.add("-Dcairn.helper=on")
+                    } else File(game, "plugins/CairnBridge.jar").delete()
+                }
+                val p = jre.process(game, args + launchArgs(game) + "nogui").start()
+                process = p
+                val auto = autoBackup(server)
+                p.inputStream.bufferedReader().forEachLine { read(it) }
+                val code = p.waitFor()
+                auto?.interrupt()
+                if (code != 0 && state != State.STOPPING) {
+                    error = "Il server si è chiuso (codice $code). ${cause()}"
+                    notify("Il server si è chiuso da solo.")
+                } else notify("Server spento.")
+            } catch (e: Exception) {
+                error = e.message ?: e.javaClass.simpleName
+            } finally {
+                process = null
+                state = State.STOPPED
+                active = null
+                players.clear()
+                keepAlive(false)
+                changed()
+            }
+        }.start()
+    }
+
+    private fun cause(): String {
+        val text = console().joinToString("\n")
+        return when {
+            "OutOfMemoryError" in text || "Could not reserve" in text -> "Memoria insufficiente: cambia la memoria del server."
+            "Address already in use" in text || "FAILED TO BIND" in text -> "La porta è già usata da un altro programma."
+            "UnsupportedClassVersionError" in text -> "Questa versione chiede un Java diverso."
+            else -> "Guarda le ultime righe della console."
+        }
+    }
+
+    private val joined = Regex("""]: (\.?\w{2,16}) joined the game""")
+    private val left = Regex("""]: (\.?\w{2,16}) left the game""")
+
+    private fun read(line: String) {
+        log(line)
+        if (state == State.STARTING && "Done (" in line) {
+            state = State.RUNNING
+            notify("Server acceso.")
+        }
+        joined.find(line)?.let { players.addIfAbsent(it.groupValues[1]); notify("${it.groupValues[1]} è entrato") }
+        left.find(line)?.let { players.remove(it.groupValues[1]); notify("${it.groupValues[1]} è uscito") }
+    }
+
+    fun command(text: String) {
+        val p = process ?: return
+        val clean = text.replace("\r", " ").replace("\n", " ").trim()
+        if (clean.isEmpty()) return
+        runCatching {
+            p.outputStream.write((clean + "\n").toByteArray())
+            p.outputStream.flush()
+        }
+    }
+
+    /** Asks the server to save and close; after a minute it is closed by force. */
+    fun stop() {
+        val p = process ?: return
+        state = State.STOPPING
+        command("stop")
+        changed()
+        Thread {
+            if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+        }.start()
+    }
+
+    fun kill() {
+        state = State.STOPPING
+        process?.destroyForcibly()
+    }
+
+    fun backup(id: String) {
+        val game = store.game(id)
+        val running = active?.id == id
+        try {
+            if (running) {
+                val before = console().count { "Saved the game" in it }
+                command("save-off")
+                command("save-all flush")
+                var waited = 0
+                while (console().count { "Saved the game" in it } <= before && waited++ < 120) Thread.sleep(500)
+                check(waited < 120) { "Il server non ha confermato il salvataggio" }
+            }
+            val file = Backups.create(game, store.backups(id))
+            log("Backup fatto: ${file.name}")
+        } finally {
+            if (running) command("save-on")
+        }
+    }
+
+    private fun autoBackup(server: Server): Thread? {
+        if (server.backupMinutes <= 0) return null
+        return Thread {
+            try {
+                while (true) {
+                    Thread.sleep(server.backupMinutes * 60_000L)
+                    if (state == State.RUNNING) runCatching { backup(server.id) }.onFailure { log("Backup non riuscito: ${it.message}") }
+                }
+            } catch (_: InterruptedException) {
+            }
+        }.also { it.start() }
+    }
+
+    fun delete(id: String) {
+        if (active?.id == id) return
+        store.home(id).deleteRecursively()
+        changed()
+    }
+}
