@@ -40,6 +40,7 @@ const METHODS: &[&str] = &[
     "share.status",
     "share.setCrossplay",
     "share.setBedrock",
+    "share.setPlayit",
     "helper.get",
     "helper.set",
     "world.fromMap",

@@ -83,11 +83,12 @@ function Invite({ address, version }: { address: string; version?: string }) {
 }
 
 /** The plugin does it all: turn on, start, one click on the site. */
-function Plugin({ status, version, busy, state, setPlugin, start }: {
+function Plugin({ status, version, busy, state, error, setPlugin, start }: {
   status: ShareStatus;
   version?: string;
   busy: boolean;
   state: Instance["state"];
+  error: string;
   setPlugin: (enabled: boolean) => void;
   start: () => void;
 }) {
@@ -106,14 +107,19 @@ function Plugin({ status, version, busy, state, setPlugin, start }: {
           {enabled ? (
             <div className="flex items-center gap-3">
               <span className="text-moss">✔ Attivo</span>
-              <button className="button text-xs" disabled={!off || busy} onClick={() => setPlugin(false)}>Disattiva</button>
+              <button className="button text-xs" disabled={state === "stopping" || busy} onClick={() => setPlugin(false)}>Disattiva</button>
             </div>
           ) : (
-            <button className="primary" disabled={!off || busy} onClick={() => setPlugin(true)}>
+            <button className="primary" disabled={state === "stopping" || busy} onClick={() => setPlugin(true)}>
               {busy ? "Un momento…" : "Attiva"}
             </button>
           )}
-          {!enabled && !off && <p className="text-sand">Prima ferma il server.</p>}
+          {running && (
+            <p className="text-xs text-dim">
+              Il server viene fermato e riavviato da solo: chi sta giocando esce per un momento.
+            </p>
+          )}
+          {error && <p className="break-words text-rust">Non ha funzionato: {error}</p>}
         </Step>
         <Step number={2} title="Avvia il server">
           {running ? (
@@ -145,8 +151,9 @@ function Plugin({ status, version, busy, state, setPlugin, start }: {
   );
 }
 
-function Playit({ status, version, busy, address, setAddress, save, recheck, state, setPlugin, start }: {
+function Playit({ status, version, busy, address, setAddress, save, recheck, state, error, setPlugin, start }: {
   state: Instance["state"];
+  error: string;
   setPlugin: (enabled: boolean) => void;
   start: () => void;
   status: ShareStatus;
@@ -227,7 +234,7 @@ function Playit({ status, version, busy, address, setAddress, save, recheck, sta
   if (!status.plugin.available) return manual;
   return (
     <>
-      <Plugin status={status} version={version} busy={busy} state={state} setPlugin={setPlugin} start={start} />
+      <Plugin status={status} version={version} busy={busy} state={state} error={error} setPlugin={setPlugin} start={start} />
       <details>
         <summary className="cursor-pointer text-xs text-dim">Preferisco installare il programma playit</summary>
         <div className="mt-2">{manual}</div>
@@ -250,6 +257,7 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
   const [friend, setFriend] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [pluginError, setPluginError] = useState("");
   const id = instance.id;
   const running = instance.state === "running";
 
@@ -283,6 +291,39 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
     }
     await load();
     setBusy("");
+  }
+
+  /** The server must be stopped to add or remove a plugin: do it, then put it back. */
+  async function switchPlugin(enabled: boolean) {
+    setBusy("playit");
+    setPluginError("");
+    const restart = running;
+    try {
+      if (restart) {
+        await rpc("instance.stop", { instanceId: id });
+        await stopped();
+      }
+      try {
+        await rpc("share.setPlayit", { instanceId: id, enabled });
+      } finally {
+        if (restart) await rpc("instance.start", { instanceId: id });
+      }
+    } catch (e) {
+      setPluginError(String(e));
+    }
+    await onChanged();
+    await load();
+    setBusy("");
+  }
+
+  async function stopped() {
+    for (let second = 0; second < 90; second++) {
+      const list = await rpc<Instance[]>("instance.list");
+      const state = list.find((other) => other.id === id)?.state;
+      if (state === "stopped" || state === "crashed") return;
+      await new Promise((done) => setTimeout(done, 1000));
+    }
+    throw new Error("il server non si è fermato: premi Ferma e riprova");
   }
 
   if (!status) return <div className="flex-1 p-6 text-sm text-dim">{message || "Controllo la rete…"}</div>;
@@ -419,7 +460,8 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
           save={(value) => void run("address", () => rpc("share.saveAddress", { instanceId: id, address: value }))}
           recheck={() => void load()}
           state={instance.state}
-          setPlugin={(enabled) => void run("playit", () => rpc("share.setPlayit", { instanceId: id, enabled }))}
+          error={pluginError}
+          setPlugin={(enabled) => void switchPlugin(enabled)}
           start={() => void run("start", async () => {
             await rpc("instance.start", { instanceId: id });
             await onChanged();

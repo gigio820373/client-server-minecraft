@@ -1,11 +1,11 @@
 {
   "name": "cairn-desktop",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node check-rpc.mjs && tsc --noEmit && vite build",
     "tauri": "tauri"
   },
   "dependencies": {
