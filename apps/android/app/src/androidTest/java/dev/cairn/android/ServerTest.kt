@@ -48,14 +48,13 @@ class ServerTest {
         if (type == "paper") {
             // Apply a proposal, undo it, apply it again, with the live control on.
             engine.setChoices(server.id, AutoTune.Choices(AutoTune.Mode.BATTERY, preserveVanilla = false, dynamic = true))
-            val properties = java.io.File(engine.store.game(server.id), "server.properties")
-            val before = properties.readText()
+            val bukkit = java.io.File(engine.store.game(server.id), "bukkit.yml")
             val plan = engine.plan(server.id)
             Log.i("CairnTest", "$plan")
             engine.apply(server.id, plan)
-            assertTrue(properties.readText() != before)
+            assertTrue(bukkit.exists() && engine.store.get(server.id).memoryMb == plan.memoryMb)
             engine.restorePrevious(server.id)
-            assertTrue(properties.readText() == before)
+            assertTrue(!bukkit.exists() && engine.store.get(server.id).memoryMb == 1024)
             engine.apply(server.id, plan)
         }
         engine.start(server.id)
