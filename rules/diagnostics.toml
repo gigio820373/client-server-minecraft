@@ -1,0 +1,79 @@
+# Known reasons for a Minecraft server not starting or crashing.
+# A rule matches when one console line contains one of `any`; lines printed by
+# players in chat are ignored. `fix` is the quick action the app offers:
+# mods, memory, port, backups (or none).
+# A file with the same name in the Cairn data folder adds rules of your own.
+
+[[rule]]
+id = "eula"
+title = "L'EULA non è accettata"
+advice = "Il server si ferma finché eula.txt non contiene eula=true, con la tua accettazione."
+any = ["You need to agree to the EULA"]
+
+[[rule]]
+id = "port"
+title = "La porta è già occupata"
+advice = "Un altro programma usa la porta del server. Chiudilo oppure cambia porta."
+any = ["FAILED TO BIND TO PORT", "Address already in use"]
+fix = "port"
+
+[[rule]]
+id = "memory"
+title = "Memoria insufficiente"
+advice = "Il server ha finito la RAM assegnata. Aumentala, se il computer ne ha."
+any = ["java.lang.OutOfMemoryError", "There is insufficient memory for the Java Runtime", "Could not reserve enough space"]
+fix = "memory"
+
+[[rule]]
+id = "java-version"
+title = "Versione di Java sbagliata"
+advice = "Una mod o un plugin richiede un Java più recente di quello di questa versione di Minecraft. Usa la versione del file adatta."
+any = ["UnsupportedClassVersionError", "has been compiled by a more recent version of the Java Runtime"]
+fix = "mods"
+
+[[rule]]
+id = "client-mod"
+title = "C'è una mod solo per il client"
+advice = "Una mod prova a usare la grafica del gioco. Mettila in quarantena dalla scheda Mod."
+any = ["for invalid dist DEDICATED_SERVER", "environment type SERVER", "NoClassDefFoundError: net/minecraft/client"]
+fix = "mods"
+
+[[rule]]
+id = "mod-dependency"
+title = "Manca una dipendenza di una mod"
+advice = "Una mod richiede un'altra mod assente o di versione diversa. La riga qui sotto dice quale."
+any = ["Missing or unsupported mandatory dependencies", "Incompatible mods found", "requires any version of", "Could not find required mod"]
+fix = "mods"
+
+[[rule]]
+id = "mixin"
+title = "Una mod è incompatibile (Mixin)"
+advice = "Di solito è una mod fatta per un'altra versione. Disattivala oppure aggiornala."
+any = ["Mixin apply failed", "MixinApplyError", "Mixin transformation of"]
+fix = "mods"
+
+[[rule]]
+id = "missing-class"
+title = "Manca un componente"
+advice = "Manca una libreria richiesta da una mod o da un plugin."
+any = ["java.lang.ClassNotFoundException", "java.lang.NoClassDefFoundError"]
+fix = "mods"
+
+[[rule]]
+id = "disk"
+title = "Disco pieno"
+advice = "Libera spazio prima di riavviare: un mondo salvato a metà si può rovinare."
+any = ["No space left on device", "There is not enough space on the disk", "Spazio su disco insufficiente"]
+
+[[rule]]
+id = "world"
+title = "Il mondo potrebbe essere danneggiato"
+advice = "Ripristina un backup precedente."
+any = ["Failed to load level", "Exception reading", "Chunk file at"]
+fix = "backups"
+
+[[rule]]
+id = "loopback-socket"
+title = "Java non riesce ad aprire il suo socket interno"
+advice = "Succede su Windows con la cartella temporanea dentro AppData. Sposta CAIRN_HOME in un'altra cartella."
+any = ["Unable to establish loopback connection"]

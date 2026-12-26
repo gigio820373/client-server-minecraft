@@ -1,0 +1,12 @@
+name: CairnBridge
+version: "1"
+main: dev.cairn.bridge.CairnBridge
+api-version: "1.20"
+description: Cairn's distances, Bedrock access and in-game helpers.
+commands:
+  cairnbridge:
+    description: Used by Cairn from the console.
+  bot:
+    description: Il tuo aiutante.
+    usage: /bot [menu|aiuto|...]
+softdepend: [floodgate]

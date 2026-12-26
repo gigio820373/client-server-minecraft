@@ -1,0 +1,1 @@
+package org.bukkit.scheduler; public interface BukkitScheduler { BukkitTask runTaskTimer(org.bukkit.plugin.Plugin p, Runnable task, long delay, long period); BukkitTask runTaskLater(org.bukkit.plugin.Plugin p, Runnable task, long delay); }

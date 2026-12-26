@@ -1,0 +1,1 @@
+package org.bukkit.event.inventory; public abstract class InventoryInteractEvent extends org.bukkit.event.inventory.InventoryEvent { public org.bukkit.entity.HumanEntity getWhoClicked() { return null; } public void setCancelled(boolean c) {} }

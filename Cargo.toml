@@ -1,0 +1,60 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.4.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+
+[workspace.dependencies]
+cairn-core = { path = "crates/core" }
+cairn-protocol = { path = "crates/protocol" }
+cairn-platform = { path = "crates/platform" }
+cairn-platform-windows = { path = "crates/platform-windows" }
+cairn-platform-macos = { path = "crates/platform-macos" }
+cairn-host = { path = "crates/host" }
+cairn-store = { path = "crates/store" }
+cairn-vault = { path = "crates/vault" }
+cairn-client = { path = "crates/client" }
+cairn-network = { path = "crates/network" }
+cairn-modpack = { path = "crates/modpack" }
+cairn-java = { path = "crates/java" }
+cairn-providers = { path = "crates/providers" }
+cairn-adaptive-tuner = { path = "crates/adaptive-tuner" }
+
+anyhow = "1"
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.2"
+flate2 = "1"
+libc = "0.2"
+# native-tls: the OS provides TLS and trust roots, no C code to cross-compile.
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "http2"] }
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
+tar = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite_migration = "1.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake", "connect", "native-tls"] }
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_JobObjects",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

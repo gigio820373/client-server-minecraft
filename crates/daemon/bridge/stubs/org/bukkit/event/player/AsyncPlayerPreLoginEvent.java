@@ -1,0 +1,1 @@
+package org.bukkit.event.player; public class AsyncPlayerPreLoginEvent { public enum Result { KICK_OTHER } public java.util.UUID getUniqueId() { return null; } public void disallow(Result r, String m) {} }

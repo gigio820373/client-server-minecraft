@@ -1,0 +1,2 @@
+package org.bukkit.inventory; public interface Inventory { java.util.HashMap<Integer, ItemStack> addItem(ItemStack... items); java.util.HashMap<Integer, ItemStack> removeItem(ItemStack... items);
+  ItemStack[] getContents(); ItemStack getItem(int slot); void setItem(int slot, ItemStack item); int firstEmpty(); int getSize(); InventoryHolder getHolder(); boolean containsAtLeast(ItemStack item, int amount); }

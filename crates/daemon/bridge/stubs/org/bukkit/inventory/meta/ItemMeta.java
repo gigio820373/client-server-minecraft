@@ -1,0 +1,1 @@
+package org.bukkit.inventory.meta; public interface ItemMeta { void setDisplayName(String n); }

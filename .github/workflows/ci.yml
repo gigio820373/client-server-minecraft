@@ -1,0 +1,48 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      accept_eula:
+        description: "I accept https://aka.ms/MinecraftEULA and want to run real servers"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { os: macos-15, target: aarch64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      # Tauri embeds the built interface, so it must exist before any cargo step.
+      - run: npm ci && npm run build
+        working-directory: apps/desktop
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+      - run: cargo build --locked --workspace --target ${{ matrix.target }}
+      - run: cargo test --locked --workspace --target ${{ matrix.target }}
+      - run: cargo build --locked --release -p cairn-daemon -p cairn-shim -p cairn-cli --target ${{ matrix.target }}
+      - run: npx tauri build --debug --no-bundle --target ${{ matrix.target }}
+        working-directory: apps/desktop
+      - name: Real servers (manual, downloads Minecraft and Java)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_eula }}
+        env:
+          CAIRN_ACCEPT_EULA: "1"
+        run: cargo test --locked -p cairn-e2e --test real_servers --target ${{ matrix.target }} -- --ignored --nocapture

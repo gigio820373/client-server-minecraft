@@ -1,0 +1,183 @@
+import SwiftUI
+
+struct FriendsView: View {
+    @Environment(AppModel.self) private var model
+    let server: Server
+    @State private var status: ShareStatus?
+    @State private var router: RouterCheck?
+    @State private var friend = ""
+    @State private var address = ""
+    @State private var busy = false
+    @State private var message = ""
+
+    private var running: Bool { server.state == "running" }
+
+    var body: some View {
+        Panel {
+            if !message.isEmpty { Text(message).foregroundStyle(.yellow).textSelection(.enabled) }
+            if let status {
+                whitelist
+                bedrock(status)
+                playit(status)
+                home(status)
+                routerCard(status)
+            } else {
+                ProgressView("Controllo la rete…")
+            }
+        }
+        .buttonStyle(.glass)
+        .disabled(busy)
+        .task(id: server.state) { await load() }
+    }
+
+    private var whitelist: some View {
+        Card(title: "Ammetti solo i tuoi amici") {
+            HStack {
+                TextField("Nome Minecraft esatto", text: $friend)
+                Button("Ammetti") {
+                    let name = friend.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
+                    run {
+                        try await command("whitelist on")
+                        try await command("whitelist add \(name.prefix(16))")
+                        message = "Richiesta inviata: l'esito è nella console."
+                        friend = ""
+                    }
+                }
+                .disabled(!running || friend.count < 3)
+            }
+        }
+    }
+
+    private func bedrock(_ status: ShareStatus) -> some View {
+        Card(title: "Telefono e console (Bedrock)") {
+            if !status.crossplay.available && !status.crossplay.enabled {
+                Text("Serve un server Paper 1.20.5 o più recente.").foregroundStyle(.secondary)
+            } else {
+                Text("Aggiunge Geyser, Floodgate e ViaVersion dai siti ufficiali e disattiva la firma della chat.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button(status.crossplay.enabled ? "Disattiva" : "Attiva") {
+                    set("share.setCrossplay", !status.crossplay.enabled)
+                }
+                .disabled(server.isActive)
+                if status.crossplay.enabled {
+                    Toggle("Lascia entrare i giocatori Bedrock (vale subito)", isOn: Binding(
+                        get: { status.crossplay.open },
+                        set: { set("share.setBedrock", $0) }
+                    ))
+                    if let port = status.crossplay.port {
+                        Copyable(label: "Porta UDP", value: String(port))
+                    }
+                }
+            }
+        }
+    }
+
+    private func playit(_ status: ShareStatus) -> some View {
+        Card(title: "Da fuori casa: tunnel playit.gg (gratis)") {
+            Text("Servizio di terzi: il traffico passa dai suoi server. Programma e account li crei tu.")
+                .font(.caption).foregroundStyle(.secondary)
+            Text(status.playit.running ? "playit è attivo" : status.playit.installed ? "playit è installato ma fermo" : "playit non è installato")
+            if !status.playit.installed {
+                Link("Scarica playit (.pkg)", destination: URL(string: "https://playit.gg/download")!)
+            }
+            Copyable(label: "Indirizzo locale del tunnel", value: "localhost:\(status.port)")
+            HStack {
+                TextField("Indirizzo pubblico dato da playit", text: $address)
+                Button("Salva") {
+                    run { try await Daemon.send("share.saveAddress", ["instanceId": server.id, "address": address]) }
+                }
+            }
+            if let saved = status.address { Copyable(label: "Da dare agli amici", value: saved) }
+        }
+    }
+
+    private func home(_ status: ShareStatus) -> some View {
+        Card(title: "Stessa rete o Tailscale") {
+            if !status.lan {
+                Text("Ora il server ascolta solo su questo Mac.")
+                Button("Apri alla rete") {
+                    run {
+                        try await Daemon.send("instance.setNetwork", ["instanceId": server.id, "lan": true])
+                        await model.refresh()
+                    }
+                }
+                .disabled(server.isActive)
+            } else {
+                if let network = status.network {
+                    Copyable(label: "In casa", value: "\(network.localIp):\(status.port)")
+                }
+                if let ip = status.tailscale.ip {
+                    Copyable(label: "Tailscale", value: "\(ip):\(status.port)")
+                }
+            }
+        }
+    }
+
+    private func routerCard(_ status: ShareStatus) -> some View {
+        Card(title: "Porta sul router") {
+            Text("Espone il server a tutta Internet: tieni attiva la whitelist. L'indirizzo pubblico è chiesto ad api.ipify.org.")
+                .font(.caption).foregroundStyle(.secondary)
+            if !status.lan {
+                Text("Prima apri il server alla rete.")
+            } else {
+                Button("Controlla il mio router") {
+                    run {
+                        router = try await Daemon.call("share.checkRouter", ["instanceId": server.id, "askPublicIp": true])
+                    }
+                }
+                if let router {
+                    Text(reach(router.reachability))
+                    if let error = router.upnpError, !router.upnp { Text(error).font(.caption) }
+                    if let ip = router.publicIp { Copyable(label: "Indirizzo", value: "\(ip):\(status.port)") }
+                }
+                if let port = status.routerPortOpen {
+                    Button("Chiudi la porta \(port)") {
+                        run { try await Daemon.send("share.closeRouter", ["instanceId": server.id]) }
+                    }
+                } else if let router, router.upnp, router.reachability != "carrier_nat" {
+                    Button("Apri la porta \(status.port) (UPnP)") {
+                        run { try await Daemon.send("share.openRouter", ["instanceId": server.id]) }
+                    }
+                    .disabled(!running)
+                }
+            }
+        }
+    }
+
+    private func reach(_ value: String) -> String {
+        switch value {
+        case "direct": "Il router ha l'indirizzo pubblico: aprire la porta può funzionare."
+        case "carrier_nat": "Sei dietro il CGNAT del provider: la porta non funzionerà. Usa un tunnel."
+        case "double_nat": "Il router è dietro un altro router: più semplice un tunnel."
+        default: "Non posso stabilire se la porta sarà raggiungibile da fuori."
+        }
+    }
+
+    private func command(_ line: String) async throws {
+        try await Daemon.send("instance.command", ["instanceId": server.id, "line": line])
+    }
+
+    private func set(_ method: String, _ enabled: Bool) {
+        run { try await Daemon.send(method, ["instanceId": server.id, "enabled": enabled]) }
+    }
+
+    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+        busy = true
+        message = ""
+        Task { @MainActor in
+            do { try await action() } catch { message = error.localizedDescription }
+            await load()
+            busy = false
+        }
+    }
+
+    private func load() async {
+        do {
+            let next: ShareStatus = try await Daemon.call("share.status", ["instanceId": server.id])
+            status = next
+            if address.isEmpty { address = next.address ?? "" }
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}

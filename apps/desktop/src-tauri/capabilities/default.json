@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window may listen to events; commands are our own.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

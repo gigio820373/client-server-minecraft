@@ -1,0 +1,10 @@
+*.log
+.DS_Store
+.build/
+/target
+apps/desktop/src-tauri/gen/
+binaries/
+build/
+dist/
+node_modules/
+remote.json

@@ -1,0 +1,35 @@
+[package]
+name = "cairn-daemon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cairn-adaptive-tuner.workspace = true
+cairn-vault.workspace = true
+cairn-providers.workspace = true
+cairn-java.workspace = true
+cairn-network.workspace = true
+cairn-modpack.workspace = true
+sha2.workspace = true
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+toml = "0.8"
+yaml-rust2 = { version = "0.10", default-features = false }
+anyhow.workspace = true
+cairn-core.workspace = true
+cairn-host.workspace = true
+cairn-platform.workspace = true
+cairn-protocol.workspace = true
+cairn-store.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+reqwest = { workspace = true, features = ["json"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+
+[[bin]]
+name = "cairnd"
+path = "src/main.rs"

@@ -1,0 +1,18 @@
+[package]
+name = "cairn-e2e"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[[bin]]
+name = "fakeserver"
+path = "src/main.rs"
+
+[dev-dependencies]
+serde_json.workspace = true
+cairn-client = { path = "../client" }
+rusqlite.workspace = true
+tokio.workspace = true

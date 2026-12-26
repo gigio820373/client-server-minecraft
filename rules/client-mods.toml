@@ -1,0 +1,37 @@
+# Mods that belong on the client only, or need a human decision on a server.
+# `side`: "client" is quarantined, "hybrid" is asked about.
+
+[[mod]]
+ids = ["sodium", "sodium-extra", "reeses-sodium-options", "indium", "embeddium", "rubidium", "magnesium"]
+side = "client"
+reason = "motore di rendering"
+
+[[mod]]
+ids = ["iris", "oculus", "optifine", "optifabric"]
+side = "client"
+reason = "shader"
+
+[[mod]]
+ids = ["modmenu", "yosbr", "betterf3", "zoomify", "okzoomer", "capes", "lambdynlights", "continuity"]
+side = "client"
+reason = "interfaccia o grafica"
+
+[[mod]]
+ids = ["entityculling", "immediatelyfast", "dynamic_fps", "moreculling", "animatica", "citresewn", "fabricskyboxes", "entity_texture_features", "entity_model_features"]
+side = "client"
+reason = "ottimizzazione o risorse grafiche"
+
+[[mod]]
+ids = ["mousetweaks", "controlling", "searchables", "notenoughanimations", "firstperson", "skinlayers3d", "presencefootsteps"]
+side = "client"
+reason = "controlli, animazioni o audio"
+
+[[mod]]
+ids = ["distanthorizons"]
+side = "hybrid"
+reason = "sul server genera i LOD; serve solo se la vuoi"
+
+[[mod]]
+ids = ["jei", "roughlyenoughitems", "emi", "xaerominimap", "xaeroworldmap", "journeymap", "appleskin", "jade", "wthit"]
+side = "hybrid"
+reason = "soprattutto client, con funzioni facoltative sul server"

@@ -1,0 +1,2 @@
+package org.bukkit.configuration.file; public class YamlConfiguration { public static YamlConfiguration loadConfiguration(java.io.File f) { return null; }
+  public String getString(String p) { return null; } public boolean getBoolean(String p) { return false; } public org.bukkit.Location getLocation(String p) { return null; } public java.util.List<?> getList(String path) { return null; } public void set(String path, Object value) {} public void save(java.io.File f) throws java.io.IOException {} }
