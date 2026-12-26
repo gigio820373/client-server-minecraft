@@ -7,7 +7,7 @@ Ramo `private/android-client-improvements`, versione 0.4.1-beta. Problemi risolt
 | Controllo | Risultato |
 |---|---|
 | Test senza dispositivo | superati (backup, ripristino interrotto, archivio dei server) |
-| Test su emulatore Android 13 x86_64 | 6 superati, 2 saltati (server Paper e Fabric veri, serve l'EULA) |
+| Test su emulatore Android 13 x86_64 | 8 superati, con server Paper 26.3 e Fabric 26.4.1 veri: avvio, backup a server acceso, arresto |
 | Java incluso | parte sull'emulatore |
 | Aggiornamento da 0.4.0 a 0.4.1 | mondo ed elenco dei server conservati |
 | App chiusa da Android | torna sulla stessa schermata |

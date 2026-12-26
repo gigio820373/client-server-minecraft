@@ -1,22 +1,23 @@
 # Miglioramento del client: stato del lavoro
 
-Punto di partenza: `main` a `ddc9bc3`. Lavoro solo locale: il repository `origin` è **pubblico** e il push è
-disattivato (`git remote -v` mostra `DISABLED-public-repo-no-push`). Per inviare i rami serve un repository privato.
+Punto di partenza: `main` a `ddc9bc3`. I tre rami si chiamano `private/...` ma questo repository è **pubblico**: tutti li
+possono vedere. Non sono uniti a `main`.
 
 | Piattaforma | Ramo | Codice | Test automatici | Build | Provata su |
 |---|---|---|---|---|---|
-| Windows | `private/windows-client-improvements` | fatto | superati | installer non firmato | questo PC, con un server finto |
+| Windows | `private/windows-client-improvements` | fatto | superati | installer non firmato | un PC Windows 11, anche con server Vanilla e Paper veri |
 | macOS | `private/macos-client-improvements` | fatto | solo analisi del motore Rust e sintassi Swift | **non eseguita**: serve un Mac | no |
-| Android | `private/android-client-improvements` | fatto | superati | APK con chiave di prova | emulatore Android 13, non un telefono vero |
+| Android | `private/android-client-improvements` | fatto | superati | APK con chiave di prova | emulatore Android 13 con server Paper e Fabric veri, non un telefono |
 
 Dettagli: `WINDOWS.md`, `MACOS.md` e `ANDROID.md`, ognuno nel proprio ramo.
 
 ## Come riprendere
 
-1. **Push:** `git remote add privato <indirizzo>`, controlla che sia privato, poi `git push privato <ramo>`. Ogni ramo
-   avvia solo il proprio workflow e nessuno pubblica release.
-2. **Mac:** dopo il push guarda il workflow `mac`. È la prima compilazione delle modifiche Swift.
-3. **Server veri:** servono la tua accettazione dell'[EULA](https://aka.ms/MinecraftEULA) e `CAIRN_ACCEPT_EULA=1`
+1. **GitHub Actions:** ogni ramo avvia solo il proprio workflow e nessuno pubblica release. In un repository pubblico i
+   pacchetti compilati non vengono caricati, perché chiunque abbia un account potrebbe scaricarli.
+2. **Mac:** guarda il workflow `mac`. È la prima compilazione delle modifiche Swift.
+3. **Unire a `main`:** il ramo Android, una volta unito, fa partire il workflow che aggiorna la beta pubblica.
+4. **Server veri:** `CAIRN_ACCEPT_EULA=1`, solo per chi accetta l'[EULA](https://aka.ms/MinecraftEULA)
    (PC: `cargo test -p cairn-e2e --test real_servers -- --ignored`; Android: `bash emulator.sh`).
 
 ## Inventario dei problemi
