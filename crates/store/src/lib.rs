@@ -111,8 +111,8 @@ impl Store {
             }
             Err(e) => return Err(e).with_context(|| format!("opening {}", path.display())),
         };
-        let version: usize = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if (1..MIGRATIONS.len()).contains(&version) {
+        let version: u32 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if (1..MIGRATIONS.len()).contains(&(version as usize)) {
             // The way back, should an update go wrong.
             copy_to(&db, &beside(path, &format!(".v{version}")))
                 .context("copying the database before updating it")?;

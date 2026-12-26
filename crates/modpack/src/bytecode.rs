@@ -94,8 +94,13 @@ fn inspect(class: &[u8]) -> Option<String> {
 
 pub fn client_entrypoint<R: Read + Seek>(jar: R) -> Option<String> {
     let mut zip = zip::ZipArchive::new(jar).ok()?;
-    let names: Vec<String> =
-        zip.file_names().filter(|n| n.ends_with(".class")).take(MAX_CLASSES).map(str::to_owned).collect();
+    let names: Vec<String> = zip
+        .file_names()
+        .flatten()
+        .filter(|n| n.ends_with(".class"))
+        .take(MAX_CLASSES)
+        .map(|n| n.into_owned())
+        .collect();
     names.iter().find_map(|name| inspect(&entry(&mut zip, name, MAX_CLASS)?))
 }
 
