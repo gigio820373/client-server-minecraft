@@ -25,6 +25,8 @@ jobs:
       - name: Build
         shell: bash
         run: |
+          # Tauri replaces WebView2's environment variable, so the port goes in this build's config.
+          node -e 'const f="apps/desktop/src-tauri/tauri.conf.json",c=require("./"+f);c.app.windows[0].additionalBrowserArgs="--remote-debugging-port=9222";require("fs").writeFileSync(f,JSON.stringify(c))'
           (cd apps/desktop && npm ci && npm run tauri build -- --debug --no-bundle)
           cargo build --locked -p cairn-daemon -p cairn-cli -p cairn-shim
       - name: Photograph
@@ -49,6 +51,7 @@ jobs:
         shell: bash
         run: |
           mv shots "$RUNNER_TEMP/shots"
+          git checkout -q -- apps/desktop/src-tauri/tauri.conf.json
           git checkout --orphan screenshots
           git rm -rfq .
           cp "$RUNNER_TEMP"/shots/*.png .
