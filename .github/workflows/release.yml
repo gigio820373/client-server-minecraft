@@ -79,6 +79,7 @@ jobs:
             gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --skip-existing --pattern '*.exe' --pattern '*.dmg'
             sha256sum *.exe *.dmg > SHA256SUMS.txt
             gh release upload "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --clobber
+            [ -f "../$notes" ] && gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "../$notes"
           else
             sha256sum * > SHA256SUMS.txt
           fi
