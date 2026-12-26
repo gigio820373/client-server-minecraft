@@ -209,6 +209,11 @@ dice la console.
 
 Requisiti, comandi e architettura sono in [docs/SVILUPPO.md](docs/SVILUPPO.md).
 
+## Offrimi un caffè
+
+Cairn è gratuito. Se ti è utile e ti va, puoi [offrirmi un caffè su Ko-fi](https://ko-fi.com/gigiogi820373).
+È un contributo libero: non sblocca funzioni in più.
+
 ## Licenza e note
 
 Codice rilasciato con licenza MIT (vedi [LICENSE](LICENSE)).
