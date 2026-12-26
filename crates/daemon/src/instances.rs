@@ -128,7 +128,7 @@ impl Manager {
         self.files(id).home
     }
 
-    fn files(&self, id: &str) -> Files {
+    pub(crate) fn files(&self, id: &str) -> Files {
         let home = self.dirs.instances().join(id);
         let run = self.dirs.run();
         Files {
