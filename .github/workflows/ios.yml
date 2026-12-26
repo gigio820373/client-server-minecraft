@@ -2,6 +2,8 @@
 name: ios
 on:
   push:
+    # On the "mac" branch only mac.yml runs.
+    branches-ignore: [mac]
     paths: ["apps/ios/**", "apps/macos/**", "crates/daemon/src/link.rs", "crates/daemon/src/arnis.rs", ".github/workflows/ios.yml"]
   workflow_dispatch:
 

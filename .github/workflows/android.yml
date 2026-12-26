@@ -1,6 +1,8 @@
 name: android
 on:
   push:
+    # On the "mac" branch only mac.yml runs.
+    branches-ignore: [mac]
     paths: ["apps/android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 

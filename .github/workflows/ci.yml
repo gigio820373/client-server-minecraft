@@ -1,6 +1,8 @@
 name: ci
 on:
   push:
+    # On the "mac" branch only mac.yml runs.
+    branches-ignore: [mac]
     # The trailer project builds nothing of the apps.
     paths-ignore: ["promo-video/**"]
   pull_request:

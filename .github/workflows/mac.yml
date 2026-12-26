@@ -1,0 +1,20 @@
+# Builds only the Mac app, from the "mac" branch, to be tried: nothing is published.
+name: mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+
+jobs:
+  dmg:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: bash build-mac.command
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: apps/macos/build/Cairn.dmg
+          if-no-files-found: error
