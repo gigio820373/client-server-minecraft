@@ -68,11 +68,11 @@ pub fn random_hex(bytes: usize) -> Result<String> {
     Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-struct Files {
+pub(crate) struct Files {
     launch: PathBuf,
     child: PathBuf,
     exit: PathBuf,
-    log: PathBuf,
+    pub(crate) log: PathBuf,
     home: PathBuf,
 }
 
