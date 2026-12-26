@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -29,7 +30,9 @@ class ServerTest {
         assertTrue(out, p.waitFor() == 0 && "25" in out)
     }
 
+    /** Starts a real Minecraft server: only for whoever accepted https://aka.ms/MinecraftEULA. */
     private fun run(type: String) {
+        assumeTrue("acceptEula", InstrumentationRegistry.getArguments().getString("acceptEula") == "true")
         val engine = app.engine
         val version = Providers.versions(type).first { v -> runCatching { Providers.plan(type, v) }.isSuccess }
         Log.i("CairnTest", "$type $version")
@@ -63,4 +66,23 @@ class ServerTest {
     @Test fun paper() = run("paper")
 
     @Test fun fabric() = run("fabric")
+
+    /** What Android keeps private and whether files can take each other's place there. */
+    @Test
+    fun backupAndRestoreOnTheDevice() {
+        val home = java.io.File(app.filesDir, "prova-backup").apply { deleteRecursively() }
+        try {
+            val game = java.io.File(home, "game")
+            val level = java.io.File(game, "world/level.dat")
+            level.parentFile!!.mkdirs()
+            level.writeText("uno")
+            val backup = Backups.create(game, java.io.File(home, "backups"))
+            level.writeText("due")
+            Backups.restore(backup, game, java.io.File(home, "backups"))
+            assertTrue(level.readText(), level.readText() == "uno")
+            assertTrue(home.list()!!.none { it.startsWith("restore") })
+        } finally {
+            home.deleteRecursively()
+        }
+    }
 }
