@@ -112,7 +112,12 @@ class Engine(private val context: Context) {
         }
     }
 
-    private fun keepAlive(on: Boolean) {
+    /** Whether something else, like the remote control, needs the app to stay up. */
+    var held: () -> Boolean = { false }
+    fun hold() = keepAlive(held() || state != State.STOPPED || busy != null)
+
+    private fun keepAlive(wanted: Boolean) {
+        val on = wanted || held()
         val intent = Intent(context, KeepAlive::class.java)
         // Stopping goes through the service too: Android closes an app whose service
         // is stopped before it has shown its notification.

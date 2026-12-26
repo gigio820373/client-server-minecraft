@@ -71,6 +71,7 @@ export default function Remote() {
           finché questo computer è acceso con Cairn attivo.
         </p>
       </div>
+      <PhoneLink />
       {status && (
         <>
           <Card service="telegram" account={status.telegram} reload={load} />
@@ -244,6 +245,46 @@ function Card({ service, account, reload }: { service: Service; account: Account
         </>
       )}
       {error && <p className="text-rust">{error}</p>}
+    </section>
+  );
+}
+
+interface LinkStatus {
+  enabled: boolean;
+  code: string;
+  address: string | null;
+  error: string | null;
+}
+
+/** The Cairn app on a phone or tablet, on the same network. Off until asked. */
+function PhoneLink() {
+  const [link, setLink] = useState<LinkStatus | null>(null);
+  const [error, setError] = useState("");
+  const call = useCallback(
+    (method: string, params: object = {}) =>
+      rpc<LinkStatus>(method, params).then(setLink, (e) => setError(String(e))),
+    [],
+  );
+  useEffect(() => void call("link.get"), [call]);
+  if (!link) return error ? <p className="text-rust">{error}</p> : null;
+  return (
+    <section className="space-y-2 rounded-lg border border-edge bg-slab p-4">
+      <h3 className="font-semibold">App Cairn su telefono o tablet</h3>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={link.enabled} onChange={(e) => void call("link.set", { enabled: e.target.checked })} />
+        Permetti il telecomando dalla stessa rete
+      </label>
+      {link.enabled && (
+        <>
+          <p className="text-sm">Indirizzo: {link.address ?? "nessuna rete"}</p>
+          <p className="select-all font-mono text-2xl">{link.code}</p>
+          <p className="text-xs text-dim">
+            Solo stato, log, avvia e ferma. Se il firewall chiede il permesso, consenti solo le reti private.
+          </p>
+          <button className="button" onClick={() => void call("link.newCode")}>Nuovo codice (scollega tutti)</button>
+        </>
+      )}
+      {link.error && <p className="text-rust">{link.error}</p>}
     </section>
   );
 }

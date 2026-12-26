@@ -10,6 +10,7 @@ mod guard;
 mod helper;
 mod instances;
 mod jobs;
+mod link;
 mod metrics;
 mod packs;
 mod remote;
@@ -54,6 +55,7 @@ async fn main() -> Result<()> {
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
     manager.refresh().await;
     manager.remote_start();
+    manager.link_start().await;
 
     server::run(manager, listener, token).await?;
     drop(lock);

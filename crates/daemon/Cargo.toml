@@ -13,6 +13,7 @@ cairn-java.workspace = true
 cairn-network.workspace = true
 cairn-modpack.workspace = true
 sha2.workspace = true
+aes-gcm = "0.10"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 toml = "0.8"
 yaml-rust2 = { version = "0.10", default-features = false }

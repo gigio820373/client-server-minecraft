@@ -87,6 +87,7 @@ private fun Root(app: App) {
                     "home" -> Home(app, tick, { selected = it; page = "server" }, { page = it })
                     "new" -> NewServer(engine) { page = "home" }
                     "remote" -> Remote(app)
+                    "link" -> LinkScreen(app)
                     "server" -> ServerPage(engine, selected, tick) { page = "home" }
                 }
             }
@@ -143,6 +144,7 @@ private fun Home(app: App, tick: Int, open: (String) -> Unit, go: (String) -> Un
             if (servers.isEmpty()) Note("Non hai ancora un server.")
             Button({ go("new") }, Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Nuovo server") }
             OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Importa modpack (.mrpack)") }
+            OutlinedButton({ go("link") }, Modifier.fillMaxWidth()) { Text("Telecomando") }
             OutlinedButton({ go("remote") }, Modifier.fillMaxWidth()) { Text("Telegram e Discord") }
             DeviceCard(engine)
             Note("Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.")
