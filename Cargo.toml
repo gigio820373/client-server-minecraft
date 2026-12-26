@@ -21,6 +21,7 @@ cairn-client = { path = "crates/client" }
 cairn-network = { path = "crates/network" }
 cairn-modpack = { path = "crates/modpack" }
 cairn-java = { path = "crates/java" }
+cairn-world = { path = "crates/world" }
 cairn-providers = { path = "crates/providers" }
 cairn-adaptive-tuner = { path = "crates/adaptive-tuner" }
 

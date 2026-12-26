@@ -1,0 +1,44 @@
+# Arnis, mondi e amministrazione live: stato del lavoro
+
+Ramo `private/windows-arnis-admin`, nato da `private/windows-client-improvements` (`7de0422`, 0.6.1). Versione prevista: 0.8.0,
+perché 0.7.0 è già usata da `feature/autotuner-*`, che non è in questa base.
+
+Il ramo è **solo su questo computer**: il repository è pubblico e non c'è ancora una destinazione privata autorizzata.
+
+## Fasi
+
+| Fase | Stato |
+|---|---|
+| 1. Base, inventario, matrice Arnis | in corso |
+| 2. Archivio dei mondi | da fare |
+| 3. Generatore Arnis | da fare |
+| 4. `server.properties` e accessi | da fare |
+| 5. Plugin `CairnAdmin` e protocollo | da fare |
+| 6. Interfaccia | da fare |
+| 7. Revisione, prove e build Windows | da fare |
+| 8. macOS, poi Android | da fare |
+
+## In attesa di una risposta
+
+- **EULA di Minecraft:** senza conferma non si avviano server veri. Fino ad allora le prove usano il server finto.
+- **Repository privato:** senza, niente push e niente build su GitHub Actions.
+- **Mac:** senza un Mac o un runner, la parte macOS non si può compilare.
+
+## Inventario di partenza
+
+Gravità: 1 dati, 2 sicurezza, 6 funzioni, 9 manutenzione.
+
+| ID | Dove | Gr. | Situazione | Soluzione | Stato |
+|---|---|---|---|---|---|
+| N01 | `daemon/arnis.rs` | 9 | Si scarica sempre l'ultima versione di Arnis: opzioni e avanzamento possono cambiare senza preavviso | Versione fissata e provata, `--capabilities` | da fare |
+| N02 | `daemon/arnis.rs` | 6 | Si usano 6 opzioni; l'avanzamento si legge dal testo | Tutte le opzioni della matrice, `--progress json` | da fare |
+| N03 | `daemon/arnis.rs` | 6 | Il mondo sostituito resta nella cartella del server con un altro nome, invisibile dall'app | Passa nell'archivio dei mondi | da fare |
+| N04 | `daemon/arnis.rs` | 1 | Si spostano solo `world`, `_nether` e `_the_end` | Regole di disposizione comuni, anche per 26.1 e successive | da fare |
+| N05 | motore | 6 | Nessun elenco dei mondi, importazione, esportazione o cestino | Fase 2 | da fare |
+| N06 | `daemon/snapshots.rs` | 6 | Un backup si ripristina solo sopra il server e non si può verificare da solo | Verifica e ripristino in un mondo nuovo | da fare |
+| N07 | `daemon/files.rs` | 6 | `server.properties` è solo testo, a server fermo | Catalogo tipizzato con valore attivo, salvato, in attesa | da fare |
+| N08 | `daemon/guard.rs` | 2 | Si controlla `online-mode`, non proxy e forwarding | Controllo di `paper-global.yml` e `spigot.yml` | da fare |
+| N09 | `daemon/bridge` | 6 | Il plugin riceve ordini dalla console e non risponde | Plugin `CairnAdmin` con protocollo proprio | da fare |
+| N10 | `daemon/jobs.rs` | 6 | Un lavoro si vede solo nella schermata che l'ha avviato | Elenco dei lavori | da fare |
+| N11 | `desktop/MapWorld.tsx` | 9 | L'indirizzo delle mappe è fisso nel codice; OpenStreetMap chiede di poterlo cambiare senza aggiornare l'app | Fornitore configurabile | da fare |
+| N12 | `desktop/MapWorld.tsx` | 6 | Ricerca senza cache e senza limite di frequenza | Una richiesta al secondo, risultati conservati | da fare |
