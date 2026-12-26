@@ -67,7 +67,88 @@ function Step({ number, title, children }: { number: number; title: string; chil
   );
 }
 
-function Playit({ status, version, busy, address, setAddress, save, recheck }: {
+function Invite({ address, version }: { address: string; version?: string }) {
+  const invite = `Vieni sul mio server Minecraft Java${version ? ` (versione ${version})` : ""}. Multigiocatore > Aggiungi server > come indirizzo scrivi: ${address}`;
+  return (
+    <div className="mt-5 space-y-2 rounded-lg border border-moss p-3">
+      <p className="font-semibold">Manda questo al tuo amico</p>
+      <p><Copy value={address} /></p>
+      <p className="text-xs">Messaggio già pronto: <Copy value={invite} /></p>
+      <p className="text-xs text-dim">
+        Perché entri devono essere accesi il server e playit, e il suo nome va ammesso (punto 1 in alto) se la
+        whitelist è attiva.
+      </p>
+    </div>
+  );
+}
+
+/** The plugin does it all: turn on, start, one click on the site. */
+function Plugin({ status, version, busy, state, setPlugin, start }: {
+  status: ShareStatus;
+  version?: string;
+  busy: boolean;
+  state: Instance["state"];
+  setPlugin: (enabled: boolean) => void;
+  start: () => void;
+}) {
+  const { enabled, claim, address } = status.plugin;
+  const off = state === "stopped" || state === "crashed";
+  const running = state === "running";
+  return (
+    <section className="rounded-lg border border-ember bg-slab p-4 text-sm">
+      <h3 className="font-semibold">Un amico da casa sua: modo facile (gratis)</h3>
+      <p className="mb-4 text-xs text-dim">
+        Cairn aggiunge al server il plugin ufficiale di playit.gg: non installi programmi e il tuo amico non installa
+        nulla. Il traffico di gioco passa dai server di playit.
+      </p>
+      <ol className="space-y-5">
+        <Step number={1} title="Attiva">
+          {enabled ? (
+            <div className="flex items-center gap-3">
+              <span className="text-moss">✔ Attivo</span>
+              <button className="button text-xs" disabled={!off || busy} onClick={() => setPlugin(false)}>Disattiva</button>
+            </div>
+          ) : (
+            <button className="primary" disabled={!off || busy} onClick={() => setPlugin(true)}>
+              {busy ? "Un momento…" : "Attiva"}
+            </button>
+          )}
+          {!enabled && !off && <p className="text-sand">Prima ferma il server.</p>}
+        </Step>
+        <Step number={2} title="Avvia il server">
+          {running ? (
+            <p className="text-moss">✔ Acceso</p>
+          ) : (
+            <button className="button" disabled={!enabled || !off || busy} onClick={start}>Avvia</button>
+          )}
+        </Step>
+        <Step number={3} title="Collegalo al tuo account playit (solo la prima volta)">
+          {claim ? (
+            <>
+              <Open url={claim}>Collega a playit</Open>
+              <p className="text-xs text-dim">Si apre il sito: entra o crea un account gratuito e conferma.</p>
+            </>
+          ) : (
+            <p className="text-xs text-dim">
+              {address ? "✔ Già collegato" : enabled && running ? "Aspetto il link dal server…" : "Il pulsante compare qui quando il server è acceso."}
+            </p>
+          )}
+        </Step>
+        <Step number={4} title="Prendi l'indirizzo">
+          <p className="text-xs text-dim">
+            {address ? "✔ Eccolo qui sotto." : "Compare da solo qui sotto: non devi scrivere niente."}
+          </p>
+        </Step>
+      </ol>
+      {enabled && address && <Invite address={address} version={version} />}
+    </section>
+  );
+}
+
+function Playit({ status, version, busy, address, setAddress, save, recheck, state, setPlugin, start }: {
+  state: Instance["state"];
+  setPlugin: (enabled: boolean) => void;
+  start: () => void;
   status: ShareStatus;
   version?: string;
   busy: boolean;
@@ -79,10 +160,9 @@ function Playit({ status, version, busy, address, setAddress, save, recheck }: {
   const kind = addressKind(address);
   const saved = status.address && addressKind(status.address) === "ok" ? status.address : null;
   const { installed, running } = status.playit;
-  const invite = `Vieni sul mio server Minecraft Java${version ? ` (versione ${version})` : ""}. Multigiocatore > Aggiungi server > come indirizzo scrivi: ${saved}`;
-  return (
-    <section className="rounded-lg border border-ember bg-slab p-4 text-sm">
-      <h3 className="font-semibold">Un amico da casa sua (playit.gg, gratis)</h3>
+  const manual = (
+    <section className="rounded-lg border border-edge bg-slab p-4 text-sm">
+      <h3 className="font-semibold">Un amico da casa sua con il programma playit (gratis)</h3>
       <p className="mb-4 text-xs text-dim">
         playit è un programma di terzi che ti dà un indirizzo da mandare agli amici. Loro non installano nulla; il
         traffico di gioco passa dai suoi server.
@@ -141,18 +221,18 @@ function Playit({ status, version, busy, address, setAddress, save, recheck }: {
           {kind !== "ok" && kind !== "empty" && <p className="text-rust">{PROBLEM[kind]}</p>}
         </Step>
       </ol>
-      {saved && (
-        <div className="mt-5 space-y-2 rounded-lg border border-moss p-3">
-          <p className="font-semibold">Manda questo al tuo amico</p>
-          <p><Copy value={saved} /></p>
-          <p className="text-xs">Messaggio già pronto: <Copy value={invite} /></p>
-          <p className="text-xs text-dim">
-            Perché entri devono essere accesi il server e playit, e il suo nome va ammesso (punto 1 in alto) se la
-            whitelist è attiva.
-          </p>
-        </div>
-      )}
+      {saved && <Invite address={saved} version={version} />}
     </section>
+  );
+  if (!status.plugin.available) return manual;
+  return (
+    <>
+      <Plugin status={status} version={version} busy={busy} state={state} setPlugin={setPlugin} start={start} />
+      <details>
+        <summary className="cursor-pointer text-xs text-dim">Preferisco installare il programma playit</summary>
+        <div className="mt-2">{manual}</div>
+      </details>
+    </>
   );
 }
 
@@ -184,6 +264,14 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
   }, [id]);
 
   useEffect(() => void load(), [load, instance.state]);
+
+  // The plugin prints its link and address a little after the server starts.
+  const waiting = running && !!status?.plugin.enabled && (!!status.plugin.claim || !status.plugin.address);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void load(), 3000);
+    return () => clearInterval(timer);
+  }, [waiting, load]);
 
   async function run(label: string, action: () => Promise<unknown>) {
     setBusy(label);
@@ -330,6 +418,12 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
           setAddress={setAddress}
           save={(value) => void run("address", () => rpc("share.saveAddress", { instanceId: id, address: value }))}
           recheck={() => void load()}
+          state={instance.state}
+          setPlugin={(enabled) => void run("playit", () => rpc("share.setPlayit", { instanceId: id, enabled }))}
+          start={() => void run("start", async () => {
+            await rpc("instance.start", { instanceId: id });
+            await onChanged();
+          })}
         />
 
         <p className="pt-2 text-xs text-dim">Altri modi, se playit non ti va:</p>

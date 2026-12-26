@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { rpc, useDaemonEvent } from "./api";
 import Backups from "./Backups";
 import MapWorld from "./MapWorld";
@@ -20,6 +21,31 @@ export const STATES: Record<InstanceState, { label: string; dot: string }> = {
 };
 
 const KEPT_LINES = 2000;
+
+/** playit's links open with a click; the app refuses every other address. */
+function linked(line: string) {
+  return line.split(/(https:\/\/playit\.gg\/[A-Za-z0-9/_-]+)/).map((part, i) =>
+    i % 2 ? (
+      <button key={i} className="cursor-pointer text-ember underline" onClick={() => void invoke("open_link", { url: part })}>
+        {part}
+      </button>
+    ) : (
+      part
+    ),
+  );
+}
+
+/** One plain sentence on what each screen is for. */
+const ABOUT = {
+  console: "Qui vedi cosa scrive il server. Quando compare \"Done\" è pronto. In basso puoi mandargli un comando.",
+  friends: "Per far entrare i tuoi amici: prima ammetti i loro nomi, poi scegli come si collegano.",
+  mods: "Aggiunte che cambiano il gioco. Ferma il server prima di aggiungerle o toglierle.",
+  files: "I file di configurazione del server. Cairn ne salva una copia prima di ogni modifica.",
+  backups: "Copie del mondo. Se qualcosa va storto puoi tornare a una di queste.",
+  tuner: "Cairn regola le impostazioni per far andare il server più fluido sul tuo computer.",
+  bots: "Aiutanti e giocatori finti: per provare il server o farti dare una mano.",
+  map: "Trasforma un posto vero (una città, un quartiere) nel mondo del server.",
+};
 
 function lineColour(line: string) {
   if (/(ERROR|FATAL)\]|Exception|^\s+at /.test(line)) return "text-rust";
@@ -195,6 +221,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
       {instance.state === "crashed" && (
         <Diagnosis instance={instance} modded={modded} onOpen={open} onChanged={onChanged} />
       )}
+      <p className="border-b border-edge px-5 py-2 text-xs text-dim">{ABOUT[panel]}</p>
       {panel === "backups" ? (
         <Backups id={instance.id} stopped={!active} />
       ) : panel === "tuner" ? (
@@ -223,7 +250,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
         {lines.length === 0 && <p className="text-dim">La console è vuota. Avvia il server.</p>}
         {lines.map((line, i) => (
           <div key={i} className={lineColour(line)}>
-            {line}
+            {linked(line)}
           </div>
         ))}
       </div>

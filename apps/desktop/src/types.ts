@@ -88,6 +88,7 @@ export interface ShareStatus {
   network: { localIp: string; gateway: string } | null;
   tailscale: Tool;
   playit: Tool;
+  plugin: { available: boolean; enabled: boolean; claim: string | null; address: string | null };
   address: string | null;
   routerPortOpen: number | null;
   os: "windows" | "macos";

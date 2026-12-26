@@ -72,6 +72,13 @@ struct ShareStatus: Decodable {
     let network: Network?
     let tailscale: Tool
     let playit: Tool
+    struct Plugin: Decodable {
+        let available: Bool
+        let enabled: Bool
+        let claim: String?
+        let address: String?
+    }
+    let plugin: Plugin
     let address: String?
     let routerPortOpen: Int?
 }

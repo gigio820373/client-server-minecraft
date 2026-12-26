@@ -91,6 +91,24 @@ struct FriendsView: View {
 
     private func playit(_ status: ShareStatus) -> some View {
         Card(title: "Da fuori casa: tunnel playit.gg (gratis)") {
+            if status.plugin.available {
+                Text("Modo facile: 1. Attiva (a server fermo). 2. Avvia il server. 3. Premi Collega a playit. 4. L'indirizzo compare qui.")
+                    .font(.callout)
+                Button(status.plugin.enabled ? "Disattiva il plugin playit" : "Attiva") {
+                    run { try await Daemon.send("share.setPlayit", ["instanceId": server.id, "enabled": !status.plugin.enabled]) }
+                }
+                .disabled(server.isActive)
+                if let claim = status.plugin.claim, let url = URL(string: claim) {
+                    Link("Collega a playit", destination: url)
+                }
+                if status.plugin.enabled, let found = status.plugin.address {
+                    Copyable(label: "Da dare agli amici", value: found)
+                } else if status.plugin.enabled && server.isActive {
+                    Text("Riapri questa scheda tra qualche secondo per vedere link e indirizzo.").font(.caption)
+                }
+                Divider()
+                Text("Oppure con il programma playit:").font(.caption)
+            }
             Text("Servizio di terzi: il traffico passa dai suoi server. Programma e account li crei tu.")
                 .font(.caption).foregroundStyle(.secondary)
             Text(status.playit.running ? "playit è attivo" : status.playit.installed ? "playit è installato ma fermo" : "playit non è installato")

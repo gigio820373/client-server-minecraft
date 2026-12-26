@@ -5,6 +5,7 @@ mod crossplay;
 mod launch;
 mod loaders;
 mod paper;
+mod playit;
 mod purpur;
 mod vanilla;
 
@@ -16,6 +17,7 @@ pub use crossplay::{crossplay_plugins, FILES as CROSSPLAY_FILES};
 pub use launch::server_args;
 pub use loaders::Loader;
 pub use paper::Paper;
+pub use playit::{playit_plugin, PLAYIT_FILE};
 pub use purpur::Purpur;
 pub use vanilla::Vanilla;
 

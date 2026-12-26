@@ -72,6 +72,7 @@ impl Manager {
             "network": lan.ok(),
             "tailscale": tailscale,
             "playit": playit,
+            "plugin": self.playit_status(id, &server).await,
             "address": share.address,
             "routerPortOpen": share.open_port,
             "os": self.platform.host_info()?.os,

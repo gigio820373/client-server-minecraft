@@ -236,6 +236,16 @@ async fn dispatch(
             let params: CrossplayParams = parse(params)?;
             app(manager.set_crossplay(&params.instance_id, params.enabled).await)
         }
+        "share.setPlayit" => {
+            #[derive(serde::Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Params {
+                instance_id: String,
+                enabled: bool,
+            }
+            let p = parse::<Params>(params)?;
+            app(manager.set_playit(&p.instance_id, p.enabled).await)
+        }
         "share.setBedrock" => {
             let params: CrossplayParams = parse(params)?;
             app(manager.set_bedrock(&params.instance_id, params.enabled).await)

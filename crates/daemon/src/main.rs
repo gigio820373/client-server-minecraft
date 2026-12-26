@@ -14,6 +14,7 @@ mod jobs;
 mod link;
 mod metrics;
 mod packs;
+mod playit;
 mod remote;
 mod server;
 mod servers;
