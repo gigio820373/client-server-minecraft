@@ -51,6 +51,10 @@ final class AppModel {
     var selection: String?
     var connected = false
     var problem = ""
+    /// Something the engine had to repair when it started.
+    var notice = ""
+
+    private struct Info: Decodable { let notice: String? }
 
     func refresh() async {
         do {
@@ -72,5 +76,7 @@ final class AppModel {
             problem = error.localizedDescription
         }
         await refresh()
+        let info: Info? = try? await Daemon.call("system.info")
+        notice = info?.notice ?? ""
     }
 }
