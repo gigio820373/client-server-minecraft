@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// What each kind of server is for, in one line.
+private let about = [
+    "vanilla": "Il gioco originale, senza aggiunte", "paper": "Veloce, con i plugin. Il consigliato",
+    "purpur": "Come Paper, con più opzioni", "folia": "Per tantissimi giocatori", "fabric": "Mod leggere",
+    "quilt": "Mod, derivato da Fabric", "forge": "Mod classiche", "neoforge": "Mod, il nuovo Forge",
+]
+
 struct NewServerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +38,7 @@ struct NewServerView: View {
 
     private var planLine: String {
         guard let plan = check?.plan, let java = plan.javaMajor else {
-            return "Niente viene scaricato prima di Costruisci."
+            return "Niente viene scaricato finché non premi Crea il server."
         }
         var line = "Piano: Java \(java) \(plan.javaInstalled ? "già installato" : "da scaricare")"
         if let bytes = plan.serverBytes, bytes > 0 { line += " · server \(Int((bytes / 1e6).rounded())) MB" }
@@ -51,12 +58,21 @@ struct NewServerView: View {
                     Text("Scegli…").tag("")
                     ForEach(providers, id: \.self) { Text($0.capitalized).tag($0) }
                 }
+                Text(about[provider] ?? "Se non sai cosa scegliere, prendi Paper e l'ultima versione.")
+                    .font(.callout).foregroundStyle(.secondary)
                 Picker("Versione", selection: $version) {
                     Text(versions.isEmpty && !provider.isEmpty ? "Carico…" : "Scegli…").tag("")
                     ForEach(versions, id: \.self) { Text($0).tag($0) }
                 }
                 TextField("Nome del server", text: $name)
                 TextField("Memoria in MB (vuoto = automatica)", text: $memory)
+                Picker("Scelta rapida", selection: $memory) {
+                    Text("Automatica").tag("")
+                    Text("2 GB").tag("2048")
+                    Text("4 GB").tag("4096")
+                    Text("8 GB").tag("8192")
+                }
+                .pickerStyle(.segmented)
                 TextField("Porta", text: $port)
                 Toggle("Apri alla rete locale", isOn: $lan)
                 if provider == "paper" || provider == "folia" { Toggle("Accetta build sperimentali", isOn: $experimental) }
@@ -83,7 +99,7 @@ struct NewServerView: View {
                 } else {
                     Spacer()
                     Button("Chiudi") { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button("Costruisci", action: build)
+                    Button("Crea il server", action: build)
                         .buttonStyle(.glassProminent)
                         .disabled(check?.ready != true)
                 }
