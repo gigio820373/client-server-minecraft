@@ -17,13 +17,14 @@ use std::{
     process::Stdio,
 };
 use windows_sys::Win32::{
-    Foundation::{SetHandleInformation, FILETIME, HANDLE, HANDLE_FLAG_INHERIT},
+    Foundation::{SetHandleInformation, FILETIME, HANDLE, HANDLE_FLAG_INHERIT, WAIT_TIMEOUT},
     System::{
         Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
         JobObjects::*,
         Threading::{
-            GetCurrentProcess, GetProcessTimes, OpenProcess, TerminateProcess, CREATE_BREAKAWAY_FROM_JOB,
-            CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+            GetCurrentProcess, GetProcessTimes, OpenProcess, TerminateProcess, WaitForSingleObject,
+            CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW,
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
         },
     },
 };
@@ -149,6 +150,16 @@ pub(crate) fn spawn_detached(program: &Path, args: &[&str], log: &Path) -> io::R
     // Leave the caller's job (IDE, terminal) when it permits that.
     spawn(flags | CREATE_BREAKAWAY_FROM_JOB).or_else(|_| spawn(flags))?;
     Ok(())
+}
+
+pub(crate) fn is_running(pid: u32) -> bool {
+    let raw = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+    if raw.is_null() {
+        return false;
+    }
+    let process = unsafe { OwnedHandle::from_raw_handle(raw) };
+    // An ended process stays openable while somebody holds a handle to it.
+    unsafe { WaitForSingleObject(process.as_raw_handle(), 0) == WAIT_TIMEOUT }
 }
 
 pub(crate) fn kill_orphan(identity: ProcessIdentity) -> io::Result<bool> {

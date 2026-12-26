@@ -183,6 +183,8 @@ pub trait PlatformAdapter: Send + Sync {
     fn spawn_supervised(&self, spec: &ProcessSpec) -> io::Result<Box<dyn ProcessHandle>>;
     /// Starts a process that outlives the caller.
     fn spawn_detached(&self, program: &Path, args: &[&str], log: &Path) -> io::Result<()>;
+    /// Whether some process has this id now.
+    fn is_running(&self, pid: u32) -> bool;
     /// Kills a process left behind by a dead supervisor. Returns false if it
     /// is already gone or the PID now belongs to someone else.
     fn kill_orphan(&self, identity: ProcessIdentity) -> io::Result<bool>;

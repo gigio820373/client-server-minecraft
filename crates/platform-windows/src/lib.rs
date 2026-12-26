@@ -147,6 +147,10 @@ impl PlatformAdapter for WindowsAdapter {
         process::spawn_detached(program, args, log)
     }
 
+    fn is_running(&self, pid: u32) -> bool {
+        process::is_running(pid)
+    }
+
     fn kill_orphan(&self, identity: ProcessIdentity) -> io::Result<bool> {
         process::kill_orphan(identity)
     }

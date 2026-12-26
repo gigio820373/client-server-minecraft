@@ -239,8 +239,9 @@ impl Manager {
 
     pub async fn start(&self, id: &str) -> Result<InstanceView> {
         // Before the lock: a download must not hold up the other servers.
-        let mut spec = self.restore_java(self.spec(id)?).await?;
+        self.restore_java(id).await?;
         let mut watched = self.transition.lock().await;
+        let mut spec = self.spec(id)?;
         ensure!(self.ask(id, Action::Status).await.is_none(), "instance is already running");
         self.ensure_not_restoring(id)?;
         self.recover_restore(id)?;
