@@ -13,7 +13,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "cairn-android-build"}), timeout=300) as r:
+    headers = {"User-Agent": "cairn-android-build"}
+    # Anonymous questions to GitHub run out quickly on shared build machines.
+    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=300) as r:
         return r.read()
 
 
