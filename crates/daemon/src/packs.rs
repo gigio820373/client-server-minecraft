@@ -108,7 +108,7 @@ impl Manager {
     }
 
     pub fn inspect_job(self: &Arc<Self>, params: InspectParams) -> u64 {
-        let job = self.jobs.add();
+        let job = self.jobs.add("Lettura del modpack");
         let manager = self.clone();
         let task = tokio::spawn(async move {
             match manager.inspect(job, params).await {
@@ -390,7 +390,7 @@ impl Manager {
     }
 
     pub fn create_from_pack_job(self: &Arc<Self>, params: CreateFromPackParams) -> u64 {
-        let job = self.jobs.add();
+        let job = self.jobs.add("Nuovo server da modpack");
         let manager = self.clone();
         let task = tokio::spawn(async move {
             match manager.create_from_pack(job, params).await {

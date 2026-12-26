@@ -15,6 +15,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_servers.sql"),
     include_str!("../migrations/0003_audit.sql"),
+    include_str!("../migrations/0004_worlds.sql"),
 ];
 
 const COPY: &str = ".copy";
@@ -39,6 +40,32 @@ pub struct AuditEntry {
     pub key: String,
     pub old: String,
     pub new: String,
+}
+
+/// A world Cairn knows, in a server (`place`) or in its own library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct World {
+    pub id: String,
+    pub name: String,
+    /// How it came: "new", "import", "copy", "backup", "arnis" or "server".
+    pub origin: String,
+    /// The server and the folder it has there.
+    pub place: Option<(String, String)>,
+    pub trashed_at: Option<i64>,
+    pub created_at: i64,
+}
+
+fn world_from_row(row: &Row) -> rusqlite::Result<World> {
+    let instance: Option<String> = row.get("instance_id")?;
+    let folder: Option<String> = row.get("folder")?;
+    Ok(World {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        origin: row.get("origin")?,
+        place: instance.zip(folder),
+        trashed_at: row.get("trashed_at")?,
+        created_at: row.get("created_at")?,
+    })
 }
 
 pub struct Store {
@@ -255,6 +282,36 @@ impl Store {
         Ok(())
     }
 
+    pub fn worlds(&self) -> Result<Vec<World>> {
+        let mut statement = self.db.prepare("SELECT * FROM world ORDER BY created_at DESC, rowid DESC")?;
+        let rows = statement.query_map([], world_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn world(&self, id: &str) -> Result<Option<World>> {
+        Ok(self.db.query_row("SELECT * FROM world WHERE id = ?1", [id], world_from_row).optional()?)
+    }
+
+    /// Adds the world, or records where it is now. `created_at` never changes.
+    pub fn save_world(&self, world: &World) -> Result<()> {
+        let (instance, folder) = world.place.clone().unzip();
+        self.db.execute(
+            "INSERT INTO world (id, name, origin, instance_id, folder, trashed_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (id) DO UPDATE SET name = excluded.name, instance_id = excluded.instance_id,
+                 folder = excluded.folder, trashed_at = excluded.trashed_at",
+            params![world.id, world.name, world.origin, instance, folder, world.trashed_at, world.created_at],
+        )?;
+        self.keep_copy();
+        Ok(())
+    }
+
+    pub fn delete_world(&self, id: &str) -> Result<()> {
+        self.db.execute("DELETE FROM world WHERE id = ?1", [id])?;
+        self.keep_copy();
+        Ok(())
+    }
+
     pub fn save_runtime(&self, runtime: &JavaRuntime) -> Result<()> {
         self.db.execute(
             "INSERT OR REPLACE INTO java_runtime (id, vendor, major, version, arch, executable, managed)
@@ -425,6 +482,31 @@ mod tests {
         };
         assert_eq!((version(&dir.join("cairn.db.v1")), version(&path)), (1, MIGRATIONS.len() as i64));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_world_moves_and_goes_with_its_server() {
+        let store = Store::init(Connection::open_in_memory().unwrap()).unwrap();
+        store.insert(&sample()).unwrap();
+        let mut world = World {
+            id: "w".into(),
+            name: "Città".into(),
+            origin: "import".into(),
+            place: None,
+            trashed_at: Some(5),
+            created_at: 3,
+        };
+        store.save_world(&world).unwrap();
+        // The trash and a server exclude each other.
+        world.place = Some(("a".into(), "world".into()));
+        assert!(store.save_world(&world).is_err());
+        world.trashed_at = None;
+        store.save_world(&world).unwrap();
+        assert_eq!(store.world("w").unwrap(), Some(world.clone()));
+        let other = World { id: "x".into(), ..world };
+        assert!(store.save_world(&other).is_err());
+        store.delete("a").unwrap();
+        assert!(store.worlds().unwrap().is_empty());
     }
 
     #[test]

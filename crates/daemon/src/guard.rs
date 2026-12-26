@@ -37,6 +37,70 @@ pub(crate) fn set_value(properties: &str, key: &str, new: &str) -> String {
     out
 }
 
+/// Java's escapes, which older servers use for every letter outside ASCII.
+pub(crate) fn unescape(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut units: Vec<u16> = Vec::new();
+    let mut letters = raw.chars();
+    while let Some(letter) = letters.next() {
+        let mut plain = letter;
+        if letter == '\\' {
+            plain = match letters.next() {
+                Some('u') => {
+                    let digits: String = letters.by_ref().take(4).collect();
+                    // Letters outside the basic plane come as two escapes in a row.
+                    if let Ok(unit) = u16::from_str_radix(&digits, 16) {
+                        units.push(unit);
+                    }
+                    continue;
+                }
+                Some('n') => '\n',
+                Some('r') => '\r',
+                Some('t') => '\t',
+                Some('f') => '\u{c}',
+                Some(other) => other,
+                None => break,
+            };
+        }
+        out.push_str(&String::from_utf16_lossy(&units));
+        units.clear();
+        out.push(plain);
+    }
+    out.push_str(&String::from_utf16_lossy(&units));
+    out
+}
+
+/// A value that every version reads back as written, whatever encoding it
+/// expects the file to have.
+pub(crate) fn escape(plain: &str) -> String {
+    let mut out = String::with_capacity(plain.len());
+    for (i, letter) in plain.chars().enumerate() {
+        match letter {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ' ' if i == 0 => out.push_str("\\ "),
+            ' '..='~' => out.push(letter),
+            other => {
+                for unit in other.encode_utf16(&mut [0; 2]) {
+                    out.push_str(&format!("\\u{unit:04X}"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Replaces the file whole or not at all.
+pub(crate) fn write(home: &Path, properties: &str) -> Result<()> {
+    let path = home.join("server.properties");
+    let temporary = home.join(format!(".cairn-{}", crate::instances::random_hex(6)?));
+    std::fs::write(&temporary, properties)?;
+    std::fs::rename(&temporary, &path).inspect_err(|_| drop(std::fs::remove_file(&temporary)))?;
+    Ok(())
+}
+
 /// `None` when the server has not written the file yet.
 pub(crate) fn read(home: &Path) -> Result<Option<String>> {
     match std::fs::read(home.join("server.properties")) {
@@ -217,6 +281,18 @@ mod tests {
         for online in ["", "online-mode=true", "#online-mode=false", "online-mode=false\nonline-mode=True"] {
             assert!(!is_offline(online), "{online}");
         }
+    }
+
+    #[test]
+    fn values_survive_javas_escapes() {
+        for plain in ["città", " spazio", "C:\\mondi", "a\nb", "🏰 castello", "§aCiao = #1"] {
+            let raw = escape(plain);
+            assert!(raw.is_ascii(), "{raw}");
+            assert_eq!(unescape(&raw), plain);
+            let file = set_value("motd=x\n", "motd", &raw);
+            assert_eq!(unescape(value(&file, "motd").unwrap()), plain, "{file}");
+        }
+        assert_eq!(unescape("citt\\u00E0"), "città");
     }
 
     #[test]

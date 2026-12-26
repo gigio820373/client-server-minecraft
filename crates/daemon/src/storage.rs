@@ -45,6 +45,7 @@ impl Manager {
         let unused: u64 = self.unused_java()?.iter().map(|(_, folder)| size(folder)).sum();
         Ok(json!({
             "serversBytes": size(&self.dirs.instances()),
+            "worldsBytes": size(&data.join("worlds")),
             "backupsBytes": size(&data.join("snapshots")),
             "javaBytes": size(&data.join("java")),
             "unusedJavaBytes": unused,

@@ -22,6 +22,7 @@ mod share;
 mod snapshots;
 mod storage;
 mod tuning;
+mod worlds;
 
 use anyhow::{Context, Result};
 use cairn_protocol::rpc::{ENDPOINT_NAME, TOKEN_FILE};
@@ -55,6 +56,7 @@ async fn main() -> Result<()> {
         }
     };
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
+    manager.discard_unfinished_worlds();
     manager.refresh().await;
     manager.remote_start();
     manager.link_start().await;

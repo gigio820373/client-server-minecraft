@@ -12,6 +12,7 @@ cairn-providers.workspace = true
 cairn-java.workspace = true
 cairn-network.workspace = true
 cairn-modpack.workspace = true
+cairn-world.workspace = true
 sha2.workspace = true
 aes-gcm = "0.10"
 zip.workspace = true

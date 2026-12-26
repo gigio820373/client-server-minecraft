@@ -36,7 +36,7 @@ impl Manager {
         self.dirs.data.join("snapshots").join(id)
     }
 
-    fn snapshots(&self, id: &str) -> Snapshots {
+    pub(crate) fn snapshots(&self, id: &str) -> Snapshots {
         Snapshots::new(self.backup_root(id))
     }
 
@@ -82,7 +82,7 @@ impl Manager {
         if covered {
             return Ok(());
         }
-        let job = self.jobs.add();
+        let job = self.jobs.add("Backup di sicurezza");
         match self.back_up(job, busy, Kind::BeforeChange, note).await {
             Ok(info) => self.finish(job, JobState::Done, Some(json!(info)), None),
             Err(e) => {
@@ -122,12 +122,13 @@ impl Manager {
         tokio::task::spawn_blocking(move || snapshots.delete(&backup)).await?
     }
 
-    /// Runs as a job; it is not cancellable, so a copy is never cut in half.
-    fn run_job<F>(self: &Arc<Self>, work: impl FnOnce(Arc<Self>, u64) -> F) -> u64
+    /// Runs as a job. It is cancellable only if the work says so with
+    /// `jobs.will_ask`, so a copy is never cut in half.
+    pub(crate) fn run_job<F>(self: &Arc<Self>, title: &str, work: impl FnOnce(Arc<Self>, u64) -> F) -> u64
     where
         F: std::future::Future<Output = Result<Value>> + Send + 'static,
     {
-        let job = self.jobs.add();
+        let job = self.jobs.add(title);
         let task = work(self.clone(), job);
         let manager = self.clone();
         tokio::spawn(async move {
@@ -142,7 +143,7 @@ impl Manager {
     pub fn backup_job(self: &Arc<Self>, params: BackupCreateParams) -> Result<u64> {
         self.spec(&params.instance_id)?;
         let busy = self.claim(&params.instance_id, false)?;
-        Ok(self.run_job(|manager, job| async move {
+        Ok(self.run_job("Backup", |manager, job| async move {
             let info = manager.back_up(job, &busy, Kind::Manual, params.note.trim()).await?;
             Ok(json!(info))
         }))
@@ -207,7 +208,7 @@ impl Manager {
         };
         let backup = backup.to_owned();
         ensure!(self.snapshots(id).list()?.iter().any(|b| b.id == backup), "no such backup");
-        Ok(self.run_job(|manager, job| async move {
+        Ok(self.run_job("Ripristino", |manager, job| async move {
             let id = busy.id.clone();
             manager.back_up(job, &busy, Kind::BeforeRestore, "prima del ripristino").await?;
             let (snapshots, home) = (manager.snapshots(&id), manager.home(&id));
@@ -247,7 +248,7 @@ impl Manager {
                 continue;
             }
             let Ok(busy) = self.claim(&spec.id, false) else { continue };
-            let job = self.jobs.add();
+            let job = self.jobs.add(&format!("Backup automatico: {}", spec.name));
             match self.back_up(job, &busy, Kind::Auto, "").await {
                 Ok(info) => {
                     self.finish(job, JobState::Done, Some(json!(info)), None);

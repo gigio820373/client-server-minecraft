@@ -437,6 +437,7 @@ dependencies = [
  "cairn-providers",
  "cairn-store",
  "cairn-vault",
+ "cairn-world",
  "futures-util",
  "getrandom 0.2.17",
  "reqwest 0.12.28",
@@ -469,6 +470,8 @@ name = "cairn-e2e"
 version = "0.6.1"
 dependencies = [
  "cairn-client",
+ "fastnbt",
+ "flate2",
  "rusqlite",
  "serde_json",
  "tokio",

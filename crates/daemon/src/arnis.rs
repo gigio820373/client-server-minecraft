@@ -103,17 +103,6 @@ fn world_in(folder: &Path) -> Option<PathBuf> {
     std::fs::read_dir(folder).ok()?.flatten().map(|e| e.path()).find(|p| p.join("level.dat").is_file())
 }
 
-/// `level-name` from server.properties, if it is a plain folder name.
-fn level_name(properties: &str) -> String {
-    properties
-        .lines()
-        .find_map(|l| l.strip_prefix("level-name="))
-        .map(str::trim)
-        .filter(|n| !n.is_empty() && !n.contains(['/', '\\', ':']) && !n.starts_with('.'))
-        .unwrap_or("world")
-        .to_owned()
-}
-
 fn add_folder(zip: &mut zip::ZipWriter<std::fs::File>, root: &Path, folder: &Path) -> Result<()> {
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
@@ -196,7 +185,7 @@ impl Manager {
         };
         ensure!(recent, "per le mappe serve un server 1.21.4 o più recente");
         let busy = self.claim(id, true)?;
-        let job = self.jobs.add();
+        let job = self.jobs.add("Mondo dalla mappa");
         let manager = self.clone();
         let id = id.to_owned();
         let task = tokio::spawn(async move {
@@ -271,7 +260,7 @@ impl Manager {
         self.back_up_before_change(busy, "prima della mappa").await?;
         self.progress(job, "Metto il mondo nel server", 0, None);
         let properties = std::fs::read_to_string(home.join("server.properties")).unwrap_or_default();
-        let level = level_name(&properties);
+        let level = crate::worlds::level_name(&properties);
         let stamp = now();
         for suffix in ["", "_nether", "_the_end"] {
             let old = home.join(format!("{level}{suffix}"));
@@ -316,10 +305,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_steps_and_level_name() {
+    fn reads_steps() {
         assert_eq!(step("[3/7] Fetching elevation..."), Some((3, "Scarico altitudine e terreno")));
         assert_eq!(step("hello"), None);
-        assert_eq!(level_name("level-name=citta\n"), "citta");
-        assert_eq!(level_name("level-name=../fuori\n"), "world");
     }
 }
