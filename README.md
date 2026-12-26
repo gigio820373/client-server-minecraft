@@ -14,6 +14,22 @@ Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli
 - [Dati e privacy](#dati-e-privacy)
 - [Cosa è stato provato](#cosa-è-stato-provato)
 
+## Schermate
+
+Dall'app per Mac, con un server Paper di prova. La versione Windows ha un aspetto diverso.
+
+| Console | Prestazioni |
+|---|---|
+| ![Console del server](docs/img/console.jpg) | ![Grafici di processore e memoria](docs/img/prestazioni.jpg) |
+
+| Amici | Auto-Tuner |
+|---|---|
+| ![Whitelist, Bedrock e tunnel](docs/img/amici.jpg) | ![Regolazione automatica](docs/img/auto-tuner.jpg) |
+
+| Backup | Telegram e Discord |
+|---|---|
+| ![Elenco dei backup](docs/img/backup.jpg) | ![Collegamento dei bot](docs/img/telegram-discord.jpg) |
+
 ## Scarica
 
 **[Vai all'ultima versione](../../releases/latest)** e, in fondo alla pagina, sotto "Assets", prendi **un solo file**:
