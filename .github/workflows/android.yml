@@ -17,7 +17,8 @@ jobs:
         with:
           gradle-version: "8.11.1"
       # The same signing key from one build to the next, so an update installs over the old one.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: key
         with:
           path: ~/cairn-key
           key: cairn-android-signing
@@ -26,6 +27,12 @@ jobs:
           mkdir -p ~/cairn-key
           test -f ~/cairn-key/beta.keystore || keytool -genkeypair -keystore ~/cairn-key/beta.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Cairn beta"
           echo "CAIRN_KEYSTORE=$HOME/cairn-key/beta.keystore" >> "$GITHUB_ENV"
+      # Kept at once: a later failure must not lose the key.
+      - uses: actions/cache/save@v4
+        if: steps.key.outputs.cache-hit != 'true'
+        with:
+          path: ~/cairn-key
+          key: cairn-android-signing
       - name: Java for Android
         run: python3 apps/android/fetch-jre.py
       - name: Build
@@ -55,3 +62,26 @@ jobs:
         with:
           name: prova
           path: apps/android/prova/
+
+  publish:
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cairn-android
+          path: apk
+      # A pre-release: "latest" stays the computer version.
+      - name: Android beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp apk/*.apk Cairn-android-beta.apk
+          sha256sum Cairn-android-beta.apk > Cairn-android-beta.apk.sha256
+          gh release view android-beta >/dev/null 2>&1 || gh release create android-beta --prerelease --target "$GITHUB_SHA" --title "Cairn per Android (beta, in prova)" --notes-file apps/android/RELEASE.md
+          gh release edit android-beta --notes-file apps/android/RELEASE.md
+          gh release upload android-beta Cairn-android-beta.apk Cairn-android-beta.apk.sha256 --clobber

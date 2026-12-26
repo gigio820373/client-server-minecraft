@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Packs Termux's OpenJDK 25 and the libraries it needs into assets/jre.zip, one per processor.
 Every package is checked against the SHA-256 of the repository index."""
-import hashlib, io, lzma, os, posixpath, subprocess, sys, tarfile, urllib.request, zipfile, shutil
+import hashlib, io, json, lzma, os, posixpath, subprocess, sys, tarfile, urllib.request, zipfile, shutil
 
 REPO = "https://packages.termux.dev/apt/termux-main/"
 # flavor -> (Android's name of the processor, Termux's)
@@ -141,3 +141,11 @@ if __name__ == "__main__":
     main = os.path.join(HERE, "app", "src", "main", "assets")
     os.makedirs(main, exist_ok=True)
     shutil.copy(bridge, main)
+    # playit.gg's plugin (MIT), checked against the digest GitHub records for it.
+    release = json.loads(get("https://api.github.com/repos/playit-cloud/playit-minecraft-plugin/releases/latest"))
+    asset = next(a for a in release["assets"] if a["name"].endswith(".jar"))
+    jar = get(asset["browser_download_url"])
+    assert "sha256:" + hashlib.sha256(jar).hexdigest() == asset["digest"], "checksum of playit"
+    with open(os.path.join(main, "playit.jar"), "wb") as f:
+        f.write(jar)
+    print("playit", release["tag_name"], len(jar), "bytes")

@@ -238,6 +238,7 @@ private fun ConsoleTab(engine: Engine, mine: Boolean, tick: Int) {
 @Composable
 private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, running: Boolean, stopped: Boolean) {
     var name by remember { mutableStateOf("") }
+    val context = LocalContext.current
     var changed by remember { mutableIntStateOf(0) }
     // The tick redraws this page when a download ends.
     val port = remember(changed, tick) { engine.store.property(server.id, "server-port") ?: "25565" }
@@ -273,7 +274,7 @@ private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, ru
                 if (playit) {
                     Note("Installato ✓ Avvia il server e cerca il link nella console.")
                     TextButton({ File(plugins, "playit.jar").delete(); changed++ }, enabled = stopped) { Text("Rimuovi") }
-                } else Button({ engine.job("Scarico playit") { Addons.playit(plugins) } }, enabled = stopped) { Text("Installa") }
+                } else Button({ engine.job("Installo playit") { Addons.playit(plugins, context.assets.open("playit.jar")) } }, enabled = stopped) { Text("Installa") }
             }
             Box1 {
                 Text("Telefono e console (Bedrock)", fontWeight = FontWeight.Bold)

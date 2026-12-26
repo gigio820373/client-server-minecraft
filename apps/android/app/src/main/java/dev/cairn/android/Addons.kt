@@ -33,15 +33,10 @@ object Addons {
         Net.download(Remote(file.getString("url"), "SHA-512", file.getJSONObject("hashes").getString("sha512")), File(plugins, "ViaVersion.jar"))
     }
 
-    /** playit.gg's own plugin: friends from outside join without opening ports. */
-    fun playit(plugins: File) {
-        val assets = Net.json("https://api.github.com/repos/playit-cloud/playit-minecraft-plugin/releases/latest").getJSONArray("assets").map { it }
-        val jar = assets.firstOrNull { it.getString("name").endsWith(".jar") } ?: error("Plugin playit non trovato")
-        val digest = jar.optString("digest").removePrefix("sha256:").takeIf { it.length == 64 }
-        Net.download(
-            Remote(jar.getString("browser_download_url"), if (digest != null) "SHA-256" else "", digest ?: ""),
-            File(plugins, "playit.jar"),
-        )
+    /** playit.gg's own plugin, packed in the app: friends from outside join without opening ports. */
+    fun playit(plugins: File, packed: java.io.InputStream) {
+        plugins.mkdirs()
+        packed.use { i -> File(plugins, "playit.jar").outputStream().use { i.copyTo(it) } }
     }
 
     /** Chunky draws the world in advance, so exploring later costs the server little. */
@@ -49,7 +44,9 @@ object Addons {
         val loader = URLEncoder.encode("[\"$type\"]", "UTF-8")
         val game = URLEncoder.encode("[\"$version\"]", "UTF-8")
         val base = "https://api.modrinth.com/v2/project/chunky/version?loaders=$loader&include_changelog=false"
-        val release = Net.array("$base&game_versions=$game").map { it }.firstOrNull() ?: error("Chunky non c'è ancora per $type $version")
+        // Without one marked for this version, the newest usually still works.
+        val release = Net.array("$base&game_versions=$game").map { it }.firstOrNull()
+            ?: Net.array(base).map { it }.firstOrNull() ?: error("Chunky non c'è per $type")
         val file = release.getJSONArray("files").map { it }.first { it.getBoolean("primary") }
         Net.download(Remote(file.getString("url"), "SHA-512", file.getJSONObject("hashes").getString("sha512")), File(dir, "Chunky.jar"))
     }

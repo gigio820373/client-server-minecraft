@@ -9,6 +9,7 @@ with a graphical interface (currently in Italian).
 
 Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli amici non possono entrare.
 
+- [Android (beta)](#android-beta-in-prova)
 - [Scarica](#scarica)
 - [Installazione](#installazione)
 - [Il primo server](#il-primo-server)
@@ -49,6 +50,12 @@ Schermate vere delle due app, con un server Paper di prova in locale.
 | Backup | Telegram e Discord |
 |---|---|
 | ![Elenco dei backup](docs/img/backup.jpg) | ![Collegamento dei bot](docs/img/telegram-discord.jpg) |
+
+## Android (beta, in prova)
+
+**Stiamo lavorando alla versione Android.** È un'unica app per telefoni e tablet, che si adatta da sola al
+dispositivo. La stiamo ancora testando, ma puoi già provarla:
+[scarica l'APK](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk) · [note sulla beta](apps/android/RELEASE.md).
 
 ## Scarica
 

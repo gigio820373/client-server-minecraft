@@ -39,7 +39,7 @@ class ServerTest {
         val server = engine.store.list().first { it.name == "prova-$type" }
         val plugins = java.io.File(engine.store.game(server.id), "plugins")
         if (type == "paper") {
-            Addons.playit(plugins)
+            Addons.playit(plugins, app.assets.open("playit.jar"))
             Addons.chunky(plugins, type, version)
         }
         engine.start(server.id)
