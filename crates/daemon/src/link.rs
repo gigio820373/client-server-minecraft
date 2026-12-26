@@ -117,7 +117,8 @@ impl Manager {
     }
 
     fn link_save(&self, config: &Config) -> Result<()> {
-        self.platform.write_private(&self.link_path(), &serde_json::to_vec(config)?)
+        self.platform.write_private(&self.link_path(), &serde_json::to_vec(config)?)?;
+        Ok(())
     }
 
     pub async fn link_status(&self) -> Result<Value> {
