@@ -51,6 +51,17 @@ Schermate vere delle due app, con un server Paper di prova in locale.
 |---|---|
 | ![Elenco dei backup](docs/img/backup.jpg) | ![Collegamento dei bot](docs/img/telegram-discord.jpg) |
 
+## Mappa vera (con Arnis)
+
+Su PC e Mac, "Mappa vera" trasforma un posto reale nel mondo del server: incolli le coordinate da Google
+Maps e scegli la grandezza. Il file .zip creato nei Download si importa nell'app Android. Serve un server
+Minecraft Java 1.21.4 o più recente.
+
+Crediti: [Arnis](https://github.com/louis-e/arnis) di Louis Erbkamm (louis-e) e collaboratori
+(Apache 2.0); dati © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL);
+[Building data by the Arnis project](https://tiles.arnisproject.com/entries/v1/TERMS.txt), solo per uso non
+commerciale. Arnis è scaricato dalle sue versioni ufficiali e non è modificato.
+
 ## Android (beta, in prova)
 
 **Stiamo lavorando alla versione Android.** È un'unica app per telefoni e tablet, che si adatta da sola al

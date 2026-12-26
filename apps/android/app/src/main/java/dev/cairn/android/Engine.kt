@@ -300,6 +300,30 @@ class Engine(private val context: Context) {
         }.also { it.start() }
     }
 
+    /** Replaces a stopped server's world with one from a .zip; the old world is kept aside. */
+    fun importWorld(id: String, open: () -> java.io.InputStream) = job("Importo il mondo") {
+        require(active?.id != id) { "Ferma prima il server" }
+        val game = store.game(id)
+        val stamp = System.currentTimeMillis()
+        // A fresh folder: whatever fails, the current world is untouched.
+        val work = File(game, "import-$stamp").apply { mkdirs() }
+        try {
+        WorldZip.unpack(open(), work)
+        val world = work.walkTopDown().maxDepth(3).filter { File(it, "level.dat").isFile }
+            .minByOrNull { it.path.length } ?: error("Nel file .zip non c'è un mondo (manca level.dat)")
+        val level = store.property(id, "level-name")?.takeIf { it.matches(Regex("[\\w .-]+")) && !it.startsWith(".") } ?: "world"
+        for (suffix in listOf("", "_nether", "_the_end")) {
+            val old = File(game, level + suffix)
+            if (old.exists()) require(old.renameTo(File(game, "$level$suffix-prima-$stamp"))) { "Non riesco a spostare il mondo attuale" }
+        }
+        require(world.renameTo(File(game, level))) { "Non riesco a mettere il nuovo mondo" }
+        log("Mondo importato. Quello di prima è nella cartella $level-prima-$stamp.")
+        } finally {
+            // Only the folder made above; after a success at most leftovers remain in it.
+            if (work.exists()) work.deleteRecursively()
+        }
+    }
+
     fun delete(id: String) {
         if (active?.id == id) return
         store.home(id).deleteRecursively()

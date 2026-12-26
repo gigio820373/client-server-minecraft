@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { rpc, useDaemonEvent } from "./api";
 import Backups from "./Backups";
+import MapWorld from "./MapWorld";
 import Bots from "./Bots";
 import Diagnosis, { type Fix } from "./Diagnosis";
 import ExternalChanges from "./Drift";
@@ -77,7 +78,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [panel, setPanel] = useState<"console" | "friends" | "mods" | "files" | "backups" | "tuner" | "bots">("console");
+  const [panel, setPanel] = useState<"console" | "friends" | "mods" | "files" | "backups" | "tuner" | "bots" | "map">("console");
   const box = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const active = instance.state === "running" || instance.state === "stopping";
@@ -142,6 +143,11 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
             {panel === "bots" ? "Torna alla console" : "Bot di prova"}
           </button>
         )}
+        {server && (
+          <button className="button" onClick={() => setPanel((p) => (p === "map" ? "console" : "map"))}>
+            {panel === "map" ? "Torna alla console" : "Mappa vera"}
+          </button>
+        )}
         <button className="button" onClick={() => setPanel((p) => (p === "files" ? "console" : "files"))}>
           {panel === "files" ? "Torna alla console" : "File"}
         </button>
@@ -195,6 +201,8 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
         <Tuner id={instance.id} />
       ) : panel === "bots" ? (
         <Bots instance={instance} />
+      ) : panel === "map" ? (
+        <MapWorld id={instance.id} stopped={!active} />
       ) : panel === "friends" ? (
         <Friends instance={instance} onChanged={onChanged} />
       ) : panel === "files" ? (

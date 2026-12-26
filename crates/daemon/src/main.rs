@@ -1,6 +1,7 @@
 //! `cairnd`: headless engine. Owns the database and the instance lifecycle;
 //! the game processes belong to their shims.
 
+mod arnis;
 mod bots;
 mod crossplay;
 mod data;

@@ -245,6 +245,12 @@ async fn dispatch(
             let params: CrossplayParams = parse(params)?;
             app(manager.set_helper(&params.instance_id, params.enabled).await)
         }
+        "world.fromMap" => {
+            let id = params["instanceId"].as_str().unwrap_or_default().to_owned();
+            let point = params["point"].as_str().unwrap_or_default().to_owned();
+            let side = params["side"].as_u64().and_then(|s| u32::try_from(s).ok()).unwrap_or(500);
+            app(manager.arnis_job(&id, &point, side).map(|job| serde_json::json!({ "jobId": job })))
+        }
         "link.get" => app(manager.link_status().await),
         "link.set" => app(manager.link_set(params["enabled"] == true).await),
         "link.newCode" => app(manager.link_new_code().await),

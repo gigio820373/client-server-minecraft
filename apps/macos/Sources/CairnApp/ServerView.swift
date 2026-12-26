@@ -9,6 +9,7 @@ enum Page: String, CaseIterable, Identifiable {
     case helper = "Aiutante"
     case mods = "Mod"
     case bots = "Bot di prova"
+    case map = "Mappa vera"
     case files = "File"
     var id: String { rawValue }
 }
@@ -45,6 +46,7 @@ struct ServerView: View {
             case .helper: HelperView(server: server)
             case .mods: ModsView(server: server)
             case .bots: BotsView(server: server)
+            case .map: MapWorldView(server: server)
             case .files: FilesView(server: server)
             }
         }

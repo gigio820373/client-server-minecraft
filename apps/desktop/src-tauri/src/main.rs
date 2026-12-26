@@ -42,6 +42,7 @@ const METHODS: &[&str] = &[
     "share.setBedrock",
     "helper.get",
     "helper.set",
+    "world.fromMap",
     "link.get",
     "link.set",
     "link.newCode",
@@ -98,7 +99,12 @@ async fn rpc(method: String, params: Value) -> Result<Value, String> {
 /// Opens the pages of the bot set-up in the system browser, and nothing else.
 #[tauri::command]
 fn open_link(url: String) -> Result<(), String> {
-    const ALLOWED: &[&str] = &["https://t.me/", "https://discord.com/"];
+    const ALLOWED: &[&str] = &[
+        "https://t.me/",
+        "https://discord.com/",
+        "https://github.com/louis-e/arnis",
+        "https://www.openstreetmap.org/copyright",
+    ];
     let plain = url.bytes().all(|b| b.is_ascii_alphanumeric() || b":/.?=&_-@".contains(&b));
     if !plain || !ALLOWED.iter().any(|prefix| url.starts_with(prefix)) {
         return Err("link not allowed".into());
