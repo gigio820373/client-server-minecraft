@@ -40,6 +40,12 @@ struct FilesView: View {
                 Text(file.path).lineLimit(1).truncationMode(.head).tag(file.path)
             }
             .frame(minWidth: 180, idealWidth: 220, maxWidth: 320)
+            .overlay {
+                if files.isEmpty {
+                    Text("Nessun file: avvia il server almeno una volta.")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                }
+            }
 
             VStack(alignment: .leading, spacing: 8) {
                 if server.isActive {

@@ -1,269 +1,158 @@
 # Cairn
 
-Server Minecraft locali: demone Rust headless e app desktop Tauri. Design in [docs/DESIGN.md](docs/DESIGN.md).
+Cairn crea e gestisce **server Minecraft Java sul tuo computer**, con pulsanti al posto del terminale.
+È gratuito, in italiano, per Windows e per Mac.
 
-**Stato: Milestone 6 (primo blocco).** Vanilla, Paper, Fabric, Quilt, Forge e NeoForge; import di modpack con
-Sanitizer e quarantena; "Gioca con gli amici"; backup, diagnosi e metriche.
+Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli amici non possono entrare.
 
-## Requisiti
-- Rust stable (1.89+), Node 24
-- Windows: Visual Studio Build Tools (carico C++) · macOS: Xcode Command Line Tools
+- [Scarica](#scarica)
+- [Installazione](#installazione)
+- [Il primo server](#il-primo-server)
+- [Far entrare gli amici](#far-entrare-gli-amici)
+- [Cosa puoi fare](#cosa-puoi-fare)
+- [Problemi comuni](#problemi-comuni)
+- [Dati e privacy](#dati-e-privacy)
+- [Cosa è stato provato](#cosa-è-stato-provato)
 
-## App desktop
-```
-cd apps/desktop
-npm ci
-npm run tauri build -- --debug --no-bundle
-cd ../..
-cargo build --workspace
-./target/debug/cairn-desktop
-```
-L'app avvia il demone se serve. Chiudendo la finestra resta nell'area di notifica; i server
-appartengono al demone e restano accesi anche uscendo. In sviluppo: `npm run tauri dev`.
+## Scarica
 
-L'interfaccia parla col demone solo attraverso il lato Rust di Tauri: il token non arriva al
-JavaScript, e `instance.create` (programmi arbitrari) è riservato alla CLI.
+**[Vai all'ultima versione](../../releases/latest)** e, in fondo alla pagina, sotto "Assets", prendi **un solo file**:
 
-## Modpack
-"Importa modpack" accetta `.mrpack`, zip CurseForge, cartelle Prism/MultiMC/ATLauncher e server
-pack. Cairn scarica e verifica le mod, poi mostra cosa mette da parte e perché; decidi tu prima di
-creare il server. Niente viene cancellato: le mod escluse stanno in `.cairn/quarantine` e si
-ripristinano dalla scheda "Mod" a server fermo. Le tue scelte vengono ricordate (`sanitizer.json`).
-
-Il Sanitizer usa, nell'ordine: le tue scelte, le regole in `rules/client-mods.toml`, i metadati
-della mod, il bytecode della classe `@Mod` (Forge/NeoForge) e, solo se lo chiedi, Modrinth.
-Può sbagliare: se il server non parte, guarda la console e la scheda "Mod".
-
-CurseForge richiede una tua chiave API gratuita (per ora salvata in un file privato nella cartella
-dati, non nel portachiavi di sistema). Le mod che l'autore non lascia scaricare a terzi
-vengono elencate con il link, da scaricare a mano.
-
-```
-./target/debug/cairn modpack import prova pacchetto.mrpack              # solo revisione
-./target/debug/cairn modpack import prova pacchetto.mrpack --accept-eula
-./target/debug/cairn mods prova                                          # enable|disable <jar>
-```
-
-## Backup, crash e metriche
-La scheda "Backup" salva il server (mondi, configurazioni, mod) a mano o a intervalli mentre è
-acceso: in quel caso Cairn sospende il salvataggio del gioco (`save-off`, `save-all flush`, copia,
-`save-on`). Ogni file è conservato una volta sola. Il ripristino richiede il server fermo, verifica
-tutto prima di toccare i file e salva prima lo stato attuale. Porta e rete restano quelle scelte in
-Cairn. I backup stanno in `snapshots/<id>` nella cartella dati e restano anche se elimini il server.
-
-Dopo un crash l'app mostra la causa probabile. Le regole sono in `rules/diagnostics.toml`; puoi
-aggiungerne in un `diagnostics.toml` nella cartella dati. A server acceso si vedono CPU, RAM e
-giocatori online.
-
-```
-./target/debug/cairn backup prova create "prima delle mod"
-./target/debug/cairn backup prova                              # elenco
-./target/debug/cairn backup prova restore <id>
-./target/debug/cairn backup prova auto 6 10                    # ogni 6 ore, ne tiene 10
-./target/debug/cairn diagnose prova                            # anche metrics, memory, port
-```
-
-## Giocare con gli amici
-Nella scheda del server, "Gioca con gli amici". Tutte le opzioni sono gratuite:
-
-| Opzione | Porte sul router | Gli amici installano | Cairn fa |
-|---|---|---|---|
-| playit.gg (tunnel "Minecraft Java") | nessuna | nulla | rileva il programma, guida, salva l'indirizzo |
-| Tailscale (piano Personal) | nessuna | Tailscale | legge il tuo IP Tailscale |
-| Stessa rete Wi-Fi | nessuna | nulla | mostra IP e porta |
-| Porta sul router | una TCP | nulla | UPnP su richiesta, valori per farlo a mano, controllo CGNAT |
-
-Cairn non installa i tunnel e non crea account. La porta aperta con UPnP viene chiusa quando il
-server si ferma (e comunque scade dopo 12 ore). Attiva sempre la whitelist prima di dare l'indirizzo.
-
-## Protezioni
-- Un server con `online-mode=false` ascolta solo su questo computer: avvio in rete, "rete locale" e
-  porta sul router vengono rifiutati.
-- Prima di spostare una mod viene fatto un backup ("Prima di una modifica"); più modifiche di
-  seguito senza riavviare il server ne condividono uno. Ne restano dieci.
-- Se `server-ip`, `server-port` o `enable-rcon` vengono cambiati fuori da Cairn, l'app lo segnala:
-  si tiene la modifica o si ripristina il valore. Niente viene sovrascritto in silenzio.
-- Da 1.8 a 1.18 Cairn applica la
-  [correzione Log4Shell indicata da Mojang](https://www.minecraft.net/en-us/article/important-message--security-vulnerability-java-edition).
-
-## Auto-Tuner
-
-Scheda "Auto-Tuner" di un server. In modalità automatica, a ogni avvio Cairn sceglie heap, garbage
-collector (G1), distanza visiva e di simulazione in base a core veloci, RAM, numero di mod e profilo
-(Eco, Bilanciato, Massime prestazioni). Ogni valore può essere Automatico, Bloccato o in un
-Intervallo. I server nuovi partono in automatico; quelli esistenti restano manuali finché non lo
-attivi. Una modifica fatta a mano a `server.properties` non viene sovrascritta. Prima di riscriverlo,
-Cairn ne tiene una copia in `server.properties.before-tuning`.
-
-Dalla versione 1.20.3, in automatico, Cairn chiede `tick query` ogni minuto e mostra il tempo per
-tick. La richiesta e la risposta compaiono nella console.
-
-**Governor** (solo Paper 1.20.3+, da attivare a parte): se il 95% dei tick supera 45 ms due volte di
-fila, abbassa prima la simulazione e poi la distanza visiva; quando per qualche minuto resta sotto
-30 ms le rialza, mai oltre i valori di avvio. I valori bloccati non si toccano. Aggiunge al server il
-plugin `CairnBridge`, che obbedisce solo alla console, e lo toglie se lo disattivi. Il sorgente è in
-`crates/daemon/bridge`.
-
-## Bedrock (crossplay)
-
-Scheda "Amici" di un server Paper 1.20.5+: installa Geyser, Floodgate e ViaVersion dai siti
-ufficiali, verificando le impronte, e mette `enforce-secure-profile=false` (ripristinato quando
-disattivi). Geyser ascolta sulla porta UDP 19132 (o la successiva libera), solo in locale se il server
-non è aperto alla rete. L'interruttore "Lascia entrare i giocatori Bedrock" vale subito anche a server
-acceso: lo applica il plugin `CairnBridge`, che fa uscire chi è entrato da Bedrock. La porta resta
-comunque in ascolto. Installare o togliere i plugin richiede il server fermo.
-
-## Scoperta in rete locale
-
-Un server acceso e aperto alla rete si annuncia da solo (come "Apri in LAN"): chi è nella stessa rete
-lo trova in fondo alla lista Multiplayer di Java Edition.
-
-## Bot di prova
-
-Fino a 10 giocatori finti (Mineflayer) che camminano a caso, per vedere come regge il server. Entrano solo in
-un server con `online-mode=false` chiuso alla rete: conviene usare un server apposito, perché in quella modalità
-i giocatori veri hanno un altro identificativo e non ritrovano il loro inventario. Serve Node.js 22 o più
-recente; la libreria (circa 550 MB) si scarica con un clic la prima volta.
-
-## Aiutante in gioco (Paper)
-
-Dalla scheda "Bot di prova" si permette l'aiutante. In gioco `/bot` chiama il proprio e apre il menu a pulsanti
-(va bene anche da telefono); un clic destro sull'aiutante fa lo stesso. Ogni ordine ha il suo comando:
-
-| Comando | Cosa fa |
+| Il tuo computer | File da scaricare |
 |---|---|
-| `segui`, `fermo`, `vieni`, `guardia` | si muove con te, aspetta, ti raggiunge o sorveglia un punto |
-| `casa`, `torna` | ricorda casa e ci torna |
-| `orto` | raccoglie, ripianta e semina la terra zappata |
-| `legna` | taglia alberi veri e ripianta il germoglio |
-| `miniera` | prende i minerali già in vista (serve un piccone nello zaino) |
-| `animali` | tosa e fa riprodurre, fino a 12 per specie |
-| `raccogli`, `pesca`, `cucina`, `torce` | oggetti a terra, pesca, fornaci, luce nei posti bui |
-| `cassa`, `prendi`, `zaino`, `dammi` | deposita, rifornisce, mostra lo zaino, consegna |
-| `tutto` | fa a giro orto, raccolta, animali, fornaci e cassa |
-| `stato`, `consiglio`, `nome`, `off` | cosa sta facendo, prossimo passo, nome, congedo |
+| Windows 10 o 11 a 64 bit (processore Intel o AMD) | `Cairn_..._x64-setup.exe` |
+| Mac con chip Apple (M1 o successivo) e macOS 26 o successivo | `Cairn.dmg` |
 
-Difende dai mostri, avvisa di creeper e vita bassa, passa da mangiare. Zaino, nome e casa restano salvati e
-l'aiutante torna da solo quando rientri. È un venditore ambulante mosso dal plugin di Cairn, con regole fisse
-(non è un'intelligenza artificiale). La pesca è simulata.
+I file "Source code" contengono il codice: per usare Cairn non servono.
+Sui Mac con processore Intel l'app non funziona.
 
-## Telegram e Discord
+Serve internet per creare un server. Java e il server Minecraft li scarica Cairn dalle fonti ufficiali.
+Per far girare un server conviene avere almeno 8 GB di RAM.
 
-Si attivano dall'app (pulsante "Telegram e Discord"), con una procedura guidata: crei un bot tuo
-(BotFather su Telegram, sito sviluppatori su Discord), incolli il token in Cairn e colleghi il tuo
-account scrivendo al bot il codice mostrato. Il bot risponde solo in privato e solo agli account
-collegati. Comandi: `aiuto`, `server`, `usa`, `stato`, `giocatori`, `avvia`, `ferma`, `backup`,
-`di`, `whitelist`, `bot` (comanda l'aiutante in gioco) e, solo se lo abiliti, `console`.
-Nessuna porta viene aperta. Il token resta in `remote.json`, leggibile solo dal tuo utente.
-Funziona finché il computer è acceso e il motore di Cairn è attivo.
+`SHA256SUMS.txt` contiene le impronte dei file, per chi vuole controllare che il download sia integro.
 
-## File del server
+## Installazione
 
-La scheda "File" modifica le configurazioni (properties, yml, json, toml) a server fermo: prima
-salva un backup, rifiuta un testo con errori di formato e non sovrascrive modifiche fatte altrove.
+Le app non hanno una firma a pagamento di Microsoft o Apple, quindi al primo avvio il sistema avvisa.
+Scarica Cairn solo da questa pagina.
 
-## Purpur e Folia
+### Windows
 
-Si scelgono alla creazione del server come gli altri tipi. Purpur accetta i plugin di Paper (quindi
-aiutante, crossplay e controllo delle distanze funzionano); pubblica però solo impronte MD5. Folia è
-per server con molti giocatori sparsi e **non** accetta i plugin normali: niente aiutante né crossplay.
+1. Apri il file `.exe` scaricato.
+2. Se compare "PC protetto da Windows", premi **Ulteriori informazioni** e poi **Esegui comunque**.
+3. Segui l'installazione e apri Cairn dal menu Start.
 
-## Installer
+Chiudendo la finestra, Cairn resta nell'area di notifica vicino all'orologio. Da lì puoi uscire lasciando
+i server accesi, oppure fermarli ed uscire.
 
-- Windows: chiudi Cairn e fai doppio clic su `crea-installer.bat`; l'installer finisce in
-  `target\release\bundle\nsis`.
-- Mac: `bash build-mac.command` produce anche `apps/macos/build/Cairn.dmg`.
+### Mac
 
-Nessuno dei due è firmato ufficialmente: Windows mostra un avviso SmartScreen e su un altro Mac
-l'app va autorizzata a mano.
+1. Apri `Cairn.dmg` e trascina **Cairn** nella cartella **Applicazioni**.
+2. Apri Cairn. Se macOS la blocca, chiudi l'avviso, vai in **Impostazioni di Sistema > Privacy e sicurezza**
+   e premi **Apri comunque**.
 
-## Riga di comando
-```
-cargo build --workspace
-cargo test --workspace
-./target/debug/cairn daemon start
-./target/debug/cairn versions paper
-# --accept-eula: accetti tu https://aka.ms/MinecraftEULA
-./target/debug/cairn server create prova --type paper --version 26.3 --accept-eula
-./target/debug/cairn start prova
-./target/debug/cairn logs prova --follow
-./target/debug/cairn send prova <comando>
-./target/debug/cairn stop prova
-./target/debug/cairn daemon stop            # --detach lascia i server accesi
-```
-Il server ascolta solo su `127.0.0.1`; `--lan` lo apre alla rete locale. Altre opzioni:
-`--memory <MB>`, `--port`, `--experimental`, `--keep-running`, `--allow-x64` (Windows ARM).
-`cairn create <nome> -- <programma> <argomenti>` resta disponibile per processi generici.
+Chiudendo la finestra, Cairn resta nella barra dei menu in alto. Altri casi sono nella
+[guida per Mac](LEGGIMI-MAC.md).
 
-`CAIRN_HOME` sposta la cartella dati (default `%LOCALAPPDATA%\Cairn` o
-`~/Library/Application Support/Cairn`).
+## Il primo server
 
-## Crate
-`core` tipi · `protocol` messaggi · `platform` trait · `platform-windows`/`platform-macos` ·
-`host` selezione adapter · `store` SQLite · `daemon` (`cairnd`) · `shim` (`cairn-shim`) ·
-`cli` (`cairn`) · `vault` download verificati e deduplicati · `java` runtime isolati ·
-`providers` Vanilla, Paper e mod loader · `modpack` import e Sanitizer · `network` IP, router, tunnel · `client` connessione IPC · `apps/desktop` Tauri e React · `e2e` test di accettazione e server finto.
+1. Premi **Nuovo server** (su Windows "Nuovo stack").
+2. Scegli il **tipo**:
+   - **Vanilla**: Minecraft così com'è.
+   - **Paper** o **Purpur**: per i plugin, più leggeri. Paper è la scelta consigliata per iniziare.
+   - **Fabric**, **Quilt**, **Forge**, **NeoForge**: per le mod.
+   - **Folia**: solo per server con molti giocatori, non accetta i plugin normali.
+3. Scegli la **versione** di Minecraft, la stessa con cui giocate.
+4. Dai un **nome**. La memoria puoi lasciarla vuota: la sceglie Cairn. La porta va bene `25565`.
+5. Leggi e accetta l'[EULA di Minecraft](https://aka.ms/MinecraftEULA), poi premi **Costruisci**.
+6. Quando è pronto premi **Avvia** e aspetta che nella console compaia `Done`.
+7. In Minecraft Java: **Multigiocatore > Aggiungi server**, indirizzo `localhost`.
 
-Test con server reali (scarica centinaia di MB, richiede la tua accettazione dell'EULA):
-```
-CAIRN_ACCEPT_EULA=1 cargo test -p cairn-e2e --test real_servers -- --ignored --nocapture
-```
+Per spegnere usa **Ferma**, che salva il mondo. **Termina** chiude di colpo: usalo solo se il server è bloccato.
 
-## Limiti noti
-- Backup, diagnosi e metriche (M5) sono provati solo con un server finto su Linux: mai su Windows,
-  macOS o con un Minecraft vero.
-- I backup non sono compressi e non si esportano dall'app; lo spazio su disco non viene controllato
-  prima di copiare.
-- Il numero di backup automatici da tenere si cambia solo dalla CLI.
-- Con plugin che riscrivono i messaggi, l'elenco dei giocatori può essere incompleto.
-- Le versioni sotto 1.8 sono rifiutate. Quelle da 1.8 a 1.18 non sono mai state avviate dal vivo.
-- Un tunnel (playit, Tailscale) raggiunge anche un server che ascolta solo in locale: con
-  `online-mode=false` l'app avvisa, ma non può bloccarlo.
-- Il Governor funziona solo su Paper: Vanilla non ha un comando per le distanze, per Fabric e Forge
-  servirebbe una mod. Non ancora provato su un server Paper vero.
-- Non regola `spigot.yml`, `bukkit.yml`, i file di Paper e Purpur, né le priorità di sistema; non
-  misura il disco né l'alimentazione a batteria; non sceglie ZGC.
-- La lettura di `tick query` non è ancora confermata su un server vero.
-- Import CurseForge mai provato con una chiave vera; Prism, ATLauncher e server pack mai provati
-  con esportazioni vere. Provato dal vivo un solo `.mrpack` (Fabulously Optimized).
-- L'analisi del bytecode non legge le mod Fabric.
-- Gli installer dei loader scaricano da sé librerie e server Mojang, fuori dal vault.
-- Le mod scaricate a mano non compaiono nella scheda "Mod".
-- Non si possono aggiungere o aggiornare mod di un server esistente dall'app.
-- Su Windows le JVM dei server usano il loopback TCP al posto dei socket AF_UNIX
-  (`-Djdk.net.unixdomain.tmpdir`): sotto `AppData` la connessione può fallire.
-- Paper scarica da sé il server Mojang e le librerie al primo avvio, fuori dal vault.
-- L'app non ha ancora installer, e il demone va compilato accanto all'eseguibile.
-- I tipi TypeScript in `apps/desktop/src/types.ts` sono copiati a mano dal protocollo.
-- Il Composer copre Core, Versione, Memoria, Rete e Identità; Crossplay e Backup arrivano con le
-  rispettive milestone; il loader usa la versione consigliata (`--loader-version` dalla CLI).
-- Non ci sono ancora rimozione dei runtime Java né pulizia del vault.
-- L'annullamento di un job durante l'estrazione di Java la lascia terminare in background.
-- Su macOS, se lo shim muore il server viene terminato dal demone (subito, o al riavvio), non dal kernel.
-- Eventuali processi nipoti su macOS vengono chiusi solo con il loro process group.
-- Gli eventi non hanno replay: dopo una disconnessione si rilegge con `instance.logs`.
-- Il log della console riparte da zero a ogni avvio.
+## Far entrare gli amici
 
-## Mac (Apple Silicon, dall'M1 in poi)
+Apri **Gioca con gli amici** (su Mac la scheda **Amici**).
 
-Serve macOS 26 o successivo, Xcode 26 e Rust. Sul Mac, nella cartella del progetto:
+Prima di tutto attiva la **whitelist**: scrivi il nome Minecraft esatto di ogni amico, e il tuo, e premi
+**Ammetti**. Il server deve essere acceso.
 
-    bash build-mac.command
+Poi scegli come collegarvi:
 
-Lo script prova il motore, lo compila, crea `apps/macos/build/Cairn.app` e scrive l'esito in `verifica-mac.log`.
+| Metodo | Quando usarlo | Cosa serve |
+|---|---|---|
+| Stessa rete Wi-Fi | amici in casa tua | "Apri alla rete", poi date l'indirizzo mostrato |
+| [playit.gg](https://playit.gg) | amici lontani, il modo più semplice | programma e account playit, creati da te |
+| [Tailscale](https://tailscale.com) | gruppo ristretto, rete privata | Tailscale installato da te e dagli amici |
+| Porta sul router | senza servizi di terzi | accesso al router; non funziona con il CGNAT |
 
-L'app è in SwiftUI con il Liquid Glass di Apple e usa lo stesso motore (`cairnd`) della versione Windows.
-Ha: console, avvio e arresto, creazione di server, prestazioni, amici (whitelist, Bedrock, tunnel, router),
-Auto-Tuner, backup e aiutante. Per ora mancano import dei modpack, gestione delle mod e bot di prova.
+"Apri alla rete" si può usare solo a server fermo. Con playit.gg il traffico passa dai loro server.
+Aprire la porta sul router espone il server a tutta Internet: tieni sempre la whitelist.
 
-Sul Mac, inoltre, il motore impedisce lo stop automatico finché un server è acceso (`caffeinate`) e conta i core
-veloci leggendo il nome di ogni livello (M5 Pro e Max non hanno core a basso consumo).
+**Telefono e console (Bedrock)**, solo su Paper 1.20.5 o successivo: a server fermo premi **Attiva**.
+Cairn installa Geyser, Floodgate e ViaVersion dai siti ufficiali. La porta è UDP, di solito `19132`.
 
+## Cosa puoi fare
+
+| Funzione | A cosa serve |
+|---|---|
+| Console | leggere cosa succede e mandare comandi (`op`, `gamemode`, `say`…) |
+| Prestazioni | processore, memoria, tempo per tick e giocatori online |
+| Auto-Tuner | sceglie memoria e distanze visive in base al computer; puoi bloccare i valori |
+| Backup | copie a mano o a intervalli, anche a server acceso, e ripristino |
+| File | modificare `server.properties` e le configurazioni a server fermo |
+| Importa modpack | `.mrpack`, zip CurseForge, cartelle Prism/MultiMC; le mod solo client vengono messe da parte, non cancellate |
+| Mod | rimettere o togliere le mod di un modpack |
+| Aiutante in gioco | su Paper e Purpur, si chiama con `/bot`: orto, legna, animali, difesa. Ha regole fisse, non è un'intelligenza artificiale |
+| Bot di prova | fino a 10 giocatori finti per vedere se il server regge. Richiede [Node.js](https://nodejs.org) 22 o successivo e scarica circa 550 MB |
+| Telegram e Discord | comandare i server dal telefono con un bot creato da te |
+| Spazio su disco | quanto occupa Cairn e pulizia dei file riscaricabili |
+
+Dopo un crash Cairn mostra la causa probabile, quando la riconosce. Con CurseForge serve una tua chiave
+API gratuita.
+
+## Problemi comuni
+
+| Problema | Cosa fare |
+|---|---|
+| "port is already in use" | un altro programma, o un altro server, usa la porta: cambiala |
+| Gli amici non entrano | server acceso? "Apri alla rete" fatto? whitelist giusta? stessa versione di Minecraft? |
+| Il server si chiude da solo | guarda la console e il riquadro con la causa; se hai appena aggiunto mod, controlla la scheda Mod |
+| Lag | scegli il profilo giusto in Auto-Tuner, riduci la distanza visiva, chiudi altri programmi |
+| "Motore non raggiungibile" | premi **Avvia il motore** |
+
+## Dati e privacy
+
+Server, mondi e backup stanno sul tuo computer:
+
+- Windows: `%LOCALAPPDATA%\Cairn`
+- Mac: `~/Library/Application Support/Cairn`
+
+Cairn scarica Java, server e plugin dai rispettivi siti. Il controllo del router chiede il tuo indirizzo
+pubblico ad `api.ipify.org`; l'importazione può interrogare Modrinth, solo se lo chiedi. Il file
+`remote.json` contiene i token dei tuoi bot: **non mandarlo a nessuno**.
+
+Disinstallando l'app, la cartella dei dati resta. Cancellala solo se vuoi perdere mondi e backup.
+
+## Cosa è stato provato
+
+È un progetto giovane: **fai un backup** prima di usarlo con un mondo a cui tieni.
+
+- **Mac**, con un server Paper vero: creazione, avvio e arresto, backup e ripristino, modifica dei file,
+  prestazioni, Auto-Tuner, installazione dei plugin Bedrock.
+- **Windows**: compilazione e test automatici.
+- **Non ancora provati dal vivo**: aiutante in gioco, bot di prova, importazione di modpack sul Mac,
+  ingresso di giocatori veri (anche Bedrock), Telegram, Discord, playit.gg, porta sul router.
+
+Se qualcosa non va apri una [segnalazione](../../issues), scrivendo sistema, versione di Minecraft e cosa
+dice la console.
+
+## Per chi sviluppa
+
+Requisiti, comandi e architettura sono in [docs/SVILUPPO.md](docs/SVILUPPO.md).
 
 ## Licenza e note
 
-Codice rilasciato con licenza MIT (vedi `LICENSE`).
+Codice rilasciato con licenza MIT (vedi [LICENSE](LICENSE)).
 
 Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.
-
-Alcune parti non sono ancora state provate su server o computer reali: usalo tenendo un backup dei tuoi mondi.

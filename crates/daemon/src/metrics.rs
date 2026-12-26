@@ -38,10 +38,18 @@ pub fn has_tick_query(version: &str) -> bool {
     }
 }
 
+/// Splits a console line into its prefix and what was said. Paper 26 puts
+/// "System chat: " before the game's own messages; player chat starts with a
+/// name in angle brackets either way.
+pub(crate) fn split_line(line: &str) -> Option<(&str, &str)> {
+    let (prefix, text) = line.split_once("]: ")?;
+    Some((prefix, text.strip_prefix("System chat: ").unwrap_or(text)))
+}
+
 /// The percentiles line, which may be a continuation without a log prefix.
 /// Chat cannot produce it: its text always starts with the player's name.
 fn parse_tick(line: &str) -> Option<Tick> {
-    let text = match line.split_once("]: ") {
+    let text = match split_line(line) {
         Some((prefix, text)) if prefix.ends_with("INFO") => text,
         Some(_) => return None,
         None => line,
@@ -107,7 +115,7 @@ impl Series {
                 self.tick = Some(tick);
                 self.ticks_read += 1;
             }
-            let Some((prefix, text)) = line.split_once("]: ") else { continue };
+            let Some((prefix, text)) = split_line(line) else { continue };
             if !prefix.ends_with("INFO") {
                 continue;
             }
@@ -203,5 +211,20 @@ mod tests {
     fn samples_a_real_process() {
         let samples = Probe::default().sample(&[std::process::id()], 1);
         assert!(samples.len() == 1 && samples[0].1.memory_bytes > 0);
+    }
+}
+
+#[cfg(test)]
+mod paper_26 {
+    use super::*;
+
+    #[test]
+    fn system_chat_prefix_is_ignored() {
+        let (_, text) = split_line("[01:42:57 INFO]: System chat: Saved the game").unwrap();
+        assert_eq!(text, "Saved the game");
+        assert!(parse_tick("[01:42:18 INFO]: System chat: Percentiles: P50: 0.4ms P95: 0.5ms P99: 1.1ms.")
+            .is_some());
+        let (_, chat) = split_line("[01:00:00 INFO]: <a> System chat: Saved the game").unwrap();
+        assert_ne!(chat, "Saved the game");
     }
 }

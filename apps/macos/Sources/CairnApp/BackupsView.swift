@@ -34,11 +34,15 @@ struct BackupsView: View {
                     Button("Applica") { apply("backup.setPolicy", ["everyHours": everyHours, "keep": keep]) }
                 }
             }
+            if server.isActive {
+                Text("Per ripristinare un backup ferma prima il server.").foregroundStyle(.secondary)
+            }
+            if data?.backups.isEmpty == true { Text("Nessun backup.").foregroundStyle(.secondary) }
             ForEach(data?.backups ?? []) { backup in
                 HStack {
                     VStack(alignment: .leading) {
                         Text(Date(timeIntervalSince1970: backup.createdAt).formatted())
-                        Text("\(label(backup.kind)) · \(Int64(backup.bytes).formatted(.byteCount(style: .file))) \(backup.note)")
+                        Text("\(label(backup.kind)) · \(Int64(backup.bytes).formatted(.byteCount(style: .file))) · \(backup.files) file \(backup.note)")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -49,6 +53,7 @@ struct BackupsView: View {
                 }
                 .glassCard()
             }
+            HistoryCard(server: server)
         }
         .buttonStyle(.glass)
         .disabled(working)
@@ -114,5 +119,37 @@ struct BackupsView: View {
             job = nil
             await load()
         }
+    }
+}
+
+/// What Cairn changed on this server, newest first.
+private struct HistoryCard: View {
+    let server: Server
+    @State private var entries: [AuditEntry] = []
+    @State private var open = false
+
+    var body: some View {
+        VStack {
+            if !entries.isEmpty {
+                DisclosureGroup("Cronologia delle modifiche", isExpanded: $open) {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                            Text(line(entry)).font(.caption).textSelection(.enabled)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .glassCard()
+            }
+        }
+        .task {
+            entries = (try? await Daemon.call("instance.audit", ["instanceId": server.id])) ?? []
+        }
+    }
+
+    private func line(_ entry: AuditEntry) -> String {
+        let when = Date(timeIntervalSince1970: entry.at).formatted()
+        let old = entry.old ?? ""
+        return "\(when) · \(entry.key): " + (old.isEmpty ? "" : "\(old) → ") + (entry.new ?? "")
     }
 }

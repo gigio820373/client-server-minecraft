@@ -1,7 +1,7 @@
 # Cairn sul Mac: come farlo partire
 
-L'app per Mac non è mai stata compilata né provata su un Mac vero: al primo tentativo qualche errore
-è possibile.
+Se vuoi solo usare Cairn, scarica il DMG dalla pagina delle versioni (vedi il README).
+Qui sotto ci sono i passi per compilarlo da te.
 
 ## Cosa serve
 

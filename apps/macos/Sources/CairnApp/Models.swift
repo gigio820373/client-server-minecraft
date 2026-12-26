@@ -56,7 +56,7 @@ struct Metrics: Decodable {
 
 struct Validation: Decodable {
     struct Slot: Decodable { let slot: String; let level: String; let message: String }
-    struct Plan: Decodable { let javaMajor: Int?; let javaInstalled: Bool; let memoryMb: Int? }
+    struct Plan: Decodable { let javaMajor: Int?; let javaInstalled: Bool; let serverBytes: Double?; let memoryMb: Int? }
     let slots: [Slot]
     let plan: Plan
     let ready: Bool
@@ -107,10 +107,18 @@ struct BackupList: Decodable {
         let kind: String
         let note: String
         let bytes: Double
+        let files: Int
     }
     struct Policy: Decodable { let everyHours: Int; let keep: Int }
     let backups: [Item]
     let policy: Policy
+}
+
+struct AuditEntry: Decodable {
+    let at: Double
+    let key: String
+    let old: String?
+    let new: String?
 }
 
 struct HelperStatus: Decodable { let available: Bool; let enabled: Bool }

@@ -23,25 +23,23 @@ struct ContentView: View {
                 .tag(server.id)
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+            // Buttons with their names, as on Windows: a narrow toolbar would hide them.
             .safeAreaInset(edge: .bottom) {
-                if !model.connected {
-                    VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !model.connected {
                         Text(model.problem).font(.caption).foregroundStyle(.red)
                         Button("Avvia il motore") { Task { await model.connect() } }
-                            .buttonStyle(.glass)
                     }
-                    .padding()
+                    Group {
+                        sidebarButton("Nuovo server", "plus") { creating = true }
+                        sidebarButton("Importa modpack", "shippingbox") { importing = true }
+                        sidebarButton("Telegram e Discord", "paperplane") { remote = true }
+                        sidebarButton("Spazio su disco", "internaldrive") { storage = true }
+                    }
+                    .disabled(!model.connected)
                 }
-            }
-            .toolbar {
-                Button("Spazio su disco", systemImage: "internaldrive") { storage = true }
-                    .disabled(!model.connected)
-                Button("Telegram e Discord", systemImage: "paperplane") { remote = true }
-                    .disabled(!model.connected)
-                Button("Importa modpack", systemImage: "shippingbox") { importing = true }
-                    .disabled(!model.connected)
-                Button("Nuovo server", systemImage: "plus") { creating = true }
-                    .disabled(!model.connected)
+                .buttonStyle(.glass)
+                .padding(10)
             }
         } detail: {
             ZStack {
@@ -67,5 +65,11 @@ struct ContentView: View {
         .sheet(isPresented: $storage) { StorageView() }
         .task { await model.connect() }
         .polling("servers", every: 2) { await model.refresh() }
+    }
+
+    private func sidebarButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

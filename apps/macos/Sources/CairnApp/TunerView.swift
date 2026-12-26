@@ -75,7 +75,9 @@ struct TunerView: View {
 private struct TunerRow: View {
     let value: Tuner.Value
     let save: ([String: Any]) -> Void
-    @State private var fixed = ""
+    @State private var mode = "auto"
+    @State private var first = ""
+    @State private var last = ""
 
     private var name: String {
         switch value.key {
@@ -86,30 +88,49 @@ private struct TunerRow: View {
         }
     }
 
-    private var summary: String {
-        let now = value.current.map(String.init) ?? "non scritto"
-        let mode = switch value.setting.type {
-        case "pinned": "bloccato a \(value.setting.value ?? 0)"
-        case "range": "tra \(value.setting.min ?? 0) e \(value.setting.max ?? 0)"
-        default: "automatico"
-        }
-        return "ora \(now) · al prossimo avvio \(value.planned) · \(mode)"
-    }
-
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
                 Text(name)
-                Text(summary).font(.caption).foregroundStyle(.secondary)
+                Text("ora \(value.current.map(String.init) ?? "non scritto") · al prossimo avvio \(value.planned)")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            TextField("valore", text: $fixed).frame(width: 80)
-            Button("Blocca") {
-                if let number = Int(fixed) { save(["type": "pinned", "value": number]) }
+            Picker("Modo", selection: Binding(get: { mode }, set: { choose($0) })) {
+                Text("Automatico").tag("auto")
+                Text("Bloccato").tag("pinned")
+                Text("Intervallo").tag("range")
             }
-            .disabled(Int(fixed) == nil)
-            Button("Automatico") { save(["type": "auto"]) }
-                .disabled(value.setting.type == "auto")
+            .labelsHidden()
+            .fixedSize()
+            if mode != "auto" {
+                TextField("valore", text: $first).labelsHidden().frame(width: 70)
+                if mode == "range" { TextField("massimo", text: $last).labelsHidden().frame(width: 70) }
+                Button("Salva", action: submit)
+                    .disabled(Int(first) == nil || (mode == "range" && Int(last) == nil))
+            }
+        }
+        .onAppear(perform: reset)
+        .onChange(of: value.setting) { reset() }
+    }
+
+    private func reset() {
+        mode = value.setting.type
+        first = String((mode == "pinned" ? value.setting.value : value.setting.min) ?? value.planned)
+        last = String(value.setting.max ?? value.planned)
+    }
+
+    private func choose(_ next: String) {
+        mode = next
+        if next == "auto" { save(["type": "auto"]) }
+    }
+
+    private func submit() {
+        guard let low = Int(first) else { return }
+        if mode == "pinned" {
+            save(["type": "pinned", "value": low])
+        } else if let high = Int(last) {
+            save(["type": "range", "min": low, "max": high])
         }
     }
 }

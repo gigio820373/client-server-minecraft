@@ -168,7 +168,7 @@ impl Manager {
             let (lines, next) = crate::instances::read_lines(&log, from)?;
             from = next;
             let saved = lines.iter().any(|l| {
-                l.split_once("]: ").is_some_and(|(p, t)| {
+                crate::metrics::split_line(l).is_some_and(|(p, t)| {
                     // "Saved the world" is what versions before 1.13 print.
                     p.ends_with("INFO") && matches!(t, "Saved the game" | "Saved the world")
                 })

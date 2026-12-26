@@ -48,7 +48,7 @@ pub fn rules(data: &Path) -> Vec<Rule> {
 
 /// Players can type anything: chat lines never count.
 fn is_chat(line: &str) -> bool {
-    line.split_once("]: ").is_some_and(|(_, text)| {
+    crate::metrics::split_line(line).is_some_and(|(_, text)| {
         let text = text.strip_prefix("[Not Secure] ").unwrap_or(text);
         text.starts_with('<') || text.starts_with("[Server]") || text.starts_with("* ")
     })

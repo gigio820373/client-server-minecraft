@@ -60,12 +60,29 @@ struct FriendsView: View {
                 }
                 .disabled(server.isActive)
                 if status.crossplay.enabled {
+                    Button("Aggiorna i plugin") { set("share.setCrossplay", true) }
+                        .disabled(server.isActive)
+                }
+                if server.isActive { Text("Per cambiare i plugin ferma il server.").font(.caption) }
+                if status.crossplay.enabled {
                     Toggle("Lascia entrare i giocatori Bedrock (vale subito)", isOn: Binding(
                         get: { status.crossplay.open },
                         set: { set("share.setBedrock", $0) }
                     ))
+                    if !status.crossplay.open {
+                        Text("Chiuso: chi è dentro da Bedrock viene fatto uscire.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if let port = status.crossplay.port {
                         Copyable(label: "Porta UDP", value: String(port))
+                    }
+                    if status.lan, let network = status.network {
+                        Copyable(label: "Indirizzo per Bedrock", value: network.localIp)
+                    }
+                    Text("La porta è UDP: accetta la richiesta del firewall. Da fuori casa serve un tunnel o una porta UDP separata.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if !status.lan {
+                        Text("Apri il server alla rete (qui sotto) per far entrare gli altri.").foregroundStyle(.yellow)
                     }
                 }
             }
@@ -80,6 +97,8 @@ struct FriendsView: View {
             if !status.playit.installed {
                 Link("Scarica playit (.pkg)", destination: URL(string: "https://playit.gg/download")!)
             }
+            Text("Apri playit e segui il link che mostra. In Tunnels scegli questo Mac e il tipo Minecraft Java (i tunnel TCP generici sono a pagamento), poi incolla qui l'indirizzo pubblico.")
+                .font(.callout)
             Copyable(label: "Indirizzo locale del tunnel", value: "localhost:\(status.port)")
             HStack {
                 TextField("Indirizzo pubblico dato da playit", text: $address)
@@ -107,7 +126,14 @@ struct FriendsView: View {
                     Copyable(label: "In casa", value: "\(network.localIp):\(status.port)")
                 }
                 if let ip = status.tailscale.ip {
+                    Text("Dalla pagina Machines di Tailscale usa Share su questo Mac e manda il link di invito.")
+                        .font(.callout)
                     Copyable(label: "Tailscale", value: "\(ip):\(status.port)")
+                } else {
+                    Text(status.tailscale.installed
+                        ? "Tailscale è installato ma non connesso: accedi e riapri questa scheda."
+                        : "Tailscale non è installato.")
+                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -140,8 +166,24 @@ struct FriendsView: View {
                     }
                     .disabled(!running)
                 }
+                if let network = status.network { manual(network, status.port) }
             }
         }
+    }
+
+    @ViewBuilder
+    private func manual(_ network: ShareStatus.Network, _ port: Int) -> some View {
+        Text("A mano, se l'automatico non va").font(.headline)
+        if let page = URL(string: "http://\(network.gateway)") {
+            Link("Apri la pagina del router (\(network.gateway))", destination: page)
+        }
+        Text("Cerca \"Port forwarding\", \"Virtual server\" o \"Inoltro porte\" e crea una regola:")
+        Copyable(label: "Protocollo", value: "TCP")
+        Copyable(label: "Porta esterna (WAN)", value: String(port))
+        Copyable(label: "Indirizzo IP interno", value: network.localIp)
+        Copyable(label: "Porta interna (LAN)", value: String(port))
+        Text("Nel router riserva l'indirizzo \(network.localIp) a questo Mac (prenotazione DHCP), o la regola smetterà di funzionare quando cambia.")
+            .font(.caption).foregroundStyle(.secondary)
     }
 
     private func reach(_ value: String) -> String {

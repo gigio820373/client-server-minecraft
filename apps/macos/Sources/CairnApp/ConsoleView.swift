@@ -5,7 +5,8 @@ private struct LogLine: Identifiable, Equatable {
     let text: String
 
     var color: Color {
-        if text.contains("ERROR]") || text.contains("FATAL]") || text.contains("Exception") { return .red }
+        if text.contains("ERROR]") || text.contains("FATAL]") || text.contains("Exception")
+            || text.range(of: #"^\s+at "#, options: .regularExpression) != nil { return .red }
         if text.contains("WARN]") { return .yellow }
         if text.contains("Done (") { return .green }
         return .primary

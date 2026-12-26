@@ -29,6 +29,16 @@ struct NewServerView: View {
         return params
     }
 
+    private var planLine: String {
+        guard let plan = check?.plan, let java = plan.javaMajor else {
+            return "Niente viene scaricato prima di Costruisci."
+        }
+        var line = "Piano: Java \(java) \(plan.javaInstalled ? "già installato" : "da scaricare")"
+        if let bytes = plan.serverBytes, bytes > 0 { line += " · server \(Int((bytes / 1e6).rounded())) MB" }
+        if let memory = plan.memoryMb { line += " · \(memory) MB di memoria" }
+        return line + " · TCP \(port)"
+    }
+
     /// Changes whenever something worth checking again changes.
     private var fingerprint: String {
         "\(name)|\(provider)|\(version)|\(memory)|\(port)|\(lan)|\(eula)|\(experimental)"
@@ -57,6 +67,7 @@ struct NewServerView: View {
                         Text(slot.message).foregroundStyle(slot.level == "error" ? .red : .yellow)
                     }
                 }
+                Text(planLine).font(.caption).foregroundStyle(.secondary)
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
             }
             .formStyle(.grouped)

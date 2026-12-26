@@ -2,10 +2,11 @@ import SwiftUI
 
 @main
 struct CairnApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup("Cairn") {
+        Window("Cairn", id: "main") {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 920, minHeight: 620)
@@ -13,6 +14,33 @@ struct CairnApp: App {
                 .tint(Theme.ember)
         }
         .defaultSize(width: 1180, height: 780)
+
+        MenuBarExtra("Cairn", systemImage: "mountain.2") { TrayMenu() }
+    }
+}
+
+/// Closing the window leaves Cairn in the menu bar.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
+private struct TrayMenu: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Apri Cairn") {
+            openWindow(id: "main")
+            NSApp.activate()
+        }
+        Divider()
+        Button("Esci (i server restano accesi)") { NSApp.terminate(nil) }
+        Button("Ferma i server ed esci") {
+            Task { @MainActor in
+                // The engine finishes stopping the servers on its own.
+                try? await Daemon.send("system.shutdown")
+                NSApp.terminate(nil)
+            }
+        }
     }
 }
 

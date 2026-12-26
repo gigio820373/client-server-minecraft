@@ -34,7 +34,7 @@ struct ServerView: View {
             if !problem.isEmpty {
                 Text(problem).foregroundStyle(.red).textSelection(.enabled).padding(.horizontal)
             }
-            HealthView(server: server)
+            HealthView(server: server) { tab = $0 }
 
             switch tab {
             case .console: ConsoleView(server: server)
@@ -72,7 +72,7 @@ struct ServerView: View {
     }
 
     private var pages: [Page] {
-        guard let info = server.server else { return [.console, .backups] }
+        guard let info = server.server else { return [.console, .backups, .files] }
         let modded = ["fabric", "quilt", "forge", "neoforge"].contains(info.provider)
         return Page.allCases.filter { $0 != .mods || modded }
     }
@@ -102,6 +102,7 @@ struct ServerView: View {
 struct HealthView: View {
     @Environment(AppModel.self) private var model
     let server: Server
+    let show: (Page) -> Void
     @State private var drift: Drift?
     @State private var findings: [Finding] = []
     @State private var note = ""
@@ -126,6 +127,10 @@ struct HealthView: View {
                 .disabled(server.isActive)
                 .glassCard()
             }
+            if server.state == "crashed" && findings.isEmpty {
+                Text("Il server si è chiuso male, ma non riconosco la causa: guarda la console.")
+                    .foregroundStyle(.secondary)
+            }
             ForEach(findings) { finding in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(finding.title).font(.headline).foregroundStyle(.yellow)
@@ -139,10 +144,20 @@ struct HealthView: View {
         }
         .padding(.horizontal, 20)
         .task(id: "\(server.state) \(server.server?.port ?? 0) \(server.server?.lan ?? false)") { await load() }
+        // Files get edited in other programs: look again when Cairn comes back.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await load() }
+        }
     }
 
     @ViewBuilder
     private func fixButton(_ finding: Finding) -> some View {
+        if finding.fix == "backups" {
+            Button("Apri i backup") { show(.backups) }.buttonStyle(.glass)
+        }
+        if finding.fix == "mods", ["fabric", "quilt", "forge", "neoforge"].contains(server.server?.provider ?? "") {
+            Button("Apri le mod") { show(.mods) }.buttonStyle(.glass)
+        }
         if let info = server.server, finding.fix == "memory" {
             Button("Porta la memoria a \(info.memoryMb + 1024) MB") {
                 apply("instance.setMemory", ["memoryMb": info.memoryMb + 1024])

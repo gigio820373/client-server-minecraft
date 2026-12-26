@@ -12,7 +12,11 @@ struct StatsView: View {
                     HStack(spacing: 24) {
                         number("CPU", "\(Int(last.cpuPercent.rounded()))%")
                         number("RAM", String(format: "%.1f GB", last.memoryBytes / 1_073_741_824))
+                        if let limit = metrics.memoryLimitMb {
+                            number("Heap massimo", String(format: "%.1f GB", Double(limit) / 1024))
+                        }
                         if let tick = metrics.tick {
+                            number("Tick (mediana)", String(format: "%.1f ms", tick.p50))
                             number("Tick (95%)", String(format: "%.1f ms", tick.p95))
                         }
                         if let distances = metrics.governor {

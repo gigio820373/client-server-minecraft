@@ -77,6 +77,11 @@ struct ImportView: View {
                 if busy, let job {
                     JobBar(progress: job)
                 } else {
+                    if let review {
+                        let out = review.mods.filter { excluded[$0.file] ?? $0.quarantined }.count
+                        Text("\(review.mods.count - out) mod sul server, \(out) da parte.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Button("Chiudi") { dismiss() }
                         .keyboardShortcut(.cancelAction)

@@ -1,10 +1,10 @@
-*.log
-.DS_Store
 .build/
 /target
-apps/desktop/src-tauri/gen/
-binaries/
-build/
-dist/
+/apps/macos/build/
 node_modules/
+dist/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/binaries/
+*.log
+.DS_Store
 remote.json

@@ -150,7 +150,7 @@ private final class Socket {
         if count < 126 {
             frame.append(0x80 | UInt8(count))
         } else if count <= 0xFFFF {
-            frame += [0x80 | 126, UInt8(count >> 8), UInt8(count & 0xFF)]
+            frame += [UInt8(0x80 | 126), UInt8(count >> 8), UInt8(count & 0xFF)]
         } else {
             frame.append(0x80 | 127)
             for shift in stride(from: 56, through: 0, by: -8) {
