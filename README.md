@@ -136,7 +136,9 @@ Disinstallando l'app, la cartella dei dati resta. Cancellala solo se vuoi perder
 
 ## Cosa è stato provato
 
-È un progetto giovane: **fai un backup** prima di usarlo con un mondo a cui tieni.
+Tutte le funzioni elencate sono incluse sia su Windows sia su Mac e **dovrebbero funzionare**, ma non
+tutte sono state provate dal vivo. È un progetto giovane: **fai un backup** prima di usarlo con un mondo
+a cui tieni.
 
 - **Mac**, con un server Paper vero: creazione, avvio e arresto, backup e ripristino, modifica dei file,
   prestazioni, Auto-Tuner, installazione dei plugin Bedrock.
