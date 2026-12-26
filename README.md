@@ -15,8 +15,8 @@ Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
 
 | Hai... | Scarica qui | Stato |
 |---|---|---|
-| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.1/Cairn_0.5.1_x64-setup.exe)** | Pronta |
-| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.0/Cairn.dmg)** | Pronta |
+| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.2/Cairn_0.5.2_x64-setup.exe)** | Pronta |
+| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/latest/download/Cairn.dmg)** | Pronta |
 | 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta |
 | 📱 **iPhone o iPad** con iOS 17 o successivo | **[⬇ Cairn per iPhone e iPad](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa)** ([come installarlo](apps/ios/RELEASE.md)) | Beta sperimentale |
 
