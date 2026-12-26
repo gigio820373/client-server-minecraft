@@ -71,6 +71,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="source/docs/novita/$GITHUB_REF_NAME.md"
+          # A release made on GitHub's site may still have no files, or only some.
+          shopt -s nullglob
           cd files
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # The files already published count in the checksums too.
