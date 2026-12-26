@@ -2,7 +2,7 @@
 //! the daemon can crash, restart or be upgraded without touching the game.
 
 use anyhow::{Context, Result};
-use cairn_platform::{PlatformAdapter, ProcessSpec};
+use cairn_platform::{rotate_log, PlatformAdapter, ProcessSpec};
 use cairn_protocol::shim::*;
 use std::{
     path::Path,
@@ -20,6 +20,8 @@ use tokio::{
 
 /// Variables that would silently change the behaviour of a JVM.
 const JVM_ENV: &[&str] = &["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"];
+/// With the previous one, a console never takes more than twice this.
+const CONSOLE_LIMIT: u64 = 16 * 1024 * 1024;
 const MAX_REQUEST: u64 = 64 * 1024;
 const TERMINATE_GRACE: Duration = Duration::from_secs(10);
 
@@ -74,21 +76,21 @@ async fn supervise(platform: &dyn PlatformAdapter, launch: &LaunchFile) -> Resul
 
     let io = process.take_io().context("child has no stdio")?;
     let mut stdin = io.stdin;
-    let (log_tx, mut log_rx) = mpsc::channel::<Vec<u8>>(1024);
+    let (log_tx, log_rx) = mpsc::channel::<Vec<u8>>(1024);
     tokio::spawn(pump(io.stdout, log_tx.clone()));
     tokio::spawn(pump(io.stderr, log_tx));
-    let mut log = tokio::fs::File::create(&launch.log_path).await?;
+    // Opened here, so that a folder that cannot be written stops the start.
+    let log = tokio::fs::File::create(&launch.log_path).await?;
     let failed = Arc::new(AtomicBool::new(false));
     let (markers, seen) = (launch.failure_markers.clone(), failed.clone());
+    let path = launch.log_path.clone();
     let writer = tokio::spawn(async move {
-        while let Some(line) = log_rx.recv().await {
-            if is_failure(&line, &markers) {
+        write_console(log_rx, log, &path, CONSOLE_LIMIT, |line| {
+            if is_failure(line, &markers) {
                 seen.store(true, Ordering::SeqCst);
             }
-            // Keep draining on a full disk, or the server blocks on stdout.
-            let _ = log.write_all(&line).await;
-            let _ = log.flush().await;
-        }
+        })
+        .await;
     });
 
     let (control, mut actions) = mpsc::channel(64);
@@ -164,6 +166,37 @@ async fn supervise(platform: &dyn PlatformAdapter, launch: &LaunchFile) -> Resul
     #[cfg(unix)]
     let _ = std::fs::remove_file(&launch.endpoint);
     Ok(())
+}
+
+/// Writes the lines that are ready together: a server that prints a lot does
+/// not cost one disk write per line.
+async fn write_console(
+    mut lines: mpsc::Receiver<Vec<u8>>,
+    mut log: tokio::fs::File,
+    path: &Path,
+    limit: u64,
+    mut look: impl FnMut(&[u8]),
+) {
+    let mut ready = Vec::new();
+    let mut written = 0;
+    while lines.recv_many(&mut ready, 256).await > 0 {
+        ready.iter().for_each(|line| look(line));
+        if written > limit {
+            // On failure the same file goes on, and this is tried again later.
+            written = 0;
+            if rotate_log(path, limit).is_ok() {
+                if let Ok(fresh) = tokio::fs::File::create(path).await {
+                    log = fresh;
+                }
+            }
+        }
+        let chunk = ready.concat();
+        ready.clear();
+        written += chunk.len() as u64;
+        // Keep draining on a full disk, or the server blocks on stdout.
+        let _ = log.write_all(&chunk).await;
+        let _ = log.flush().await;
+    }
 }
 
 /// Only error-level lines count, so that chat cannot fake a crash.
@@ -262,5 +295,30 @@ mod tests {
         assert!(is_failure(vanilla, &markers) && is_failure(paper, &markers));
         assert!(!is_failure(chat, &markers));
         assert!(!is_failure(vanilla, &[]));
+    }
+
+    #[tokio::test]
+    async fn a_long_console_is_split_without_losing_lines() {
+        let dir = std::env::temp_dir().join(format!("cairn console è {}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("console.log");
+        let (sender, lines) = mpsc::channel(8);
+        let log = tokio::fs::File::create(&path).await.unwrap();
+        let mut seen = 0;
+        let send = async move {
+            for n in 0..30 {
+                sender.send(format!("line {n:03}\n").into_bytes()).await.unwrap();
+                // One write per line, so that the split is always at the same point.
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        };
+        tokio::join!(send, write_console(lines, log, &path, 150, |_| seen += 1));
+        let old = std::fs::read_to_string(cairn_platform::previous_log(&path)).unwrap();
+        let new = std::fs::read_to_string(&path).unwrap();
+        let all: Vec<String> = (0..30).map(|n| format!("line {n:03}")).collect();
+        assert_eq!((old + &new).lines().collect::<Vec<_>>(), all);
+        assert!(new.len() < 200 && seen == 30, "{} {seen}", new.len());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

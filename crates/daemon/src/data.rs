@@ -9,7 +9,7 @@ use crate::{
 use anyhow::{bail, ensure, Context, Result};
 use cairn_protocol::{rpc::*, shim::Action};
 use serde_json::{json, Value};
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::Path, path::PathBuf, sync::Arc, time::Duration};
 use tokio::time::{sleep, Instant};
 
 const POLICY: &str = "policy.json";
@@ -42,11 +42,7 @@ impl Manager {
 
     /// Refuses to fill the disk that holds the servers and the backups.
     pub(crate) fn room(&self, needed: u64) -> Result<()> {
-        // When the system cannot tell, the write itself will.
-        match self.platform.free_space(&self.dirs.data) {
-            Ok(free) => enough_room(needed, free),
-            Err(_) => Ok(()),
-        }
+        room_on(self.platform.as_ref(), &self.dirs.data, needed)
     }
 
     /// Undoes a restore that was cut short, before anything uses the files.
@@ -389,6 +385,11 @@ impl Manager {
         self.store.lock().unwrap().set_server(id, &server)?;
         self.audit(id, "port", &before.to_string(), &port.to_string())
     }
+}
+
+pub(crate) fn room_on(platform: &dyn cairn_platform::PlatformAdapter, dir: &Path, needed: u64) -> Result<()> {
+    // When the system cannot tell, the write itself will.
+    platform.free_space(dir).map_or(Ok(()), |free| enough_room(needed, free))
 }
 
 fn enough_room(needed: u64, free: u64) -> Result<()> {
