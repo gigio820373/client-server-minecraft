@@ -52,7 +52,9 @@ jobs:
         run: |
           ./gradlew --no-daemon testDeviceReleaseUnitTest assembleDeviceRelease
           ls -l app/build/outputs/apk/device/release/
+      # In a public repository anybody signed in can download artifacts.
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private || !startsWith(github.ref_name, 'private/')
         with:
           name: cairn-android
           path: apps/android/app/build/outputs/apk/device/release/*.apk
@@ -72,7 +74,7 @@ jobs:
           working-directory: apps/android
           script: bash emulator.sh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (github.event.repository.private || !startsWith(github.ref_name, 'private/'))
         with:
           name: prova
           path: apps/android/prova/
