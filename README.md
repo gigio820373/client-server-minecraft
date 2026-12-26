@@ -217,18 +217,18 @@ Disinstallando l'app, la cartella dei dati resta. Cancellala solo se vuoi perder
 
 ## Cosa è stato provato
 
-Tutte le funzioni elencate sono incluse sia su Windows sia su Mac e **dovrebbero funzionare**, ma non
-tutte sono state provate dal vivo. È un progetto giovane: **fai un backup** prima di usarlo con un mondo
-a cui tieni.
+È un progetto giovane: **fai un backup** prima di usarlo con un mondo a cui tieni.
 
+- **Windows: tutte le funzioni provate dal vivo e funzionanti**, dall'installazione alla creazione dei
+  server, amici (anche lontani e Bedrock), aiutante in gioco, bot di prova, Telegram, Discord, backup,
+  Auto-Tuner e mappa vera con Arnis.
+- **Android (beta)**: server creato su un tablet e raggiunto dal PC nella stessa rete.
 - **Mac**, con un server Paper vero: creazione, avvio e arresto, backup e ripristino, modifica dei file,
-  prestazioni, Auto-Tuner, installazione dei plugin Bedrock.
-- **Windows**, su un computer di prova di GitHub: compilazione, test automatici, creazione e avvio di un
-  server Paper, backup a server acceso, apertura delle schermate. L'installer non è stato provato.
-- **Mappa vera** su Windows: provata dal vivo con una zona piccola.
-- **Telecomando**: provato in automatico tra il motore del computer, l'app Android e il codice iPhone.
-- **Non ancora provati dal vivo**: app iPhone e iPad, telecomando tra dispositivi veri, aiutante in gioco, bot di prova, importazione di modpack sul Mac,
-  ingresso di giocatori veri (anche Bedrock), Telegram, Discord, playit.gg, porta sul router.
+  prestazioni, Auto-Tuner, installazione dei plugin Bedrock. Le altre funzioni sono le stesse di Windows,
+  ma sul Mac non sono ancora state provate dal vivo.
+- **Telecomando**: provato in automatico tra il motore del computer, l'app Android e il codice iPhone; non
+  ancora tra un telefono e un computer veri.
+- **iPhone e iPad (beta sperimentale)**: l'app si compila, ma non è ancora stata aperta su un dispositivo vero.
 
 Se qualcosa non va apri una [segnalazione](../../issues), scrivendo sistema, versione di Minecraft e cosa
 dice la console.
