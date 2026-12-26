@@ -147,6 +147,7 @@ private fun Home(app: App, tick: Int, open: (String) -> Unit, go: (String) -> Un
             OutlinedButton({ go("link") }, Modifier.fillMaxWidth()) { Text("Telecomando") }
             OutlinedButton({ go("remote") }, Modifier.fillMaxWidth()) { Text("Telegram e Discord") }
             DeviceCard(engine)
+            TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/gigiogi820373"))) }) { Text("☕ Offrimi un caffè") }
             Note("Cairn non è un prodotto ufficiale Minecraft. Non è approvato né associato a Mojang o Microsoft.")
         }
     }

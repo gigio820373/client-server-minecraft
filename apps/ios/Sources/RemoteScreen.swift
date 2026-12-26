@@ -65,6 +65,9 @@ struct RemoteScreen: View {
                 ForEach(model.servers) { server in
                     Section(server.name) { row(server) }
                 }
+                Section {
+                    Link("☕ Offrimi un caffè", destination: URL(string: "https://ko-fi.com/gigiogi820373")!)
+                }
             }
             .navigationTitle("Cairn")
             .task(id: "\(model.linked)\(model.watching)\(phase == .active)") {

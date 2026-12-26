@@ -37,6 +37,8 @@ struct ContentView: View {
                         sidebarButton("Spazio su disco", "internaldrive") { storage = true }
                     }
                     .disabled(!model.connected)
+                    Link("☕ Offrimi un caffè", destination: URL(string: "https://ko-fi.com/gigiogi820373")!)
+                        .font(.caption)
                 }
                 .buttonStyle(.glass)
                 .padding(10)

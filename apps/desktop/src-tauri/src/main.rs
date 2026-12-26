@@ -101,6 +101,7 @@ async fn rpc(method: String, params: Value) -> Result<Value, String> {
 fn open_link(url: String) -> Result<(), String> {
     const ALLOWED: &[&str] = &[
         "https://t.me/",
+        "https://ko-fi.com/gigiogi820373",
         "https://discord.com/",
         "https://github.com/louis-e/arnis",
         "https://www.openstreetmap.org/copyright",
