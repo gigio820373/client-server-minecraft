@@ -16,7 +16,23 @@ Il server gira sul tuo computer: quando lo spegni, o il computer va in stop, gli
 
 ## Schermate
 
-Dall'app per Mac, con un server Paper di prova. La versione Windows ha un aspetto diverso.
+Schermate vere delle due app, con un server Paper di prova in locale.
+
+### Windows
+
+| Console | Gioca con gli amici |
+|---|---|
+| ![Console](docs/img/windows-console.png) | ![Amici](docs/img/windows-amici.png) |
+
+| Nuovo server | Auto-Tuner |
+|---|---|
+| ![Nuovo server](docs/img/windows-nuovo-server.png) | ![Auto-Tuner](docs/img/windows-auto-tuner.png) |
+
+| Backup | Telegram e Discord |
+|---|---|
+| ![Backup](docs/img/windows-backup.png) | ![Telegram e Discord](docs/img/windows-telegram-discord.png) |
+
+### Mac
 
 | Console | Prestazioni |
 |---|---|
@@ -158,7 +174,8 @@ a cui tieni.
 
 - **Mac**, con un server Paper vero: creazione, avvio e arresto, backup e ripristino, modifica dei file,
   prestazioni, Auto-Tuner, installazione dei plugin Bedrock.
-- **Windows**: compilazione e test automatici.
+- **Windows**, su un computer di prova di GitHub: compilazione, test automatici, creazione e avvio di un
+  server Paper, backup a server acceso, apertura delle schermate. L'installer non è stato provato.
 - **Non ancora provati dal vivo**: aiutante in gioco, bot di prova, importazione di modpack sul Mac,
   ingresso di giocatori veri (anche Bedrock), Telegram, Discord, playit.gg, porta sul router.
 
