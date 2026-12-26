@@ -76,7 +76,7 @@ jobs:
           cd files
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # The files already published count in the checksums too.
-            gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --skip-existing --pattern '*.exe' --pattern '*.dmg'
+            gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --skip-existing --pattern '*.exe' --pattern '*.dmg' || echo 'Nessun file già pubblicato'
             sha256sum *.exe *.dmg > SHA256SUMS.txt
             gh release upload "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --clobber
             [ -f "../$notes" ] && gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "../$notes"

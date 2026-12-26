@@ -15,12 +15,12 @@ Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
 
 | Hai... | Scarica qui | Stato |
 |---|---|---|
-| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/latest)**: in "Assets" prendi il file che finisce con `x64-setup.exe` | Pronta |
-| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/latest/download/Cairn.dmg)** | Pronta |
+| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.4.1/Cairn_0.4.1_x64-setup.exe)** | Pronta |
+| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.4.1/Cairn.dmg)** | Pronta |
 | 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta |
-| 📱 **iPhone o iPad** | Non ancora disponibile | In arrivo |
+| 📱 **iPhone o iPad** con iOS 17 o successivo | **[⬇ Cairn per iPhone e iPad](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa)** ([come installarlo](apps/ios/RELEASE.md)) | Beta sperimentale |
 
-> La versione 0.5.0 (mappa vera, telecomando) non è ancora pubblicata per Windows e Mac: il download qui sopra è la 0.4.1.
+> La versione 0.5.0 (mappa vera, telecomando) per Windows e Mac è in pubblicazione: i link qui sopra scaricano la 0.4.1.
 
 I file "Source code" contengono il codice: per usare Cairn non servono.
 Sui Mac con processore Intel l'app non funziona.
@@ -188,7 +188,7 @@ crea e gestisce server sul telefono, fa da telecomando e importa i mondi creati 
 
 **iPhone e iPad (beta sperimentale).** Telecomando per i server del computer e un server Vanilla
 sperimentale dentro il dispositivo. Si installa con SideStore o AltStore, non dall'App Store.
-L'IPA non è ancora disponibile per il download · [note sulla beta](apps/ios/RELEASE.md).
+[Scarica l'IPA](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa) · [note sulla beta](apps/ios/RELEASE.md).
 
 **Telecomando.** Sul dispositivo con i server (PC, Mac o tablet Android) attiva il telecomando: compare un
 codice. Sull'altro dispositivo inserisci indirizzo e codice. Funziona solo nella stessa rete, è spento
