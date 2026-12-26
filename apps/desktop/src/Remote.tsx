@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { rpc } from "./api";
+import { usePolling } from "./usePolling";
 
 type Service = "telegram" | "discord";
 interface Account {
@@ -53,11 +54,7 @@ export default function Remote() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 2000);
-    return () => clearInterval(timer);
-  }, [load]);
+  usePolling(load, 2000);
 
   const options = (console: boolean, notices: boolean) =>
     void rpc("remote.options", { console, notices }).then(load, (e) => setError(String(e)));

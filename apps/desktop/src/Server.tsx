@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { rpc, useDaemonEvent } from "./api";
-import Backups from "./Backups";
-import MapWorld from "./MapWorld";
-import Bots from "./Bots";
-import Console from "./Console";
+import Console, { type Row } from "./Console";
 import Icon, { type IconName } from "./Icon";
 import Diagnosis, { type Fix } from "./Diagnosis";
 import ExternalChanges from "./Drift";
-import Files from "./Files";
-import Friends from "./Friends";
 import MetricsBar from "./MetricsBar";
-import Mods from "./Mods";
-import Tuner from "./Tuner";
 import type { Instance, InstanceState, Logs } from "./types";
+
+// Loaded when opened: most visits only look at the console.
+const Backups = lazy(() => import("./Backups"));
+const Bots = lazy(() => import("./Bots"));
+const Files = lazy(() => import("./Files"));
+const Friends = lazy(() => import("./Friends"));
+const MapWorld = lazy(() => import("./MapWorld"));
+const Mods = lazy(() => import("./Mods"));
+const Tuner = lazy(() => import("./Tuner"));
 
 export const STATES: Record<InstanceState, { label: string; dot: string }> = {
   stopped: { label: "Fermo", dot: "bg-edge" },
@@ -37,7 +39,8 @@ const ABOUT = {
 
 /** Follows the log file by offset; events only say when to look again. */
 function useConsole(id: string) {
-  const [lines, setLines] = useState<string[]>([]);
+  const [lines, setLines] = useState<Row[]>([]);
+  const count = useRef(0);
   const offset = useRef(0);
   const reading = useRef(false);
   const again = useRef(false);
@@ -48,21 +51,29 @@ function useConsole(id: string) {
       return;
     }
     reading.current = true;
+    // Shown together at the end: a long console is drawn once, not per chunk.
+    let fresh: string[] = [];
     try {
       for (;;) {
         again.current = false;
         const from = offset.current;
         const logs = await rpc<Logs>("instance.logs", { instanceId: id, fromOffset: from });
         // A reset happened while we were waiting: this answer is stale.
-        if (offset.current !== from) continue;
+        if (offset.current !== from) {
+          fresh = [];
+          continue;
+        }
         offset.current = logs.nextOffset;
-        if (logs.lines.length) setLines((old) => [...old, ...logs.lines].slice(-KEPT_LINES));
+        if (logs.lines.length) fresh = [...fresh, ...logs.lines].slice(-KEPT_LINES);
         else if (!again.current) break;
       }
     } catch {
       // The connection banner already reports an unreachable daemon.
     } finally {
       reading.current = false;
+      // Each line keeps its number, so the ones already drawn stay as they are.
+      const rows = fresh.map((text) => ({ key: count.current++, text }));
+      if (rows.length) setLines((old) => [...old, ...rows].slice(-KEPT_LINES));
     }
   }, [id]);
 
@@ -86,6 +97,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [killing, setKilling] = useState(false);
   const [copied, setCopied] = useState(false);
   const [panel, setPanel] = useState<Panel>("console");
   const active = instance.state === "running" || instance.state === "stopping";
@@ -162,9 +174,13 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
               className="ghost text-rust"
               disabled={busy}
               title="Chiude il server di colpo, senza salvare: solo se è bloccato"
-              onClick={() => act("instance.kill")}
+              onClick={() => {
+                if (killing) void act("instance.kill");
+                setKilling(!killing);
+              }}
+              onBlur={() => setKilling(false)}
             >
-              Termina
+              {killing ? "Confermi? Non salva il mondo" : "Termina"}
             </button>
             <button className="button px-5 py-2" disabled={busy || instance.state === "stopping"} onClick={() => act("instance.stop")}>
               <Icon name="stop" />
@@ -207,23 +223,25 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
         <Diagnosis instance={instance} modded={modded} onOpen={open} onChanged={onChanged} />
       )}
       <p className="px-5 pt-3 pb-1 text-xs text-dim">{ABOUT[panel]}</p>
-      {panel === "backups" ? (
-        <Backups id={instance.id} stopped={!active} />
-      ) : panel === "tuner" ? (
-        <Tuner id={instance.id} />
-      ) : panel === "bots" ? (
-        <Bots instance={instance} />
-      ) : panel === "map" ? (
-        <MapWorld id={instance.id} stopped={!active} />
-      ) : panel === "friends" ? (
-        <Friends instance={instance} onChanged={onChanged} />
-      ) : panel === "files" ? (
-        <Files id={instance.id} stopped={!active} />
-      ) : panel === "mods" ? (
-        <Mods id={instance.id} stopped={!active} />
-      ) : (
-        <Console lines={lines} running={instance.state === "running"} onCommand={(line) => void act("instance.command", { line })} />
-      )}
+      <Suspense fallback={<div className="flex-1" />}>
+        {panel === "backups" ? (
+          <Backups id={instance.id} stopped={!active} />
+        ) : panel === "tuner" ? (
+          <Tuner id={instance.id} />
+        ) : panel === "bots" ? (
+          <Bots instance={instance} />
+        ) : panel === "map" ? (
+          <MapWorld id={instance.id} stopped={!active} />
+        ) : panel === "friends" ? (
+          <Friends instance={instance} onChanged={onChanged} />
+        ) : panel === "files" ? (
+          <Files id={instance.id} stopped={!active} />
+        ) : panel === "mods" ? (
+          <Mods id={instance.id} stopped={!active} />
+        ) : (
+          <Console lines={lines} running={instance.state === "running"} onCommand={(line) => void act("instance.command", { line })} />
+        )}
+      </Suspense>
     </div>
   );
 }

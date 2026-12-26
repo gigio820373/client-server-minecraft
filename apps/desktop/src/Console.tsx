@@ -2,6 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { memo, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Icon from "./Icon";
 
+/** `key` is the line's place since the console was opened. */
+export interface Row {
+  key: number;
+  text: string;
+}
+
 /** What Cairn's own measurements print: hidden unless asked for. */
 const TECHNICAL = /System chat: (The game is running normally|Target tick rate|Percentiles)|Average time per tick/;
 
@@ -43,7 +49,7 @@ export default function Console({
   running,
   onCommand,
 }: {
-  lines: string[];
+  lines: Row[];
   running: boolean;
   onCommand: (line: string) => void;
 }) {
@@ -56,7 +62,9 @@ export default function Console({
   const back = useRef(0);
 
   const wanted = search.trim().toLowerCase();
-  const shown = lines.filter((l) => (technical || !TECHNICAL.test(l)) && (!wanted || l.toLowerCase().includes(wanted)));
+  const shown = lines.filter(
+    ({ text }) => (technical || !TECHNICAL.test(text)) && (!wanted || text.toLowerCase().includes(wanted)),
+  );
 
   useEffect(() => {
     if (following && box.current) box.current.scrollTop = box.current.scrollHeight;
@@ -98,7 +106,7 @@ export default function Console({
           Messaggi tecnici
         </label>
         <span className="flex-1" />
-        <button className="ghost text-xs" disabled={!shown.length} onClick={() => void navigator.clipboard.writeText(shown.join("\n"))}>
+        <button className="ghost text-xs" disabled={!shown.length} onClick={() => void navigator.clipboard.writeText(shown.map((row) => row.text).join("\n"))}>
           <Icon name="copy" size={14} />
           Copia
         </button>
@@ -117,8 +125,8 @@ export default function Console({
             <p className="text-dim">La console è vuota. Premi Avvia: qui vedrai cosa fa il server.</p>
           )}
           {lines.length > 0 && shown.length === 0 && <p className="text-dim">Nessuna riga corrisponde.</p>}
-          {shown.map((line, i) => (
-            <Line key={i} text={line} />
+          {shown.map((row) => (
+            <Line key={row.key} text={row.text} />
           ))}
         </div>
         {!following && (

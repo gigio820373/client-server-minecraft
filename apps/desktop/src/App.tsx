@@ -1,13 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { rpc, startDaemon, useDaemonEvent, useTauriEvent } from "./api";
 import Composer from "./Composer";
+import Fallback from "./Fallback";
 import Icon from "./Icon";
-import Import from "./Import";
-import Remote from "./Remote";
 import Storage from "./Storage";
 import Server, { STATES } from "./Server";
 import type { Instance } from "./types";
+
+const Import = lazy(() => import("./Import"));
+const Remote = lazy(() => import("./Remote"));
 
 export default function App() {
   const [instances, setInstances] = useState<Instance[]>([]);
@@ -15,6 +17,7 @@ export default function App() {
   const [page, setPage] = useState<"new" | "import" | "remote">("new");
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -31,6 +34,7 @@ export default function App() {
     try {
       await startDaemon();
       await refresh();
+      setNotice((await rpc<{ notice?: string | null }>("system.info")).notice ?? "");
     } catch (e) {
       setError(String(e));
     }
@@ -113,16 +117,30 @@ export default function App() {
           </div>
         )}
       </aside>
-      <main className="min-w-0 flex-1">
-        {current ? (
-          <Server key={current.id} instance={current} onChanged={refresh} />
-        ) : page === "remote" ? (
-          <Remote />
-        ) : page === "import" ? (
-          <Import connected={connected} onBuilt={open} />
-        ) : (
-          <Composer connected={connected} onBuilt={open} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        {notice && (
+          <div role="alert" className="flex items-start gap-3 border-b border-edge bg-slab px-5 py-3 text-sm text-sand">
+            <p className="min-w-0 flex-1 break-words select-text">{notice}</p>
+            <button className="button text-xs" onClick={() => setNotice("")}>
+              Ho capito
+            </button>
+          </div>
         )}
+        <div className="min-h-0 flex-1">
+          <Fallback key={current?.id ?? page}>
+            <Suspense fallback={null}>
+              {current ? (
+                <Server key={current.id} instance={current} onChanged={refresh} />
+              ) : page === "remote" ? (
+                <Remote />
+              ) : page === "import" ? (
+                <Import connected={connected} onBuilt={open} />
+              ) : (
+                <Composer connected={connected} onBuilt={open} />
+              )}
+            </Suspense>
+          </Fallback>
+        </div>
       </main>
     </div>
   );

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { rpc } from "./api";
 import type { Metrics } from "./types";
+import { usePolling } from "./usePolling";
 
 function Tile({ label, value, note, tone }: { label: string; value: ReactNode; note?: string; tone?: string }) {
   return (
@@ -19,21 +20,8 @@ function Tile({ label, value, note, tone }: { label: string; value: ReactNode; n
 export default function MetricsBar({ id }: { id: string }) {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
 
-  useEffect(() => {
-    let stale = false;
-    const read = () =>
-      rpc<Metrics>("instance.metrics", { instanceId: id }).then(
-        (m) => !stale && setMetrics(m),
-        // The connection banner already reports an unreachable daemon.
-        () => {},
-      );
-    void read();
-    const timer = setInterval(read, 2000);
-    return () => {
-      stale = true;
-      clearInterval(timer);
-    };
-  }, [id]);
+  // The connection banner already reports an unreachable daemon.
+  usePolling(() => rpc<Metrics>("instance.metrics", { instanceId: id }).then(setMetrics, () => {}), 2000);
 
   const last = metrics?.samples.at(-1);
   if (!metrics || !last) return null;
