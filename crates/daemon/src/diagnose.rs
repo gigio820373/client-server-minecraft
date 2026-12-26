@@ -72,7 +72,16 @@ pub fn analyse(rules: &[Rule], log: &str) -> Vec<Finding> {
         .collect()
 }
 
+/// The end of the console, reaching into the part before a split if it is short.
 pub fn read_tail(path: &Path) -> std::io::Result<String> {
+    let tail = tail_of(path)?;
+    if tail.len() as u64 >= TAIL {
+        return Ok(tail);
+    }
+    Ok(tail_of(&cairn_platform::previous_log(path))? + &tail)
+}
+
+fn tail_of(path: &Path) -> std::io::Result<String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = match std::fs::File::open(path) {
         Ok(file) => file,

@@ -82,6 +82,7 @@ pub async fn run(manager: Arc<Manager>, mut listener: Box<dyn IpcListener>, toke
         Some(detach) = shutdown_rx.recv() => detach,
         () = termination_signal() => false,
     };
+    manager.finish_copies().await;
     if !detach {
         manager.shutdown().await?;
     }

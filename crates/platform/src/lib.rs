@@ -69,6 +69,19 @@ impl AppDirs {
     }
 }
 
+/// Starts a log over once it is larger than `limit`, keeping the last one as
+/// `<name>.previous.log`. A log that cannot be moved just goes on.
+pub fn rotate_log(log: &Path, limit: u64) -> io::Result<()> {
+    if std::fs::metadata(log).is_ok_and(|m| m.len() > limit) {
+        std::fs::rename(log, previous_log(log))?;
+    }
+    Ok(())
+}
+
+pub fn previous_log(log: &Path) -> PathBuf {
+    log.with_extension("previous.log")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkKind {
     Clone,
