@@ -16,7 +16,7 @@ Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
 | Hai... | Scarica qui | Stato |
 |---|---|---|
 | 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.3/Cairn_0.5.3_x64-setup.exe)** | Pronta |
-| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/latest/download/Cairn.dmg)** | Pronta |
+| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.5.2/Cairn.dmg)** | Pronta (versione 0.5.2) |
 | 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta |
 | 📱 **iPhone o iPad** con iOS 17 o successivo | **[⬇ Cairn per iPhone e iPad](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa)** ([come installarlo](apps/ios/RELEASE.md)) | Beta sperimentale |
 
@@ -28,11 +28,25 @@ Per far girare un server conviene avere almeno 8 GB di RAM.
 
 `SHA256SUMS.txt` contiene le impronte dei file, per chi vuole controllare che il download sia integro.
 
+Le versioni sono due perché la 0.5.3 corregge un problema che c'era solo su Windows: per il Mac resta buona la 0.5.2.
+
+## In arrivo
+
+Queste novità sono già scritte, ma **non sono ancora nei file da scaricare** qui sopra:
+
+- **Windows:** grafica rinnovata, console con ricerca e comandi rapidi, creazione del server a passi.
+- **Aiutante in gioco:** più mestieri, coda dei lavori con pausa e annulla, impostazioni.
+- **Android:** app portata al livello di Windows.
+- **Mac:** console e impostazioni dell'aiutante come su Windows (ancora nel ramo di prova `mac`).
+
+Cosa cambia, nel dettaglio, e cosa è stato provato: [novità in arrivo](docs/novita/in-arrivo.md).
+
 **Novità della 0.5.0:** mappa vera con [Arnis](#mappa-vera-con-arnis) (un posto reale diventa il tuo mondo),
 [telecomando](#telefono-e-tablet) tra computer, telefoni e tablet, e la prima app per iPhone e iPad.
 Tutti i dettagli nelle [note della versione](docs/novita/v0.5.0.md).
 
 - [Scarica](#scarica)
+- [In arrivo](#in-arrivo)
 - [Installazione](#installazione)
 - [Il primo server](#il-primo-server)
 - [Far entrare gli amici](#far-entrare-gli-amici)
