@@ -47,9 +47,25 @@ pub fn server_args(provider: &str, home: &Path) -> Result<Vec<String>> {
                 }
             }
         }
-        "vanilla" | "paper" => jar("server.jar"),
+        "vanilla" | "paper" | "purpur" | "folia" => jar("server.jar"),
         other => anyhow::bail!("the {other} installer did not produce a launcher"),
     };
     args.push("nogui".into());
     Ok(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn single_jar_servers_start_from_server_jar() {
+        for id in ["vanilla", "paper", "purpur", "folia"] {
+            assert_eq!(
+                server_args(id, Path::new("missing")).unwrap(),
+                ["-jar", "server.jar", "nogui"],
+                "{id}"
+            );
+        }
+    }
 }
