@@ -65,6 +65,13 @@ struct ContentView: View {
         .sheet(isPresented: $importing) { ImportView() }
         .sheet(isPresented: $remote) { RemoteView() }
         .sheet(isPresented: $storage) { StorageView() }
+        .alert("Cairn ha riparato i suoi dati", isPresented: Binding(
+            get: { !model.notice.isEmpty }, set: { if !$0 { model.notice = "" } }
+        )) {
+            Button("Ho capito") { model.notice = "" }
+        } message: {
+            Text(model.notice)
+        }
         .task { await model.connect() }
         .polling("servers", every: 2) { await model.refresh() }
     }
