@@ -92,6 +92,19 @@ fn find_java(root: &Path, depth: u8) -> Option<PathBuf> {
         .find_map(|e| find_java(&e.path(), depth - 1))
 }
 
+const STAGING: &str = ".staging-";
+
+/// Removes what an interrupted installation left; only our own folders.
+pub fn discard_leftovers(root: &Path) {
+    let Ok(entries) = fs::read_dir(root) else { return };
+    for entry in entries.flatten() {
+        let ours = entry.file_name().to_str().is_some_and(|name| name.starts_with(STAGING));
+        if ours && entry.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 pub struct Request<'a> {
     pub major: u16,
     pub host: &'a HostInfo,
@@ -124,7 +137,7 @@ pub async fn install(
     let archive = vault.fetch(&package.remote, progress).await?;
 
     fs::create_dir_all(root)?;
-    let staging = root.join(format!(".staging-{}-{}", std::process::id(), request.major));
+    let staging = root.join(format!("{STAGING}{}-{}", std::process::id(), request.major));
     if staging.exists() {
         fs::remove_dir_all(&staging)?;
     }
@@ -222,6 +235,18 @@ mod tests {
         let new = "java.version = 25.0.5\nos.arch = amd64";
         assert_eq!(parse_probe(new).unwrap().major, 25);
         assert!(parse_probe("garbage").is_err());
+    }
+
+    #[test]
+    fn only_interrupted_installations_are_removed() {
+        let root = std::env::temp_dir().join(format!("cairn-java-{}", std::process::id()));
+        for folder in [".staging-1-21/bin", "temurin-21/bin"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        discard_leftovers(&root);
+        assert!(!root.join(".staging-1-21").exists() && root.join("temurin-21/bin").exists());
+        fs::remove_dir_all(&root).unwrap();
+        discard_leftovers(&root);
     }
 
     #[test]

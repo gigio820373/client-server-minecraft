@@ -45,6 +45,7 @@ pub struct Manager {
     pub(crate) bots: Mutex<crate::bots::Bots>,
     pub(crate) remote: crate::remote::Hub,
     pub(crate) link: crate::link::Link,
+    pub(crate) playit: Mutex<HashMap<String, crate::playit::Heard>>,
     /// Modpacks read and waiting for the user's review.
     pub(crate) drafts: Mutex<std::collections::BTreeMap<u64, Arc<crate::packs::Draft>>>,
     /// One Java install at a time: two servers may need the same runtime.
@@ -102,6 +103,7 @@ impl Manager {
             .with_room(Box::new(move |bytes| crate::data::room_on(adapter.as_ref(), &data, bytes)));
         // Drafts do not survive a restart.
         let _ = std::fs::remove_dir_all(dirs.data.join("drafts"));
+        cairn_java::discard_leftovers(&dirs.data.join("java"));
         Ok(Self {
             vault,
             notice,
@@ -110,6 +112,7 @@ impl Manager {
             bots: Default::default(),
             remote: Default::default(),
             link: Default::default(),
+            playit: Default::default(),
             java_install: Default::default(),
             busy: Default::default(),
             probe: Default::default(),
