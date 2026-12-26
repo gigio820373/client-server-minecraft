@@ -140,11 +140,23 @@ Dalla scheda "Bot di prova" si permette l'aiutante. In gioco `/bot` chiama il pr
 | `animali` | tosa e fa riprodurre, fino a 12 per specie |
 | `raccogli`, `pesca`, `cucina`, `torce` | oggetti a terra, pesca, fornaci, luce nei posti bui |
 | `cassa`, `prendi`, `zaino`, `dammi` | deposita, rifornisce, mostra lo zaino, consegna |
+| `assegna`, `dimentica` | dà all'aiutante la cassa o fornace che guardi; `prendi` e `cucina` usano solo quelle |
+| `crea torcia 16` | costruisce con le ricette del server e i materiali dello zaino (banco vicino se serve) |
+| `legna 64`, `raccogli legna 64` | lavoro con una quantità |
+| `coda cassa`, `coda` | mette in fila fino a 10 lavori, o li elenca |
+| `pausa`, `riprendi`, `annulla` | ferma, continua o cancella i lavori |
+| `ordina` | riordina lo zaino |
 | `tutto` | fa a giro orto, raccolta, animali, fornaci e cassa |
 | `stato`, `consiglio`, `nome`, `off` | cosa sta facendo, prossimo passo, nome, congedo |
 
 Difende dai mostri, avvisa di creeper e vita bassa, passa da mangiare. Zaino, nome e casa restano salvati e
-l'aiutante torna da solo quando rientri. È un venditore ambulante mosso dal plugin di Cairn, con regole fisse
+l'aiutante torna da solo quando rientri; i lavori in coda restano in attesa di `/bot riprendi`.
+
+Prima di rompere, posare o aprire qualcosa chiede il permesso con gli stessi eventi del proprietario, quindi
+rispetta i plugin di protezione che li ascoltano e la protezione dello spawn. Plugin che proteggono in altro modo
+non sono coperti. Gli attrezzi si consumano. Le prove automatiche sono in `crates/daemon/bridge/test.sh`.
+
+È un venditore ambulante mosso dal plugin di Cairn, con regole fisse
 (non è un'intelligenza artificiale). La pesca è simulata.
 
 ## Telegram e Discord

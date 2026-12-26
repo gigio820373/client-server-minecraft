@@ -34,6 +34,9 @@ final class Work {
 
     /** One step of the current order. */
     void step(Helper helper, Player owner) {
+        if (helper.paused) {
+            return;
+        }
         if (helper.rest > 0) {
             helper.rest--;
             return;
@@ -49,6 +52,7 @@ final class Work {
             case RACCOGLI -> collect(helper, owner);
             case PESCA -> fish(helper, owner);
             case CUCINA -> cook(helper, owner);
+            case CREA -> craft(helper, owner);
             case TORCE -> torches(helper, owner);
             case CASSA -> store(helper, owner);
             case PRENDI -> fetch(helper, owner);
@@ -65,16 +69,65 @@ final class Work {
         }
     }
 
+    /** The job is done: the next one in the queue starts, if any. */
     private void end(Helper helper, Player owner, String message) {
         say(helper, owner, message);
-        helper.order = Order.SEGUI;
-        helper.target = null;
+        if (!next(helper, owner)) {
+            helper.begin(Order.SEGUI);
+        }
     }
 
-    /** Nothing to do for now: look again later. */
-    private void wait(Helper helper, int halfSeconds) {
+    /** Something is missing: stop here and drop what was to follow. */
+    private void fail(Helper helper, Player owner, String message) {
+        boolean more = !helper.plan.isEmpty();
+        helper.plan.clear();
+        say(helper, owner, message + (more ? " Ho annullato i lavori in coda." : ""));
+        String said = helper.lastSaid;
+        helper.begin(Order.SEGUI);
+        helper.lastSaid = said;
+    }
+
+    /** Starts the next job of the queue; false if there is none. */
+    boolean next(Helper helper, Player owner) {
+        Plan.Step step = helper.plan.next();
+        if (step == null) {
+            return false;
+        }
+        Order order = Order.valueOf(step.job().toUpperCase(java.util.Locale.ROOT));
+        helper.begin(order);
+        helper.current = step;
+        helper.queued = true;
+        say(helper, owner, "Ora: " + step.text() + ".");
+        return true;
+    }
+
+    /** How much was asked, or {@code otherwise}. */
+    private static int goal(Helper helper, int otherwise) {
+        return helper.current != null && helper.current.amount() > 0 ? helper.current.amount() : otherwise;
+    }
+
+    /** Counts towards the amount asked, if one was asked; "tutto" keeps its own count. */
+    private void counted(Helper helper, Player owner, int amount) {
+        if (helper.current != null) {
+            helper.done += amount;
+            if (helper.done >= goal(helper, Integer.MAX_VALUE)) {
+                end(helper, owner, "Fatto: " + helper.done + ".");
+            }
+        }
+    }
+
+    private static void act(Helper helper) {
+        helper.body.swingMainHand();
+        helper.idle = 0;
+    }
+
+    /** Nothing to do for now: look again later, unless other jobs are waiting. */
+    private void wait(Helper helper, Player owner, int halfSeconds) {
         helper.target = null;
         helper.rest = halfSeconds;
+        if (helper.queued && ++helper.idle >= 3) {
+            end(helper, owner, "Non c'è altro da fare qui: " + helper.done + " fatti.");
+        }
     }
 
     private void follow(Helper helper, Player owner) {
@@ -108,8 +161,12 @@ final class Work {
         if (helper.body.getLocation().distanceSquared(helper.home) > 4) {
             helper.body.getPathfinder().moveTo(helper.home, 0.9);
         } else {
-            helper.order = Order.FERMO;
             say(helper, owner, "Sono a casa.");
+            if (!next(helper, owner)) {
+                helper.order = Order.FERMO;
+                helper.current = null;
+                helper.queued = false;
+            }
         }
     }
 
@@ -180,6 +237,12 @@ final class Work {
         return helper.target;
     }
 
+    private void forbidden(Helper helper, Player owner, Block block) {
+        helper.skipped.add(block);
+        helper.target = null;
+        say(helper, owner, "Lì non hai il permesso, quindi non tocco.");
+    }
+
     void keep(Helper helper, ItemStack item) {
         for (ItemStack rest : helper.bag.addItem(item).values()) {
             helper.body.getWorld().dropItemNaturally(helper.body.getLocation(), rest);
@@ -214,6 +277,7 @@ final class Work {
 
     private void farm(Helper helper, Player owner) {
         if (Bag.full(helper.bag)) {
+            // With a queue the next job may well be the one that empties the bag.
             end(helper, owner, "Lo zaino è pieno: /bot cassa o /bot dammi");
             return;
         }
@@ -221,7 +285,7 @@ final class Work {
         Block spot = aim(helper, 16, 3, b -> ripe(b)
                 || sowing && b.getType() == Material.FARMLAND && b.getRelative(0, 1, 0).getType() == Material.AIR);
         if (spot == null) {
-            wait(helper, 10);
+            wait(helper, owner, 10);
             return;
         }
         if (!reach(helper, spot)) {
@@ -231,10 +295,19 @@ final class Work {
             int slot = Bag.find(helper.bag, Bag::isSeed);
             if (slot >= 0) {
                 Material seed = helper.bag.getItem(slot).getType();
-                spot.getRelative(0, 1, 0).setType(cropOf(seed));
+                Block above = spot.getRelative(0, 1, 0);
+                if (!Guard.placing(owner, above, cropOf(seed))) {
+                    forbidden(helper, owner, spot);
+                    return;
+                }
+                above.setType(cropOf(seed));
                 Bag.use(helper.bag, slot);
             }
         } else {
+            if (!Guard.breaking(owner, spot)) {
+                forbidden(helper, owner, spot);
+                return;
+            }
             Material seed = seedOf(spot.getType());
             for (ItemStack drop : spot.getDrops()) {
                 keep(helper, drop);
@@ -248,8 +321,12 @@ final class Work {
                 spot.setType(Material.AIR);
             }
             helper.done++;
+            if (helper.done >= goal(helper, Integer.MAX_VALUE)) {
+                end(helper, owner, "Raccolti " + helper.done + ".");
+                return;
+            }
         }
-        helper.body.swingMainHand();
+        act(helper);
         helper.target = null;
     }
 
@@ -295,7 +372,7 @@ final class Work {
     }
 
     private void wood(Helper helper, Player owner) {
-        if (helper.done >= 64 || Bag.full(helper.bag)) {
+        if (helper.done >= goal(helper, 64) || Bag.full(helper.bag)) {
             end(helper, owner, "Basta legna per ora: " + helper.done + " tronchi.");
             return;
         }
@@ -314,30 +391,39 @@ final class Work {
         }
         Block ground = log.getRelative(0, -1, 0);
         for (Block part : trunk(log)) {
-            for (ItemStack drop : part.getDrops()) {
+            if (!Guard.breaking(owner, part)) {
+                forbidden(helper, owner, part);
+                return;
+            }
+            // Bare hands work too; an axe, if carried, gives its drops and wears out.
+            int axe = Bag.find(helper.bag, m -> m.name().endsWith("_AXE"));
+            for (ItemStack drop : axe >= 0 ? part.getDrops(helper.bag.getItem(axe)) : part.getDrops()) {
                 keep(helper, drop);
             }
             part.setType(Material.AIR);
+            if (axe >= 0) {
+                Bag.wear(helper.bag, axe);
+            }
             helper.done++;
         }
-        replant(helper, kind, ground, log);
-        helper.body.swingMainHand();
+        replant(helper, owner, kind, ground, log);
+        act(helper);
         helper.target = null;
         helper.rest = 3;
     }
 
-    private void replant(Helper helper, Material log, Block ground, Block at) {
+    private void replant(Helper helper, Player owner, Material log, Block ground, Block at) {
         Material soil = ground.getType();
         if (soil != Material.DIRT && soil != Material.GRASS_BLOCK && soil != Material.PODZOL) {
             return;
         }
         Material sapling = Material.matchMaterial(log.name().replace("_LOG", "_SAPLING"));
-        if (sapling == null) {
-            return;
+        // Only a sapling it really has: nothing comes out of thin air.
+        if (sapling != null && at.getType() == Material.AIR && Bag.count(helper.bag, sapling) > 0
+                && Guard.placing(owner, at, sapling)) {
+            Bag.take(helper.bag, sapling, 1);
+            at.setType(sapling);
         }
-        // Uses one from the bag if there is one, and plants it anyway: the wood must not run out.
-        Bag.take(helper.bag, sapling, 1);
-        at.setType(sapling);
     }
 
     // ---- miniera
@@ -364,11 +450,15 @@ final class Work {
     private void mine(Helper helper, Player owner) {
         int pick = Bag.find(helper.bag, m -> m.name().endsWith("_PICKAXE"));
         if (pick < 0) {
-            end(helper, owner, "Mi serve un piccone: mettilo nel mio zaino (/bot zaino).");
+            fail(helper, owner, "Mi serve un piccone: mettilo nel mio zaino (/bot zaino).");
             return;
         }
         if (Bag.full(helper.bag)) {
             end(helper, owner, "Lo zaino è pieno.");
+            return;
+        }
+        if (helper.done >= goal(helper, Integer.MAX_VALUE)) {
+            end(helper, owner, "Presi " + helper.done + " minerali.");
             return;
         }
         ItemStack tool = helper.bag.getItem(pick);
@@ -386,12 +476,16 @@ final class Work {
             say(helper, owner, "Per certi minerali mi serve un piccone migliore.");
             return;
         }
-        for (ItemStack drop : block.getDrops(tool)) {
-            keep(helper, drop);
+        if (!Guard.breaking(owner, block)) {
+            forbidden(helper, owner, block);
+            return;
         }
+        java.util.Collection<ItemStack> drops = block.getDrops(tool);
         block.setType(Material.AIR);
+        Bag.wear(helper.bag, pick);
+        drops.forEach(drop -> keep(helper, drop));
         helper.done++;
-        helper.body.swingMainHand();
+        act(helper);
         helper.target = null;
         helper.rest = 2;
     }
@@ -407,18 +501,25 @@ final class Work {
         }
         if (near.isEmpty()) {
             say(helper, owner, "Non vedo animali: portami vicino al recinto.");
-            wait(helper, 20);
+            wait(helper, owner, 20);
             return;
         }
         if (Bag.has(helper.bag, m -> m == Material.SHEARS)) {
             for (Animals animal : near) {
                 if (animal instanceof Sheep sheep && sheep.isAdult() && !sheep.isSheared()) {
                     if (reach(helper, sheep.getLocation(), null)) {
+                        if (!Guard.touching(owner, sheep)) {
+                            say(helper, owner, "Lì non hai il permesso, quindi non tocco.");
+                            wait(helper, owner, 20);
+                            return;
+                        }
                         Material wool = Material.matchMaterial(sheep.getColor().name() + "_WOOL");
                         sheep.setSheared(true);
                         keep(helper, new ItemStack(wool, 1 + ThreadLocalRandom.current().nextInt(3)));
-                        helper.body.swingMainHand();
+                        Bag.wear(helper.bag, Bag.find(helper.bag, m -> m == Material.SHEARS));
+                        act(helper);
                         helper.rest = 2;
+                        counted(helper, owner, 1);
                     }
                     return;
                 }
@@ -437,14 +538,19 @@ final class Work {
                 continue;
             }
             if (reach(helper, animal.getLocation(), null)) {
+                if (!Guard.touching(owner, animal)) {
+                    wait(helper, owner, 20);
+                    return;
+                }
                 animal.setLoveModeTicks(600);
                 Bag.use(helper.bag, slot);
-                helper.body.swingMainHand();
+                act(helper);
                 helper.rest = 2;
+                counted(helper, owner, 1);
             }
             return;
         }
-        wait(helper, 20);
+        wait(helper, owner, 20);
     }
 
     // ---- raccogli
@@ -468,7 +574,7 @@ final class Work {
     private boolean collect(Helper helper, Player owner) {
         Item item = loose(helper, 16);
         if (item == null) {
-            wait(helper, 6);
+            wait(helper, owner, 6);
             return false;
         }
         if (Bag.full(helper.bag)) {
@@ -476,8 +582,11 @@ final class Work {
             return false;
         }
         if (reach(helper, item.getLocation(), null)) {
+            int amount = item.getItemStack().getAmount();
             keep(helper, item.getItemStack());
             item.remove();
+            helper.idle = 0;
+            counted(helper, owner, amount);
         }
         return true;
     }
@@ -486,7 +595,7 @@ final class Work {
 
     private void fish(Helper helper, Player owner) {
         if (!Bag.has(helper.bag, m -> m == Material.FISHING_ROD)) {
-            end(helper, owner, "Mi serve una canna da pesca nello zaino.");
+            fail(helper, owner, "Mi serve una canna da pesca nello zaino.");
             return;
         }
         if (Bag.full(helper.bag)) {
@@ -507,10 +616,14 @@ final class Work {
         helper.body.getPathfinder().stopPathfinding();
         if (helper.fishing <= 0) {
             helper.fishing = 30 + ThreadLocalRandom.current().nextInt(30);
-            helper.body.swingMainHand();
+            act(helper);
         } else if (--helper.fishing == 0) {
             keep(helper, new ItemStack(ThreadLocalRandom.current().nextInt(4) == 0 ? Material.SALMON : Material.COD));
-            helper.body.swingMainHand();
+            Bag.wear(helper.bag, Bag.find(helper.bag, m -> m == Material.FISHING_ROD));
+            act(helper);
+            if (++helper.done >= goal(helper, helper.queued ? 16 : Integer.MAX_VALUE)) {
+                end(helper, owner, "Pescati " + helper.done + ".");
+            }
         }
     }
 
@@ -533,6 +646,11 @@ final class Work {
         };
     }
 
+    private static boolean smelting(Block block) {
+        return block.getState() instanceof Furnace furnace && furnace.getInventory().getSmelting() != null
+                && block.getType() == Material.FURNACE;
+    }
+
     private static boolean furnaceNeeds(Helper helper, Block block) {
         if (block.getType() != Material.FURNACE || !(block.getState() instanceof Furnace furnace)) {
             return false;
@@ -545,17 +663,33 @@ final class Work {
     }
 
     private boolean cook(Helper helper, Player owner) {
-        Block block = aim(helper, 10, 3, b -> furnaceNeeds(helper, b));
+        // What is inside a furnace belongs to someone: it uses only those it was given.
+        if (!hasAssigned(helper, b -> b.getType() == Material.FURNACE)) {
+            fail(helper, owner, "Guarda la tua fornace e scrivi /bot assegna: uso solo quelle.");
+            return false;
+        }
+        Block block = assignedFurnace(helper);
         if (block == null) {
-            wait(helper, 20);
+            // Still smelting is not the same as nothing to do.
+            if (assignedBlock(helper, Work::smelting) != null) {
+                helper.rest = 20;
+            } else {
+                wait(helper, owner, 20);
+            }
             return false;
         }
         if (!reach(helper, block)) {
             return true;
         }
+        if (!Guard.using(owner, block)) {
+            forbidden(helper, owner, block);
+            return false;
+        }
         FurnaceInventory inside = ((Furnace) block.getState()).getInventory();
         ItemStack result = inside.getResult();
+        int out = 0;
         if (result != null) {
+            out = result.getAmount();
             keep(helper, result);
             inside.setResult(null);
         }
@@ -573,9 +707,12 @@ final class Work {
                 helper.bag.setItem(raw, null);
             }
         }
-        helper.body.swingMainHand();
+        act(helper);
         helper.target = null;
         helper.rest = 4;
+        if (out > 0) {
+            counted(helper, owner, out);
+        }
         return true;
     }
 
@@ -595,7 +732,7 @@ final class Work {
                 Bag.take(helper.bag, coal, 1);
                 keep(helper, new ItemStack(Material.TORCH, 4));
             } else {
-                end(helper, owner, "Mi servono torce, oppure carbone e bastoni.");
+                fail(helper, owner, "Mi servono torce, oppure carbone e bastoni.");
                 return;
             }
         }
@@ -607,8 +744,16 @@ final class Work {
         if (!reach(helper, spot)) {
             return;
         }
+        if (!Guard.placing(owner, spot, Material.TORCH)) {
+            forbidden(helper, owner, spot);
+            return;
+        }
         spot.setType(Material.TORCH);
         Bag.take(helper.bag, Material.TORCH, 1);
+        if (++helper.done >= goal(helper, Integer.MAX_VALUE)) {
+            end(helper, owner, "Messe " + helper.done + " torce.");
+            return;
+        }
         helper.target = null;
         helper.rest = 2;
     }
@@ -620,13 +765,52 @@ final class Work {
         return type == Material.CHEST || type == Material.BARREL || type == Material.TRAPPED_CHEST;
     }
 
-    private Inventory chestFor(Helper helper, Player owner, int radius) {
-        Block block = aim(helper, radius, 3, Work::isChest);
+    private static boolean hasAssigned(Helper helper, Predicate<Block> kind) {
+        return helper.assigned.stream().anyMatch(at -> at.isWorldLoaded()
+                && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4) && kind.test(at.getBlock()));
+    }
+
+    /** The closest assigned block of a kind, in the helper's world and not too far. */
+    private static Block assignedBlock(Helper helper, Predicate<Block> kind) {
+        Location here = helper.body.getLocation();
+        Block best = null;
+        double closest = 48 * 48;
+        for (Location at : helper.assigned) {
+            if (!at.isWorldLoaded() || !at.getWorld().equals(here.getWorld())
+                    || !at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)
+                    || !kind.test(at.getBlock()) || helper.skipped.contains(at.getBlock())) {
+                continue;
+            }
+            double distance = at.distanceSquared(here);
+            if (distance <= closest) {
+                best = at.getBlock();
+                closest = distance;
+            }
+        }
+        return best;
+    }
+
+    private static Block assignedFurnace(Helper helper) {
+        return assignedBlock(helper, b -> furnaceNeeds(helper, b));
+    }
+
+    /** An assigned chest if the owner chose any, else the closest one. */
+    private Block chest(Helper helper) {
+        return hasAssigned(helper, Work::isChest) ? assignedBlock(helper, Work::isChest)
+                : aim(helper, 16, 3, Work::isChest);
+    }
+
+    private Inventory chestFor(Helper helper, Player owner) {
+        Block block = chest(helper);
         if (block == null) {
-            end(helper, owner, "Non vedo casse qui vicino.");
+            fail(helper, owner, "Non trovo una cassa che posso usare qui vicino.");
             return null;
         }
         if (!reach(helper, block) || !(block.getState() instanceof Container box)) {
+            return null;
+        }
+        if (!Guard.using(owner, block)) {
+            forbidden(helper, owner, block);
             return null;
         }
         return box.getInventory();
@@ -653,7 +837,7 @@ final class Work {
     }
 
     private void store(Helper helper, Player owner) {
-        Inventory chest = chestFor(helper, owner, 16);
+        Inventory chest = chestFor(helper, owner);
         if (chest != null) {
             unload(helper, chest);
             end(helper, owner, "Fatto con la cassa.");
@@ -661,7 +845,11 @@ final class Work {
     }
 
     private void fetch(Helper helper, Player owner) {
-        Inventory chest = chestFor(helper, owner, 16);
+        if (!hasAssigned(helper, Work::isChest)) {
+            fail(helper, owner, "Per prendere roba guarda una cassa e scrivi /bot assegna: prendo solo da quelle.");
+            return;
+        }
+        Inventory chest = chestFor(helper, owner);
         if (chest == null) {
             return;
         }
@@ -682,6 +870,51 @@ final class Work {
             }
         }
         end(helper, owner, taken > 0 ? "Ho preso quello che mi serve." : "Non c'è niente che mi serva.");
+    }
+
+    // ---- crea
+
+    private void craft(Helper helper, Player owner) {
+        if (helper.current == null) {
+            end(helper, owner, "Scrivi /bot crea seguito dal nome, per esempio /bot crea torcia 8");
+            return;
+        }
+        Material wanted = Crafter.named(helper.current.item());
+        if (wanted == null) {
+            fail(helper, owner, "Non conosco l'oggetto " + helper.current.item() + ".");
+            return;
+        }
+        Crafter.Way way = Crafter.possible(helper.bag, wanted);
+        if (way == null) {
+            String made = helper.done > 0 ? "Ne ho fatti " + helper.done + ", poi basta. " : "";
+            fail(helper, owner, made + Crafter.missing(wanted));
+            return;
+        }
+        if (way.table()) {
+            Block table = aim(helper, 16, 3, b -> b.getType() == Material.CRAFTING_TABLE);
+            if (table == null) {
+                fail(helper, owner, "Mi serve un banco da lavoro qui vicino.");
+                return;
+            }
+            if (!reach(helper, table)) {
+                return;
+            }
+            if (!Guard.using(owner, table)) {
+                fail(helper, owner, "Non hai il permesso di usare quel banco.");
+                return;
+            }
+        }
+        if (!Crafter.make(helper.bag, way)) {
+            fail(helper, owner, "Non ho posto nello zaino.");
+            return;
+        }
+        act(helper);
+        helper.done += way.result().getAmount();
+        helper.target = null;
+        helper.rest = 1;
+        if (helper.done >= goal(helper, 1)) {
+            end(helper, owner, "Fatti " + helper.done + " " + wanted.name().toLowerCase(java.util.Locale.ROOT) + ".");
+        }
     }
 
     // ---- tutto
@@ -707,12 +940,12 @@ final class Work {
                     busy = helper.rest <= 2;
                 }
             }
-            case 3 -> busy = aim(helper, 10, 3, b -> furnaceNeeds(helper, b)) != null && cook(helper, owner);
+            case 3 -> busy = assignedFurnace(helper) != null && cook(helper, owner);
             default -> {
-                Block block = aim(helper, 16, 3, Work::isChest);
+                Block block = chest(helper);
                 if (block != null) {
                     busy = true;
-                    if (reach(helper, block) && block.getState() instanceof Container box) {
+                    if (reach(helper, block) && block.getState() instanceof Container box && Guard.using(owner, block)) {
                         unload(helper, box.getInventory());
                         busy = false;
                         helper.rest = 60;

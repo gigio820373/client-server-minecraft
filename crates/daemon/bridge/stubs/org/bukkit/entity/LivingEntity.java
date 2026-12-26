@@ -1,1 +1,1 @@
-package org.bukkit.entity; public interface LivingEntity extends Entity { void setRemoveWhenFarAway(boolean r); void setCollidable(boolean c); void swingMainHand(); double getHealth(); void damage(double amount, Entity source); }
+package org.bukkit.entity; public interface LivingEntity extends Entity { void setRemoveWhenFarAway(boolean r); void setCollidable(boolean c); void swingMainHand(); org.bukkit.block.Block getTargetBlockExact(int maxDistance); double getHealth(); void damage(double amount, Entity source); }

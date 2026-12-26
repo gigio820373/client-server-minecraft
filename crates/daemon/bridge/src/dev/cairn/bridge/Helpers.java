@@ -2,6 +2,8 @@ package dev.cairn.bridge;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -10,6 +12,9 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.block.Container;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
@@ -31,7 +36,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 final class Helpers implements Listener {
     private static final String USAGE = "/bot (apre il menu) oppure /bot segui, fermo, guardia, orto, legna, "
             + "miniera, animali, raccogli, pesca, cucina, torce, cassa, prendi, tutto, casa, torna, vieni, zaino, "
-            + "dammi, stato, consiglio, nome <nome>, off";
+            + "dammi, stato, consiglio, nome <nome>, off. Con una quantità: /bot legna 32, /bot crea torcia 16. "
+            + "Coda: /bot coda legna 64, poi /bot coda cassa. Anche: pausa, riprendi, annulla, ordina, assegna, "
+            + "dimentica";
 
     private final JavaPlugin plugin;
     private final Work work = new Work();
@@ -63,6 +70,7 @@ final class Helpers implements Listener {
             player.sendMessage("L'aiutante è spento su questo server.");
             return;
         }
+        args = Plan.normalize(args);
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         Helper helper = helpers.get(player.getUniqueId());
         if (word.equals("off")) {
@@ -98,17 +106,112 @@ final class Helpers implements Listener {
                 work.say(helper, player, "Questa è casa. Con /bot torna ci vado.");
             }
             case "nome" -> rename(helper, player, args);
-            default -> {
-                for (Order order : Order.values()) {
-                    if (order.word().equals(word)) {
-                        helper.begin(order);
-                        work.say(helper, player, order.answer);
-                        return;
-                    }
-                }
-                player.sendMessage(USAGE);
+            case "coda" -> queue(helper, player, args);
+            case "pausa" -> {
+                helper.paused = true;
+                helper.body.getPathfinder().stopPathfinding();
+                work.say(helper, player, "In pausa. /bot riprendi per continuare.");
             }
+            case "riprendi" -> resume(helper, player);
+            case "annulla" -> {
+                helper.plan.clear();
+                helper.begin(Order.SEGUI);
+                save(player.getUniqueId(), helper, true);
+                work.say(helper, player, "Annullato tutto. Ti seguo.");
+            }
+            case "ordina" -> {
+                Bag.sort(helper.bag);
+                save(player.getUniqueId(), helper, false);
+                work.say(helper, player, "Zaino in ordine.");
+            }
+            case "assegna" -> assign(helper, player);
+            case "dimentica" -> {
+                helper.assigned.clear();
+                save(player.getUniqueId(), helper, true);
+                work.say(helper, player, "Non ho più casse o fornaci assegnate.");
+            }
+            default -> start(helper, player, word, args);
         }
+    }
+
+    private void start(Helper helper, Player player, String word, String[] args) {
+        if (word.equals("crea") && args.length < 2) {
+            Menu.recipes(player);
+            return;
+        }
+        for (Order order : Order.values()) {
+            if (!order.word().equals(word)) {
+                continue;
+            }
+            Plan.Step step = Plan.read(String.join(" ", args));
+            if (step == null && args.length > 1) {
+                player.sendMessage(USAGE);
+                return;
+            }
+            // A new order replaces whatever was queued.
+            helper.plan.clear();
+            helper.begin(order);
+            helper.current = step;
+            work.say(helper, player, order.answer);
+            save(player.getUniqueId(), helper, true);
+            return;
+        }
+        player.sendMessage(USAGE);
+    }
+
+    private void queue(Helper helper, Player player, String[] args) {
+        if (args.length == 1) {
+            String now = helper.current == null ? helper.order.title : helper.current.text();
+            String later = helper.plan.isEmpty() ? "niente" : String.join(", ", helper.plan.texts());
+            player.sendMessage("[" + helper.name + "] Ora: " + now + ". Poi: " + later + ".");
+            return;
+        }
+        Plan.Step step = Plan.read(String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
+        if (step == null) {
+            player.sendMessage("In coda vanno solo lavori che finiscono, per esempio: /bot coda legna 64");
+            return;
+        }
+        if (!helper.plan.add(step)) {
+            player.sendMessage("La coda è piena (" + Plan.ROOM + " lavori).");
+            return;
+        }
+        work.say(helper, player, "In coda: " + step.text() + ".");
+        // Nothing with an end is running: start right away.
+        if (helper.current == null && !helper.paused) {
+            work.next(helper, player);
+        }
+        save(player.getUniqueId(), helper, true);
+    }
+
+    private void resume(Helper helper, Player player) {
+        helper.paused = false;
+        helper.lastSaid = "";
+        if (helper.current == null && work.next(helper, player)) {
+            return;
+        }
+        work.say(helper, player, "Riprendo.");
+    }
+
+    /** The chest or furnace the player is looking at becomes one the helper may use. */
+    private void assign(Helper helper, Player player) {
+        Block block = player.getTargetBlockExact(5);
+        if (block == null || !(block.getState() instanceof Container)) {
+            player.sendMessage("Guarda da vicino una cassa, un barile o una fornace e scrivi /bot assegna");
+            return;
+        }
+        if (!Guard.using(player, block)) {
+            player.sendMessage("Lì non hai il permesso.");
+            return;
+        }
+        if (helper.assigned.size() >= 16) {
+            player.sendMessage("Ne ho già 16: /bot dimentica per ricominciare.");
+            return;
+        }
+        if (!helper.assigned.contains(block.getLocation())) {
+            helper.assigned.add(block.getLocation());
+            save(player.getUniqueId(), helper, true);
+        }
+        work.say(helper, player, "Assegnata. Di questo tipo userò solo quelle assegnate.");
     }
 
     private Helper call(Player player) {
@@ -119,7 +222,11 @@ final class Helpers implements Listener {
         spawn(helper, player);
         helpers.put(id, helper);
         remember(id, true);
-        work.say(helper, player, "Eccomi! Scrivi /bot per il menu.");
+        // Never resumed on its own: the world may have changed meanwhile.
+        helper.paused = !helper.plan.isEmpty();
+        work.say(helper, player, helper.paused
+                ? "Eccomi! Avevo dei lavori in sospeso: /bot riprendi o /bot annulla."
+                : "Eccomi! Scrivi /bot per il menu.");
         return helper;
     }
 
@@ -191,6 +298,7 @@ final class Helpers implements Listener {
                 int sword = Bag.find(helper.bag, m -> m.name().endsWith("_SWORD"));
                 helper.body.swingMainHand();
                 monster.damage(sword >= 0 ? 7.0 : 4.0, helper.body);
+                Bag.wear(helper.bag, sword);
                 return;
             }
         }
@@ -206,7 +314,7 @@ final class Helpers implements Listener {
         if (slot >= 0) {
             meal = helper.bag.getItem(slot);
             helper.bag.setItem(slot, null);
-        } else if (Bag.take(helper.bag, org.bukkit.Material.WHEAT, 3)) {
+        } else if (tableNear(helper) && Bag.take(helper.bag, org.bukkit.Material.WHEAT, 3)) {
             meal = new ItemStack(org.bukkit.Material.BREAD);
         }
         if (meal != null) {
@@ -214,6 +322,21 @@ final class Helpers implements Listener {
             work.say(helper, owner, "Hai fame: tieni.");
             helper.lastSaid = "";
         }
+    }
+
+    /** Bread is three wide: it takes a crafting table. */
+    private static boolean tableNear(Helper helper) {
+        Block here = helper.body.getLocation().getBlock();
+        for (int x = -4; x <= 4; x++) {
+            for (int y = -2; y <= 2; y++) {
+                for (int z = -4; z <= 4; z++) {
+                    if (here.getRelative(x, y, z).getType() == org.bukkit.Material.CRAFTING_TABLE) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void warn(Helper helper, Player owner) {
@@ -261,7 +384,12 @@ final class Helpers implements Listener {
     }
 
     private void report(Helper helper, Player player) {
-        StringBuilder text = new StringBuilder("Sto facendo: ").append(helper.order.title).append(". Zaino:");
+        StringBuilder text = new StringBuilder("Sto facendo: ").append(helper.order.title)
+                .append(helper.paused ? " (in pausa)" : "");
+        if (!helper.plan.isEmpty()) {
+            text.append(". In coda: ").append(String.join(", ", helper.plan.texts()));
+        }
+        text.append(". Zaino:");
         boolean empty = true;
         for (ItemStack item : helper.bag.getContents()) {
             if (item != null) {
@@ -273,8 +401,26 @@ final class Helpers implements Listener {
         player.sendMessage("[" + helper.name + "] " + text + (empty ? " vuoto" : ""));
     }
 
+    /** Reads the file; a damaged one is set aside, never silently overwritten. */
+    private YamlConfiguration read() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        if (!file.exists()) {
+            return yaml;
+        }
+        try {
+            yaml.load(file);
+        } catch (IOException | InvalidConfigurationException e) {
+            File aside = new File(file.getPath() + ".rotto-" + System.currentTimeMillis());
+            plugin.getLogger().warning("aiutanti.yml unreadable, kept as " + aside.getName() + ": " + e.getMessage());
+            if (!file.renameTo(aside)) {
+                throw new IllegalStateException("cannot set aside a damaged aiutanti.yml");
+            }
+        }
+        return yaml;
+    }
+
     private void load(UUID id, Helper helper) {
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = read();
         String name = yaml.getString(id + ".name");
         if (name != null) {
             helper.name = name;
@@ -291,23 +437,41 @@ final class Helpers implements Listener {
                 }
             }
         }
+        List<?> assigned = yaml.getList(id + ".assigned");
+        if (assigned != null) {
+            for (Object at : assigned) {
+                if (at instanceof Location location) {
+                    helper.assigned.add(location);
+                }
+            }
+        }
+        helper.plan.load(yaml.getStringList(id + ".plan"));
     }
 
-    /** Writes only when the bag changed, so that nothing is lost in a crash. */
+    /** Writes only when something changed, so that little is lost in a crash. */
     private void save(UUID id, Helper helper, boolean always) {
         List<ItemStack> items = new ArrayList<>();
         StringBuilder print = new StringBuilder();
         for (ItemStack item : helper.bag.getContents()) {
             items.add(item);
-            print.append(item == null ? "-" : item.getType().name() + item.getAmount()).append(';');
+            // The hash also changes when a tool wears down.
+            print.append(item == null ? 0 : item.hashCode()).append(';');
         }
+        // The job in progress comes back first in the queue.
+        List<String> plan = new ArrayList<>(helper.plan.texts());
+        if (helper.current != null) {
+            plan.add(0, helper.current.text());
+        }
+        print.append(plan);
         if (!always && print.toString().equals(helper.saved)) {
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = read();
         yaml.set(id + ".bag", items);
         yaml.set(id + ".name", helper.name);
         yaml.set(id + ".home", helper.home);
+        yaml.set(id + ".assigned", helper.assigned);
+        yaml.set(id + ".plan", plan);
         if (write(yaml)) {
             helper.saved = print.toString();
         }
@@ -315,14 +479,17 @@ final class Helpers implements Listener {
 
     /** Whether the helper should be back the next time the player joins. */
     private void remember(UUID id, boolean wanted) {
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = read();
         yaml.set(id + ".on", wanted);
         write(yaml);
     }
 
     private boolean write(YamlConfiguration yaml) {
         try {
-            yaml.save(file);
+            // Written aside and swapped in: a crash never leaves half a file.
+            File temp = new File(file.getPath() + ".tmp");
+            yaml.save(temp);
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             return true;
         } catch (IOException e) {
             plugin.getLogger().warning("helper not saved: " + e.getMessage());
@@ -356,7 +523,7 @@ final class Helpers implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        if (allowed && YamlConfiguration.loadConfiguration(file).getBoolean(player.getUniqueId() + ".on")) {
+        if (allowed && read().getBoolean(player.getUniqueId() + ".on")) {
             call(player);
         }
     }
@@ -380,16 +547,16 @@ final class Helpers implements Listener {
 
     @EventHandler
     public void onMenu(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof Menu)) {
+        if (!(event.getInventory().getHolder() instanceof Menu menu)) {
             return;
         }
         event.setCancelled(true);
-        String word = Menu.order(event.getRawSlot());
+        String word = menu.command(event.getRawSlot());
         if (word != null && event.getWhoClicked() instanceof Player player) {
             // Closing and reopening must wait until this click is over.
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 player.closeInventory();
-                command(player, new String[] {word});
+                command(player, word.split(" "));
             }, 1L);
         }
     }

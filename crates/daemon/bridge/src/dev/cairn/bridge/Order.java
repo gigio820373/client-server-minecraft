@@ -18,7 +18,9 @@ enum Order {
     CASSA(Material.CHEST, "Cassa", "Porto tutto in cassa."),
     PRENDI(Material.BARREL, "Prendi", "Prendo dalla cassa quello che mi serve."),
     TUTTO(Material.NETHER_STAR, "Tutto", "Faccio il giro: orto, raccolta, animali, fornaci, cassa."),
-    TORNA(Material.RED_BED, "Torna a casa", "Torno a casa.");
+    TORNA(Material.RED_BED, "Torna a casa", "Torno a casa."),
+    /** Needs the name of what to make, so it has its own menu. */
+    CREA(Material.CRAFTING_TABLE, "Crea", "Mi metto al lavoro.");
 
     final Material icon;
     final String title;

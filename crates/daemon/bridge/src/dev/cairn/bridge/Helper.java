@@ -1,6 +1,8 @@
 package dev.cairn.bridge;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
@@ -30,6 +32,15 @@ final class Helper {
     String lastSaid = "";
     String saved = "";
     final Set<Block> skipped = new HashSet<>();
+    final Plan plan = new Plan();
+    /** Chests and furnaces the owner gave to the helper; empty means the closest ones. */
+    final List<Location> assigned = new ArrayList<>();
+    /** The job in progress, when it has an end. */
+    Plan.Step current;
+    boolean paused;
+    /** True when the job came from the queue: it ends when there is nothing left to do. */
+    boolean queued;
+    int idle;
 
     Helper(Inventory bag, String name) {
         this.bag = bag;
@@ -46,6 +57,10 @@ final class Helper {
         step = 0;
         fishing = 0;
         lastSaid = "";
+        current = null;
+        queued = false;
+        paused = false;
+        idle = 0;
         skipped.clear();
         body.getPathfinder().stopPathfinding();
     }

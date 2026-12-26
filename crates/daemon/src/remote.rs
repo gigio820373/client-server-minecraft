@@ -735,6 +735,9 @@ impl Manager {
                     "prendi",
                     "tutto",
                     "torna",
+                    "pausa",
+                    "riprendi",
+                    "annulla",
                 ];
                 let order = order.trim().to_lowercase();
                 ensure!(ORDERS.contains(&order.as_str()), "ordini: {}", ORDERS.join(", "));
