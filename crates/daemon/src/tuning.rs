@@ -85,7 +85,12 @@ impl Manager {
     fn plan_for(&self, id: &str, state: &State) -> Result<tuner::Plan> {
         let machine = self.machine();
         let preset = match state.preset {
-            tuner::Preset::Smart if machine.on_battery == Some(true) => tuner::Preset::Eco,
+            tuner::Preset::Smart
+                if machine.on_battery == Some(true)
+                    || matches!(machine.memory_pressure, Some("warning" | "critical")) =>
+            {
+                tuner::Preset::Eco
+            }
             preset => preset,
         };
         let mut plan = tuner::plan(&self.hardware()?, self.mod_count(id), preset);

@@ -26,6 +26,21 @@ impl PlatformAdapter for MacosAdapter {
         split_cores(&levels)
     }
 
+    fn on_battery(&self) -> Option<bool> {
+        let output = std::process::Command::new("/usr/bin/pmset").args(["-g", "batt"]).output().ok()?;
+        power_source(&String::from_utf8_lossy(&output.stdout))
+    }
+
+    fn memory_pressure(&self) -> Option<&'static str> {
+        // The levels the system itself uses: 1 normal, 2 warning, 4 critical.
+        match sysctl_u64(c"kern.memorystatus_vm_pressure_level").ok()? {
+            1 => Some("normal"),
+            2 => Some("warning"),
+            4 => Some("critical"),
+            _ => None,
+        }
+    }
+
     fn dirs(&self) -> io::Result<AppDirs> {
         AppDirs::resolve(|| {
             std::env::var_os("HOME")
@@ -104,6 +119,18 @@ impl PlatformAdapter for MacosAdapter {
     }
 }
 
+/// Reads the first line of `pmset -g batt`.
+fn power_source(text: &str) -> Option<bool> {
+    let first = text.lines().next()?;
+    if first.contains("'Battery Power'") {
+        Some(true)
+    } else if first.contains("'AC Power'") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// Creates `dir` with mode 0700 and refuses one owned by another user.
 fn private_dir(dir: &Path) -> io::Result<()> {
     fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
@@ -156,4 +183,21 @@ fn level_name(level: u32) -> Option<String> {
     }
     let text = buffer.get(..size)?.split(|b| *b == 0).next()?;
     String::from_utf8(text.to_vec()).ok()
+}
+
+#[cfg(test)]
+mod power_tests {
+    #[test]
+    fn reads_where_the_power_comes_from() {
+        use super::power_source;
+        assert_eq!(power_source("Now drawing from 'Battery Power'\n -InternalBattery-0 80%"), Some(true));
+        assert_eq!(power_source("Now drawing from 'AC Power'\n"), Some(false));
+        assert_eq!(power_source(""), None);
+    }
+
+    #[test]
+    fn this_mac_says_its_memory_pressure() {
+        use cairn_platform::PlatformAdapter;
+        assert!(super::MacosAdapter.memory_pressure().is_some());
+    }
 }

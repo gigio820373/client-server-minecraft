@@ -10,6 +10,10 @@ struct StatsView: View {
             if let metrics, let last = metrics.samples.last, server.state == "running" {
                 Card(title: "Adesso") {
                     HStack(spacing: 24) {
+                        if let tick = metrics.tick {
+                            // A tick has 50 ms: close to it, players start to notice.
+                            number("Fluidità", tick.p95 < 35 ? "Ottima" : tick.p95 < 50 ? "Al limite" : "In affanno")
+                        }
                         number("CPU", "\(Int(last.cpuPercent.rounded()))%")
                         number("RAM", String(format: "%.1f GB", last.memoryBytes / 1_073_741_824))
                         if let limit = metrics.memoryLimitMb {

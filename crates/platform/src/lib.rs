@@ -161,6 +161,12 @@ pub trait PlatformAdapter: Send + Sync {
         None
     }
 
+    /// "warning" or "critical" when the system is short of memory, "normal"
+    /// otherwise; `None` when it does not say.
+    fn memory_pressure(&self) -> Option<&'static str> {
+        None
+    }
+
     /// JVM flags this operating system needs.
     fn jvm_args(&self) -> Vec<String> {
         Vec::new()

@@ -4,7 +4,7 @@ enum Page: String, CaseIterable, Identifiable {
     case console = "Console"
     case stats = "Prestazioni"
     case friends = "Amici"
-    case tuner = "Auto-Tuner"
+    case tuner = "Prestazioni"
     case backups = "Backup"
     case helper = "Aiutante"
     case mods = "Mod"
@@ -53,6 +53,13 @@ struct ServerView: View {
         .navigationTitle(server.name)
         .navigationSubtitle(subtitle)
         .toolbar {
+            if let info = server.server {
+                Button("Copia indirizzo", systemImage: "doc.on.doc") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString("localhost:\(info.port)", forType: .string)
+                }
+                .help("Copia localhost:\(info.port), per entrare da questo Mac. Per gli amici vai in Amici.")
+            }
             if server.isActive {
                 Button("Ferma", systemImage: "stop.fill") { act("instance.stop") }
                     .disabled(busy || server.state == "stopping")

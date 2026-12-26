@@ -2,8 +2,8 @@
 name: ios
 on:
   push:
-    # Version tags build only what release.yml says.
-    branches: ["**", "!release/**"]
+    # Version tags build only what release.yml says; the Mac and Auto-Tuner branches have their own.
+    branches: ["**", "!release/**", "!mac", "!feature/autotuner-windows", "!feature/autotuner-macos"]
     paths: ["apps/ios/**", "apps/macos/**", "crates/daemon/src/link.rs", "crates/daemon/src/arnis.rs", ".github/workflows/ios.yml"]
   workflow_dispatch:
 

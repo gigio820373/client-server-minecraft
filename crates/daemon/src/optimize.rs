@@ -34,6 +34,7 @@ pub(crate) struct Machine {
     pub free_disk_mb: Option<u64>,
     pub disk: Option<&'static str>,
     pub on_battery: Option<bool>,
+    pub memory_pressure: Option<&'static str>,
 }
 
 fn disk_of(path: &Path) -> (Option<u64>, Option<&'static str>) {
@@ -191,6 +192,7 @@ impl Manager {
             free_disk_mb,
             disk,
             on_battery: self.platform.on_battery(),
+            memory_pressure: self.platform.memory_pressure(),
         }
     }
 

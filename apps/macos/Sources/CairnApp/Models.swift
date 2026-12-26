@@ -96,13 +96,48 @@ struct Tuner: Decodable {
         let efficiencyCores: Int
         let totalMemoryMb: Int
     }
+    struct Machine: Decodable {
+        let system: String?
+        let threads: Int
+        let physicalCores: Int?
+        let availableMemoryMb: Int?
+        let cpuPercent: Double?
+        let freeDiskMb: Int?
+        let disk: String?
+        let onBattery: Bool?
+        let memoryPressure: String?
+    }
+    struct Measure: Decodable {
+        let at: Double
+        let scenario: String
+        let seconds: Int
+        let samples: Int
+        let tps: Double?
+        let tickAverage: Double?
+        let tickP95: Double?
+        let tickWorst: Double?
+        let cpuPercent: Double?
+        let memoryPeakMb: Int?
+        let gcPauses: Int?
+        let gcTotalMs: Double?
+        let players: Int
+    }
     struct Setting: Decodable, Equatable { let type: String; let value: Int?; let min: Int?; let max: Int? }
     struct Value: Decodable { let key: String; let setting: Setting; let current: Int?; let planned: Int }
     let mode: String
     let preset: String
     let governor: Bool
     let governorAvailable: Bool
+    let allowGameplay: Bool
+    let slowMs: Int
+    let calmMs: Int
     let hardware: Hardware
+    let machine: Machine
+    let java: String?
+    let canRestore: Bool
+    let scenarios: [String]
+    let measuring: Int?
+    let measures: [Measure]
     let reasons: [String]
     let values: [Value]
 }
