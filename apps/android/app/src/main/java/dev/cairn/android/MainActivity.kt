@@ -11,7 +11,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,8 +26,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 
 private val Accent = Color(0xFFE8A35A)
+private val Green = Color(0xFF93C782)
+private val Yellow = Color(0xFFDDC67C)
+private val Red = Color(0xFFE87766)
 private val Colors = darkColorScheme(
     primary = Accent, onPrimary = Color(0xFF181411), background = Color(0xFF181411), surface = Color(0xFF221D19),
     onBackground = Color(0xFFF4EEE6), onSurface = Color(0xFFF4EEE6), secondaryContainer = Color(0xFF3A3029),
@@ -102,6 +111,55 @@ private fun Note(text: String) = Text(text, color = MaterialTheme.colorScheme.on
 private fun Box1(content: @Composable ColumnScope.() -> Unit) =
     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Column(Modifier.padding(12.dp), content = content) }
 
+/** A button that asks before doing what cannot be undone. */
+@Composable
+private fun Confirm(label: String, question: String, enabled: Boolean = true, onYes: () -> Unit) {
+    var ask by remember { mutableStateOf(false) }
+    TextButton({ ask = true }, enabled = enabled) { Text(label) }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("Sei sicuro?") },
+        text = { Text(question) },
+        confirmButton = { TextButton({ ask = false; onYes() }) { Text("Sì", color = Red) } },
+        dismissButton = { TextButton({ ask = false }) { Text("Annulla") } },
+    )
+}
+
+/** An address with a button that puts it on the clipboard. */
+@Composable
+private fun CopyRow(label: String, value: String) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(value) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Note(label)
+            Text(value, fontFamily = FontFamily.Monospace, color = Accent)
+        }
+        TextButton({ clipboard.setText(AnnotatedString(value)); copied = true }) { Text(if (copied) "Copiato ✓" else "Copia") }
+    }
+}
+
+private fun stateName(state: Engine.State) = when (state) {
+    Engine.State.STOPPED -> "Spento"
+    Engine.State.STARTING -> "Si sta accendendo"
+    Engine.State.RUNNING -> "Acceso"
+    Engine.State.STOPPING -> "Si sta spegnendo"
+}
+
+/** A coloured dot and the state in words. */
+@Composable
+private fun Status(state: Engine.State, more: String = "") {
+    val colour = when (state) {
+        Engine.State.RUNNING -> Green
+        Engine.State.STOPPED -> Color(0xFF6B6056)
+        else -> Yellow
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(colour))
+        Text("  " + stateName(state) + more, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(options: List<String>, chosen: String, onPick: (String) -> Unit) = FlowRow {
@@ -135,8 +193,9 @@ private fun Home(app: App, tick: Int, open: (String) -> Unit, go: (String) -> Un
         items(servers) { s ->
             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { open(s.id) }) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(s.name, fontWeight = FontWeight.Bold)
-                    Note("${s.type} ${s.version} · " + if (engine.active?.id == s.id) "ACCESO" else "spento")
+                    Text(s.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Note("${s.type.replaceFirstChar { it.uppercase() }} ${s.version}")
+                    Status(if (engine.active?.id == s.id) engine.state else Engine.State.STOPPED)
                 }
             }
         }
@@ -199,16 +258,21 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
     val mine = engine.active?.id == id
     val running = mine && engine.state == Engine.State.RUNNING
     val stopped = !mine
-    Text("${server.name} · ${server.type} ${server.version}", fontWeight = FontWeight.Bold)
-    Note(if (mine) "${engine.state.name.lowercase()} · giocatori: ${engine.players.size}" else "spento")
-    Row {
-        if (stopped) Button({ engine.start(id) }, enabled = engine.busy == null && engine.active == null) { Text("Avvia") }
+    Text(server.name, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+    Note("${server.type.replaceFirstChar { it.uppercase() }} ${server.version} · ${server.memoryMb} MB")
+    Status(if (mine) engine.state else Engine.State.STOPPED, if (mine) " · giocatori: ${engine.players.size}" else "")
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+        if (stopped) Button({ engine.start(id) }, Modifier.weight(1f), enabled = engine.busy == null && engine.active == null) { Text("▶  Avvia") }
         else {
-            Button({ engine.stop() }, enabled = engine.state != Engine.State.STOPPING) { Text("Ferma") }
-            TextButton({ engine.kill() }) { Text("Termina") }
+            Button({ engine.stop() }, Modifier.weight(1f), enabled = engine.state != Engine.State.STOPPING) { Text("■  Ferma") }
+            Confirm("Termina", "Chiude il server di colpo, senza salvare. Usalo solo se è bloccato.") { engine.kill() }
         }
     }
-    Chips(listOf("console", "amici", "backup", "mod", "file", "opzioni"), tab) { tab = it }
+    if (stopped && engine.active != null) Note("C'è già un altro server acceso: fermalo prima.")
+    val tabs = listOf("console" to "Console", "amici" to "Amici", "backup" to "Backup", "mod" to "Mod", "file" to "File", "opzioni" to "Opzioni")
+    ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }, edgePadding = 0.dp) {
+        tabs.forEach { (value, label) -> Tab(selected = tab == value, onClick = { tab = value }, text = { Text(label) }) }
+    }
     when (tab) {
         "console" -> ConsoleTab(engine, mine, tick)
         "amici" -> Friends(engine, server, tick, mine, running, stopped)
@@ -219,21 +283,40 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
     }
 }
 
+private val QUICK = listOf("Chi c'è" to "list", "Salva il mondo" to "save-all", "Fai giorno" to "time set day", "Togli la pioggia" to "weather clear")
+
+private fun lineColour(line: String) = when {
+    "ERROR]" in line || "FATAL]" in line || "Exception" in line || line.startsWith("Errore") -> Red
+    "WARN]" in line -> Yellow
+    "Done (" in line -> Green
+    else -> Color.Unspecified
+}
+
 @Composable
 private fun ConsoleTab(engine: Engine, mine: Boolean, tick: Int) {
     val lines = remember(tick) { engine.console() }
     val state = rememberLazyListState()
     var command by remember { mutableStateOf("") }
-    LaunchedEffect(lines.size, lines.lastOrNull()) { if (lines.isNotEmpty()) state.scrollToItem(lines.lastIndex) }
+    // Stays at the bottom until the user scrolls up to read.
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(state.isScrollInProgress) { if (!state.isScrollInProgress) follow = !state.canScrollForward }
+    LaunchedEffect(lines.size, lines.lastOrNull(), follow) { if (follow && lines.isNotEmpty()) state.scrollToItem(lines.lastIndex) }
     Column(Modifier.fillMaxSize()) {
+        if (lines.isEmpty()) Note("La console è vuota. Premi Avvia: qui vedrai cosa fa il server.")
         SelectionContainer(Modifier.weight(1f)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-                items(lines) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
+                items(lines) { Text(it, color = lineColour(it), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
+            }
+        }
+        if (!follow) TextButton({ follow = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("↓ Ultime righe") }
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            QUICK.forEach { (label, line) ->
+                AssistChip(onClick = { engine.command(line) }, label = { Text(label) }, enabled = mine, modifier = Modifier.padding(end = 6.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(command, { command = it }, Modifier.weight(1f), placeholder = { Text("comando") }, singleLine = true, enabled = mine)
-            TextButton({ engine.command(command); command = "" }, enabled = mine) { Text("Invia") }
+            OutlinedTextField(command, { command = it }, Modifier.weight(1f), placeholder = { Text(if (mine) "comando" else "il server è fermo") }, singleLine = true, enabled = mine)
+            TextButton({ engine.command(command); command = ""; follow = true }, enabled = mine && command.isNotBlank()) { Text("Invia") }
         }
     }
 }
@@ -241,6 +324,7 @@ private fun ConsoleTab(engine: Engine, mine: Boolean, tick: Int) {
 @Composable
 private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, running: Boolean, stopped: Boolean) {
     var name by remember { mutableStateOf("") }
+    var admitted by remember { mutableStateOf("") }
     val context = LocalContext.current
     var changed by remember { mutableIntStateOf(0) }
     // The tick redraws this page when a download ends.
@@ -255,8 +339,10 @@ private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, ru
             Note("A server acceso scrivi il nome Minecraft esatto, anche il tuo.")
             OutlinedTextField(name, { name = it }, label = { Text("Nome Minecraft") }, singleLine = true)
             Button({
-                engine.command("whitelist on"); engine.command("whitelist add $name"); name = ""
+                engine.command("whitelist on"); engine.command("whitelist add $name"); admitted = name; name = ""
             }, enabled = running && name.matches(Regex("\\.?\\w{2,16}"))) { Text("Ammetti") }
+            if (!running) Note("Avvia il server per ammettere qualcuno.")
+            if (admitted.isNotEmpty()) Note("Ho chiesto al server di ammettere $admitted: l'esito è nella console.")
         }
         Box1 {
             Text("2 · Stessa rete Wi-Fi o hotspot", fontWeight = FontWeight.Bold)
@@ -267,7 +353,10 @@ private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, ru
                 }, enabled = stopped)
                 Text("  Apri alla rete")
             }
-            Note(if (open) "Indirizzo per gli amici: ${engine.address(port)}" else "Ora entra solo questo telefono (localhost:$port). Aprendo si attiva la whitelist. Si cambia a server spento.")
+            if (open) CopyRow("Indirizzo per gli amici", engine.address(port))
+            else Note("Ora entra solo questo telefono. Aprendo si attiva la whitelist.")
+            CopyRow("Per giocare da questo telefono", "localhost:$port")
+            if (!stopped) Note("Per aprire o chiudere la rete, prima ferma il server.")
         }
         if (Providers.plugins(server.type)) {
             Box1 {
@@ -311,14 +400,18 @@ private fun BackupTab(engine: Engine, server: Server, tick: Int, stopped: Boolea
             engine.store.save(server.copy(backupMinutes = it.substringBefore(' ').toIntOrNull() ?: 0))
             engine.refresh()
         }
+        if (!stopped) Note("Per ripristinare un backup ferma prima il server.")
+        if (files.isEmpty()) Note("Ancora nessun backup.")
         files.forEach { f ->
             Box1 {
                 Text(f.nameWithoutExtension)
                 Note("${f.length() / 1_000_000} MB")
                 Row {
-                    TextButton({ engine.job("Ripristino") { Backups.restore(f, engine.store.game(server.id), engine.store.backups(server.id)) } }, enabled = stopped) { Text("Ripristina") }
+                    Confirm("Ripristina", "Il mondo di adesso viene sostituito da questo backup. Prima ne salvo una copia.", stopped) {
+                        engine.job("Ripristino") { Backups.restore(f, engine.store.game(server.id), engine.store.backups(server.id)) }
+                    }
                     TextButton({ chosen = f; save.launch("${server.name}-${f.name}") }) { Text("Salva fuori") }
-                    TextButton({ f.delete(); engine.refresh() }) { Text("Elimina") }
+                    Confirm("Elimina", "Il backup ${f.nameWithoutExtension} viene cancellato per sempre.") { f.delete(); engine.refresh() }
                 }
             }
         }
@@ -345,12 +438,13 @@ private fun Mods(engine: Engine, server: Server, tick: Int, stopped: Boolean) {
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Note(if (Providers.plugins(server.type)) "Plugin" else "Mod")
+        if (!stopped) Note("Per cambiare qualcosa ferma prima il server.")
         OutlinedButton({ pick.launch(arrayOf("*/*")) }, enabled = stopped) { Text("Aggiungi un .jar") }
         files.forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(!f.name.endsWith(".disabled"), { Addons.toggle(f); changed++ }, enabled = stopped)
                 Text("  " + f.name.removeSuffix(".disabled"), Modifier.weight(1f), fontSize = 13.sp)
-                TextButton({ f.delete(); changed++ }, enabled = stopped) { Text("✕") }
+                Confirm("✕", "Cancello ${f.name.removeSuffix(".disabled")}. Per spegnerlo e basta usa l'interruttore.", stopped) { f.delete(); changed++ }
             }
         }
     }
@@ -394,6 +488,7 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
     val folder = Addons.folder(server, engine.store.game(server.id))
     val chunky = remember(tick) { File(folder, "Chunky.jar").exists() }
     var sure by remember { mutableStateOf(false) }
+    var applied by remember { mutableStateOf("") }
     val context = LocalContext.current
     val pickWorld = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) engine.importWorld(server.id) { context.contentResolver.openInputStream(uri)!! }
@@ -411,8 +506,13 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
             Text("Ottimizza", fontWeight = FontWeight.Bold)
             Note("Cambia distanze, giocatori, animali e memoria. Consigliato: ${engine.tier().label}. A server spento.")
             Chips(Tune.Tier.entries.map { it.label }, "") { label ->
-                if (stopped) engine.optimize(server, Tune.Tier.entries.first { it.label == label })
+                if (stopped) {
+                    engine.optimize(server, Tune.Tier.entries.first { it.label == label })
+                    applied = label
+                } else applied = ""
             }
+            if (!stopped) Note("Prima ferma il server: ora non cambio nulla.")
+            else if (applied.isNotEmpty()) Note("Fatto ✓ Applicato il profilo $applied.")
         }
         if (server.type != "vanilla") Box1 {
             Text("Pre-genera il mondo", fontWeight = FontWeight.Bold)
@@ -450,13 +550,20 @@ private fun Remote(app: App) {
             listOf("telegram" to "Telegram: apri @BotFather, scrivi /newbot, copia il token.",
                 "discord" to "Discord: discord.com/developers, New Application, scheda Bot, Reset Token. Invita il bot in un tuo server e scrivigli in privato.").forEach { (service, help) ->
                 var token by remember { mutableStateOf("") }
+                var problem by remember { mutableStateOf("") }
                 Box1 {
                     Text(service.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Bold)
                     Note(help)
                     if (!app.remote.connected(service)) {
                         OutlinedTextField(token, { token = it }, label = { Text("Token (non darlo a nessuno)") }, singleLine = true,
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                        Button({ runCatching { app.remote.connect(service, token) }; refresh++ }) { Text("Collega") }
+                        Button({
+                            // On failure the card stays, so the message can be read.
+                            runCatching { app.remote.connect(service, token) }
+                                .onSuccess { refresh++ }
+                                .onFailure { problem = it.message ?: "Non riuscito" }
+                        }, enabled = token.isNotBlank()) { Text("Collega") }
+                        if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
                     } else {
                         Note(if (app.remote.paired(service)) "Collegato a te." else "Ora genera il codice e invialo al bot.")
                         Row {
