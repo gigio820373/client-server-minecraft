@@ -5,7 +5,7 @@
 //! there was before is moved aside, never deleted.
 
 use crate::{instances::Manager, snapshots::now};
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{ensure, Context, Result};
 use cairn_protocol::shim::Action;
 use cairn_vault::{Digest, Remote};
 use serde::Deserialize;
