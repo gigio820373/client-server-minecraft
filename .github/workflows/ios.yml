@@ -1,0 +1,38 @@
+# Builds the iPhone and iPad app, and checks that the Mac app still compiles.
+name: ios
+on:
+  push:
+    paths: ["apps/ios/**", "apps/macos/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac app compiles
+        run: swift build --package-path apps/macos
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The Swift side of the remote control against the real engine.
+      - name: Remote control, iPhone code against the computer engine
+        run: |
+          cargo build --locked -p cairn-daemon -p cairn-shim
+          xcrun swiftc -swift-version 5 -parse-as-library apps/ios/Sources/LinkClient.swift apps/ios/test/LinkCheck.swift -o linkcheck
+          # A short folder: a Unix socket path has a small limit.
+          export HOME=/tmp/cl
+          data="$HOME/Library/Application Support/Cairn"
+          mkdir -p "$data"
+          echo '{"enabled":true,"code":"ABCD-EFGH-JKLM-NPQR"}' > "$data/link.json"
+          ./target/debug/cairnd > daemon.log 2>&1 &
+          pid=$!
+          sleep 3
+          ./linkcheck || { cat daemon.log; kill $pid; exit 1; }
+          kill $pid
+      - name: IPA
+        run: bash apps/ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cairn-ios
+          path: apps/ios/build/Cairn.ipa
+          if-no-files-found: error
