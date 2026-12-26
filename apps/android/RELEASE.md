@@ -2,10 +2,12 @@
 
 Un'unica app per telefoni e tablet, che misura il dispositivo e si adatta da sola.
 
-Novità della 0.3.0-beta:
-- **Telecomando:** comanda i server del PC, del Mac o di un altro telefono nella stessa Wi-Fi, o lascia che siano loro a comandare questo;
-- **Importa mondo:** in "opzioni", apre una mappa vera creata con Cairn sul computer (file .zip);
-- link "Offrimi un caffè" nella schermata iniziale.
+Novità della 0.4.0-beta:
+- **Più chiara:** creazione guidata in cinque passi, stato in italiano, schede per ogni funzione;
+- **Misure:** a server acceso vedi fluidità, processore, memoria e giocatori;
+- **Console:** cerca, copia, comandi rapidi;
+- **Aiutante in gioco (`/bot`)** molto più completo, con le sue impostazioni;
+- **Sicurezza:** chiede conferma prima di cancellare backup, mod o di chiudere il server di colpo.
 
 Scarica `Cairn-android-beta.apk`, aprilo e consenti l'installazione (l'app non viene dal Play Store). Serve Android 8 o successivo e un processore ARM.
 
