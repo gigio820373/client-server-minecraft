@@ -46,7 +46,8 @@ Tutti i dettagli nelle [note della versione](docs/novita/v0.5.0.md).
 
 ## Schermate
 
-Schermate vere delle due app, con un server Paper di prova in locale.
+Schermate vere delle due app, con un server Paper di prova in locale. Sono della versione 0.5.3: la grafica
+Windows è stata rinnovata dopo.
 
 ### Windows
 
@@ -148,7 +149,7 @@ Cairn installa Geyser, Floodgate e ViaVersion dai siti ufficiali. La porta è UD
 | File | modificare `server.properties` e le configurazioni a server fermo |
 | Importa modpack | `.mrpack`, zip CurseForge, cartelle Prism/MultiMC; le mod solo client vengono messe da parte, non cancellate |
 | Mod | rimettere o togliere le mod di un modpack |
-| Aiutante in gioco | su Paper e Purpur, si chiama con `/bot`: orto, legna, animali, difesa. Ha regole fisse, non è un'intelligenza artificiale |
+| Aiutante in gioco | su Paper e Purpur, si chiama con `/bot`: raccoglie, coltiva, alleva, costruisce, crea oggetti e difende, senza risorse dal nulla. Ha regole fisse, non è un'intelligenza artificiale |
 | Aiutanti e bot di prova | fino a 10 giocatori finti per vedere se il server regge. Richiede [Node.js](https://nodejs.org) 22 o successivo e scarica circa 550 MB |
 | Mappa vera | un posto reale diventa il mondo del server, con il punto di partenza che scegli tu ([dettagli](#mappa-vera-con-arnis)) |
 | Telecomando | comandare i server da un altro computer, telefono o tablet della stessa rete ([dettagli](#telefono-e-tablet)) |
@@ -181,7 +182,8 @@ dell'interfaccia di Arnis è in [docs/arnis-it](docs/arnis-it).
 ## Telefono e tablet
 
 **Android (beta, in prova).** Un'unica app per telefoni e tablet, che si adatta da sola al dispositivo:
-crea e gestisce server sul telefono, fa da telecomando e importa i mondi creati con "Mappa vera".
+crea e gestisce server sul telefono, mostra come sta andando il server, fa da telecomando e importa i mondi
+creati con "Mappa vera".
 [Scarica l'APK](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk) · [note sulla beta](apps/android/RELEASE.md).
 
 **iPhone e iPad (beta sperimentale).** Telecomando per i server del computer e un server Vanilla
@@ -221,7 +223,8 @@ Disinstallando l'app, la cartella dei dati resta. Cancellala solo se vuoi perder
 
 - **Windows: tutte le funzioni provate dal vivo e funzionanti**, dall'installazione alla creazione dei
   server, amici (anche lontani e Bedrock), aiutante in gioco, bot di prova, Telegram, Discord, backup,
-  Auto-Tuner e mappa vera con Arnis.
+  Auto-Tuner e mappa vera con Arnis. La nuova grafica e il nuovo aiutante, arrivati dopo, sono provati solo in
+  automatico.
 - **Android (beta)**: server creato su un tablet e raggiunto dal PC nella stessa rete.
 - **Mac**, con un server Paper vero: creazione, avvio e arresto, backup e ripristino, modifica dei file,
   prestazioni, Auto-Tuner, installazione dei plugin Bedrock. Le altre funzioni sono le stesse di Windows,
