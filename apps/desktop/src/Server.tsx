@@ -119,7 +119,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center gap-3 border-b border-edge px-5 py-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-48 flex-1">
           <h2 className="truncate font-semibold">{instance.name}</h2>
           <p className="text-xs text-dim">
             {STATES[instance.state].label}

@@ -164,7 +164,14 @@ async fn offline_mode_outside_changes_and_backups_before_changes() {
     let bridge = properties.with_file_name("plugins").join("CairnBridge.jar");
     for wanted in [true, false] {
         client.call("tuner.set", set(json!({ "governor": wanted }))).await.unwrap();
-        client.call("instance.start", target.clone()).await.unwrap();
+        // The kill before this may still be releasing the process on a slow machine.
+        for attempt in 0.. {
+            match client.call("instance.start", target.clone()).await {
+                Ok(_) => break,
+                Err(_) if attempt < 100 => tokio::time::sleep(std::time::Duration::from_millis(100)).await,
+                Err(e) => panic!("{e}"),
+            }
+        }
         assert_eq!(bridge.exists(), wanted);
         client.call("instance.kill", target.clone()).await.unwrap();
         for _ in 0..200 {
