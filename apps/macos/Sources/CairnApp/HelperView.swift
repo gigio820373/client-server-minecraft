@@ -47,7 +47,7 @@ struct HelperView: View {
     }
 }
 
-private struct Setting: Identifiable {
+private struct HelperField: Identifiable {
     let key: String
     let label: String
     var id: String { key }
@@ -68,14 +68,14 @@ private struct HelperSettings: View {
 
     private let path = "plugins/CairnBridge/config.yml"
     private let numbers = [
-        Setting(key: "max-aiutanti", label: "Aiutanti insieme (0-100)"),
-        Setting(key: "raggio", label: "Distanza di lavoro, blocchi (8-48)"),
-        Setting(key: "blocchi-massimi", label: "Blocchi per scavo o costruzione (1-4096)"),
-        Setting(key: "animali-massimi", label: "Animali per specie (2-64)"),
+        HelperField(key: "max-aiutanti", label: "Aiutanti insieme (0-100)"),
+        HelperField(key: "raggio", label: "Distanza di lavoro, blocchi (8-48)"),
+        HelperField(key: "blocchi-massimi", label: "Blocchi per scavo o costruzione (1-4096)"),
+        HelperField(key: "animali-massimi", label: "Animali per specie (2-64)"),
     ]
     private let switches = [
-        Setting(key: "combattimento", label: "Combattono i mostri"),
-        Setting(key: "scavo-e-costruzione", label: "Possono scavare e costruire"),
+        HelperField(key: "combattimento", label: "Combattono i mostri"),
+        HelperField(key: "scavo-e-costruzione", label: "Possono scavare e costruire"),
     ]
 
     var body: some View {
