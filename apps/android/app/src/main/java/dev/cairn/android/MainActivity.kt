@@ -210,7 +210,7 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
     Chips(listOf("console", "amici", "backup", "mod", "file", "opzioni"), tab) { tab = it }
     when (tab) {
         "console" -> ConsoleTab(engine, mine, tick)
-        "amici" -> Friends(engine, server, mine, running, stopped)
+        "amici" -> Friends(engine, server, tick, mine, running, stopped)
         "backup" -> BackupTab(engine, server, tick, stopped)
         "mod" -> Mods(engine, server, tick, stopped)
         "file" -> Files(engine, server, stopped)
@@ -238,12 +238,15 @@ private fun ConsoleTab(engine: Engine, mine: Boolean, tick: Int) {
 }
 
 @Composable
-private fun Friends(engine: Engine, server: Server, mine: Boolean, running: Boolean, stopped: Boolean) {
+private fun Friends(engine: Engine, server: Server, tick: Int, mine: Boolean, running: Boolean, stopped: Boolean) {
     var name by remember { mutableStateOf("") }
     var changed by remember { mutableIntStateOf(0) }
-    val port = remember(changed) { engine.store.property(server.id, "server-port") ?: "25565" }
-    val open = remember(changed) { engine.store.property(server.id, "server-ip").isNullOrEmpty() }
+    // The tick redraws this page when a download ends.
+    val port = remember(changed, tick) { engine.store.property(server.id, "server-port") ?: "25565" }
+    val open = remember(changed, tick) { engine.store.property(server.id, "server-ip").isNullOrEmpty() }
     val plugins = File(engine.store.game(server.id), "plugins")
+    val playit = remember(changed, tick) { File(plugins, "playit.jar").exists() }
+    val geyser = remember(changed, tick) { File(plugins, "Geyser-Spigot.jar").exists() }
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Box1 {
             Text("1 · Solo i tuoi amici", fontWeight = FontWeight.Bold)
@@ -268,15 +271,16 @@ private fun Friends(engine: Engine, server: Server, mine: Boolean, running: Bool
             Box1 {
                 Text("3 · Amici lontani (playit.gg)", fontWeight = FontWeight.Bold)
                 Note("Installa il plugin ufficiale di playit.gg. Al primo avvio la console mostra un link: aprilo e crea tu l'account. Il traffico passa dai loro server.")
-                if (File(plugins, "playit.jar").exists()) {
-                    Note("Installato. Cerca il link nella console.")
+                if (!stopped) Note("Per installare o togliere, prima ferma il server.")
+                if (playit) {
+                    Note("Installato ✓ Avvia il server e cerca il link nella console.")
                     TextButton({ File(plugins, "playit.jar").delete(); changed++ }, enabled = stopped) { Text("Rimuovi") }
                 } else Button({ engine.job("Scarico playit") { Addons.playit(plugins) } }, enabled = stopped) { Text("Installa") }
             }
             Box1 {
                 Text("Telefono e console (Bedrock)", fontWeight = FontWeight.Bold)
                 Note("Geyser, Floodgate e ViaVersion. Porta UDP 19132.")
-                if (File(plugins, "Geyser-Spigot.jar").exists()) Note("Installato.")
+                if (geyser) Note("Installato ✓")
                 else Button({
                     engine.job("Scarico Geyser") {
                         Addons.bedrock(plugins)
