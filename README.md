@@ -53,8 +53,9 @@ Schermate vere delle due app, con un server Paper di prova in locale.
 
 ## Mappa vera (con Arnis)
 
-Su PC e Mac, "Mappa vera" trasforma un posto reale nel mondo del server: incolli le coordinate da Google
-Maps e scegli la grandezza. Il file .zip creato nei Download si importa nell'app Android. Serve un server
+Su PC e Mac, "Mappa vera" trasforma un posto reale nel mondo del server: cerchi la città, disegni la zona
+sulla mappa e scegli il punto di partenza (fino a 25.000 km², il limite di Arnis; le zone grandi chiedono molto
+tempo, memoria e disco). Il file .zip per l'app Android si crea spuntando la casella. Serve un server
 Minecraft Java 1.21.4 o più recente.
 
 Crediti: [Arnis](https://github.com/louis-e/arnis) di Louis Erbkamm (louis-e) e collaboratori

@@ -247,9 +247,10 @@ async fn dispatch(
         }
         "world.fromMap" => {
             let id = params["instanceId"].as_str().unwrap_or_default().to_owned();
-            let point = params["point"].as_str().unwrap_or_default().to_owned();
-            let side = params["side"].as_u64().and_then(|s| u32::try_from(s).ok()).unwrap_or(500);
-            app(manager.arnis_job(&id, &point, side).map(|job| serde_json::json!({ "jobId": job })))
+            app(serde_json::from_value(params.clone())
+                .map_err(anyhow::Error::from)
+                .and_then(|request| manager.arnis_job(&id, request))
+                .map(|job| serde_json::json!({ "jobId": job })))
         }
         "link.get" => app(manager.link_status().await),
         "link.set" => app(manager.link_set(params["enabled"] == true).await),

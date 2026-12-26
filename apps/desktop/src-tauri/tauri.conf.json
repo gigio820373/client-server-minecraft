@@ -11,10 +11,11 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Cairn", "width": 1200, "height": 800, "minWidth": 920, "minHeight": 620 }
+      { "label": "main", "title": "Cairn", "width": 1200, "height": 800, "minWidth": 920, "minHeight": 620,
+        "userAgent": "Cairn/0.4.1 (+https://github.com/gigio820373/client-server-minecraft)" }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://nominatim.openstreetmap.org; img-src 'self' data: https://tile.openstreetmap.org"
     }
   },
   "bundle": {

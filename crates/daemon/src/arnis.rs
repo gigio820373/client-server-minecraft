@@ -41,21 +41,38 @@ struct Asset {
     digest: Option<String>,
 }
 
-/// "45.4642, 9.1900" (as Google Maps copies it) and a side in metres become
-/// Arnis's `min_lat,min_lng,max_lat,max_lng`.
-fn area(point: &str, side: u32) -> Result<String> {
-    let numbers: Vec<f64> = point
-        .split([',', ' ', ';', '(', ')'])
-        .filter(|p| !p.is_empty())
-        .map(str::parse)
-        .collect::<Result<_, _>>()
-        .context("scrivi il punto come lo copia Google Maps: 45.4642, 9.1900")?;
-    let [lat, lng] = numbers[..] else { bail!("servono due numeri: latitudine e longitudine") };
-    ensure!((-80.0..=80.0).contains(&lat) && (-179.0..=179.0).contains(&lng), "coordinate fuori dal mondo");
-    ensure!((100..=3000).contains(&side), "il lato va da 100 a 3000 metri");
-    let north = f64::from(side) / 2.0 / 111_320.0;
-    let east = north / lat.to_radians().cos();
-    Ok(format!("{:.6},{:.6},{:.6},{:.6}", lat - north, lng - east, lat + north, lng + east))
+/// Most ground Arnis's data archive serves at real size.
+const MAX_KM2: f64 = 25_000.0;
+
+/// What to build: a rectangle drawn on the map and where players start in it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapRequest {
+    /// south, west, north, east
+    area: [f64; 4],
+    /// latitude, longitude; the middle of the area when absent
+    spawn: Option<[f64; 2]>,
+    /// Also write a .zip for the phone app.
+    #[serde(default)]
+    export: bool,
+}
+
+impl MapRequest {
+    /// Arnis's `--bbox` and the spawn point, after checking both.
+    fn checked(&self) -> Result<(String, [f64; 2])> {
+        let [south, west, north, east] = self.area;
+        ensure!(south >= -80.0 && north <= 80.0 && west >= -180.0 && east <= 180.0, "zona fuori dal mondo");
+        let height = (north - south) * 111.32;
+        let width = (east - west) * 111.32 * ((south + north) / 2.0).to_radians().cos();
+        ensure!(height >= 0.1 && width >= 0.1, "la zona deve avere almeno 100 metri per lato");
+        ensure!(height * width <= MAX_KM2, "la zona supera il limite di Arnis: {MAX_KM2} km\u{b2}");
+        let spawn = self.spawn.unwrap_or([(south + north) / 2.0, (west + east) / 2.0]);
+        ensure!(
+            (south..=north).contains(&spawn[0]) && (west..=east).contains(&spawn[1]),
+            "il punto di partenza deve stare dentro la zona"
+        );
+        Ok((format!("{south:.6},{west:.6},{north:.6},{east:.6}"), spawn))
+    }
 }
 
 /// The Italian name of the step in an Arnis line such as `[3/7] Fetching elevation...`.
@@ -167,9 +184,9 @@ impl Manager {
         Ok(program)
     }
 
-    pub fn arnis_job(self: &Arc<Self>, id: &str, point: &str, side: u32) -> Result<u64> {
+    pub fn arnis_job(self: &Arc<Self>, id: &str, request: MapRequest) -> Result<u64> {
         let server = self.spec(id)?.server.context("this instance is not a Minecraft server")?;
-        let bbox = area(point, side)?;
+        let (bbox, spawn) = request.checked()?;
         // Arnis worlds open from 1.21.4 on.
         let mut parts = server.version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
         let recent = match (parts.next(), parts.next(), parts.next()) {
@@ -183,7 +200,7 @@ impl Manager {
         let manager = self.clone();
         let id = id.to_owned();
         let task = tokio::spawn(async move {
-            let result = manager.arnis_build(job, &id, &bbox, &busy).await;
+            let result = manager.arnis_build(job, &id, &bbox, spawn, request.export, &busy).await;
             drop(busy);
             match result {
                 Ok(value) => manager.finish(job, cairn_protocol::rpc::JobState::Done, Some(value), None),
@@ -201,6 +218,8 @@ impl Manager {
         job: u64,
         id: &str,
         bbox: &str,
+        spawn: [f64; 2],
+        export_zip: bool,
         busy: &crate::data::Busy,
     ) -> Result<Value> {
         ensure!(self.ask(id, Action::Status).await.is_none(), "ferma prima il server");
@@ -218,6 +237,8 @@ impl Manager {
             .arg("--output-dir")
             .arg(&output)
             .args(["--bbox", bbox, "--christmas", "off", "--no-update-check"])
+            .arg(format!("--spawn-lat={:.6}", spawn[0]))
+            .arg(format!("--spawn-lng={:.6}", spawn[1]))
             .current_dir(work)
             .env("NO_COLOR", "1")
             .stdin(Stdio::null())
@@ -262,7 +283,9 @@ impl Manager {
         std::fs::write(home.join("CREDITI-MAPPA.txt"), CREDITS)?;
 
         // Best effort: the server already has its world.
-        let downloads = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        let downloads = export_zip
+            .then(|| std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }))
+            .flatten()
             .map(|h| PathBuf::from(h).join("Downloads"));
         let target = downloads.map(|d| d.join(format!("Cairn mappa {stamp:x}.zip")));
         let exported = match target {
@@ -282,12 +305,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_point_becomes_a_square() {
-        let bbox = area("45.4642, 9.1900", 500).unwrap();
-        let n: Vec<f64> = bbox.split(',').map(|v| v.parse().unwrap()).collect();
-        assert!(n[0] < 45.4642 && n[2] > 45.4642 && n[1] < 9.19 && n[3] > 9.19);
-        assert!(((n[2] - n[0]) * 111_320.0 - 500.0).abs() < 1.0);
-        assert!(area("ciao", 500).is_err() && area("95, 9", 500).is_err() && area("45, 9", 9000).is_err());
+    fn checks_the_drawn_area() {
+        let request = |area, spawn| MapRequest { area, spawn, export: false };
+        let (bbox, spawn) = request([45.46, 9.18, 45.47, 9.20], None).checked().unwrap();
+        assert_eq!(bbox, "45.460000,9.180000,45.470000,9.200000");
+        assert!((spawn[0] - 45.465).abs() < 1e-9 && (spawn[1] - 9.19).abs() < 1e-9);
+        assert!(request([45.46, 9.18, 45.47, 9.20], Some([46.0, 9.19])).checked().is_err());
+        assert!(request([45.0, 9.0, 45.0001, 9.2], None).checked().is_err());
+        assert!(request([40.0, 5.0, 45.0, 10.0], None).checked().is_err());
     }
 
     #[test]
