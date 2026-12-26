@@ -31,6 +31,8 @@ jobs:
           kill $pid
       - name: IPA
         run: bash apps/ios/build.sh
+        env:
+          JRE_SHA256: 3686cc278ff2d394b13cc449907259596451829bab0187786264c598dd6bd888
       - uses: actions/upload-artifact@v4
         with:
           name: cairn-ios
