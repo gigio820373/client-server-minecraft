@@ -13,7 +13,21 @@ data class Remote(val url: String, val algorithm: String = "", val digest: Strin
 object Net {
     private const val AGENT = "Cairn-Android/0.1 (https://github.com/gigio820373/client-server-minecraft)"
 
+    /** A phone's connection drops and comes back: a failed connection is tried three times. */
     private fun open(url: String): HttpURLConnection {
+        var wait = 2000L
+        repeat(2) {
+            try {
+                return openOnce(url)
+            } catch (e: java.io.IOException) {
+                Thread.sleep(wait)
+                wait *= 3
+            }
+        }
+        return openOnce(url)
+    }
+
+    private fun openOnce(url: String): HttpURLConnection {
         require(url.startsWith("https://")) { "Indirizzo non sicuro: $url" }
         val c = URL(url).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", AGENT)
