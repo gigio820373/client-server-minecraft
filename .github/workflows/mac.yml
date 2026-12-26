@@ -37,8 +37,9 @@ jobs:
           codesign --verify --strict --verbose "$app"
           hdiutil verify apps/macos/build/Cairn.dmg
           shasum -a 256 apps/macos/build/Cairn.dmg | tee apps/macos/build/SHA256SUMS.txt
+      # In a public repository anybody signed in can download artifacts.
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && github.event.repository.private
         with:
           name: cairn-macos-arm64-not-notarized
           path: |
