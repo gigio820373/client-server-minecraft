@@ -68,7 +68,7 @@ export default function HelperSettings({ instanceId }: { instanceId: string }) {
             max={max}
             value={value(key)}
             onChange={(e) => change(key, e.target.value.replace(/[^0-9]/g, ""))}
-            className="w-24 rounded border border-edge bg-transparent px-2 py-1"
+            className="field w-24"
           />
         </label>
       ))}
@@ -81,7 +81,7 @@ export default function HelperSettings({ instanceId }: { instanceId: string }) {
       <button
         disabled={busy || text === file.text}
         onClick={() => void save()}
-        className="rounded border border-edge px-3 py-1 font-semibold disabled:opacity-50"
+        className="primary"
       >
         Salva impostazioni
       </button>

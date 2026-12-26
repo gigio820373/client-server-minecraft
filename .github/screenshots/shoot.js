@@ -11,12 +11,12 @@ const { chromium } = require("playwright-core");
   };
   const click = (text) => page.getByRole("button", { name: text }).first().click();
 
-  await click("Nuovo stack");
+  await click("Nuovo server");
   await shot("nuovo-server");
   await click(/demo/);
   await shot("console");
-  for (const [button, name] of [["Gioca con gli amici", "amici"], ["Auto-Tuner", "auto-tuner"], ["Backup", "backup"]]) {
-    await click(button);
+  for (const [button, name] of [["Amici", "amici"], ["Prestazioni", "auto-tuner"], ["Backup", "backup"]]) {
+    await page.getByRole("tab", { name: button }).click();
     await shot(name);
   }
   await click("Telegram e Discord");

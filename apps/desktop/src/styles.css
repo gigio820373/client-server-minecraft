@@ -1,15 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ground: #171411;
-  --color-slab: #221e1a;
-  --color-edge: #3a332c;
-  --color-ink: #ece5dc;
-  --color-dim: #9c9085;
-  --color-ember: #e8a35a;
-  --color-moss: #8fbf7f;
-  --color-rust: #e0705f;
-  --color-sand: #d9c27a;
+  --color-ground: #14120f;
+  --color-slab: #1e1a16;
+  --color-raised: #292420;
+  --color-edge: #373029;
+  --color-ink: #f0e9e0;
+  --color-dim: #a89c90;
+  --color-ember: #eaa55c;
+  --color-moss: #93c782;
+  --color-rust: #e87766;
+  --color-sand: #ddc67c;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
 
 html,
@@ -21,11 +24,23 @@ body,
 body {
   background: var(--color-ground);
   color: var(--color-ink);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   color-scheme: dark;
+  user-select: none;
+  accent-color: var(--color-ember);
 }
 
-button {
+input,
+textarea,
+code,
+.select-text {
+  user-select: text;
+}
+
+button,
+summary,
+select,
+label:has(> input[type="checkbox"]) {
   cursor: pointer;
 }
 
@@ -34,14 +49,62 @@ button:disabled {
   opacity: 0.4;
 }
 
+:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-edge);
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+
 .field {
-  @apply rounded-md border border-edge bg-ground px-3 py-1.5 text-sm outline-none focus:border-ember;
+  @apply rounded-lg border border-edge bg-ground px-3 py-2 text-sm outline-none transition-colors focus:border-ember;
 }
 
 .button {
-  @apply rounded-md border border-edge bg-slab px-3 py-1.5 text-sm enabled:hover:border-dim;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-edge bg-raised px-3 py-1.5 text-sm transition-colors enabled:hover:border-dim;
 }
 
 .primary {
-  @apply rounded-md bg-ember px-4 py-1.5 text-sm font-semibold text-ground enabled:hover:brightness-110;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ember px-4 py-1.5 text-sm font-semibold text-ground transition enabled:hover:brightness-110;
+}
+
+.ghost {
+  @apply inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-dim transition-colors enabled:hover:bg-raised enabled:hover:text-ink;
+}
+
+.card {
+  @apply rounded-xl border border-edge bg-slab p-4;
+}
+
+.tab {
+  @apply inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-dim transition-colors hover:text-ink;
+}
+
+.tab[aria-selected="true"] {
+  @apply border-ember font-semibold text-ink;
+}
+
+/* The settings screens: one readable column in the middle. */
+.page {
+  @apply min-h-0 flex-1 overflow-y-auto px-5 py-5 text-sm;
+}
+
+.page > * {
+  @apply mx-auto max-w-3xl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

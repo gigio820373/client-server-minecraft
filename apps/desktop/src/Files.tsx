@@ -63,7 +63,7 @@ export default function Files({ id, stopped }: { id: string; stopped: boolean })
             key={f.path}
             disabled={changed && f.path !== open}
             onClick={() => void read(f.path)}
-            className={`block w-full truncate rounded px-2 py-1 text-left text-sm ${f.path === open ? "bg-slab text-ember" : ""}`}
+            className={`block w-full truncate rounded-lg px-2 py-1.5 text-left text-sm ${f.path === open ? "bg-raised text-ember" : "enabled:hover:bg-slab"}`}
             title={f.path}
           >
             {f.path}

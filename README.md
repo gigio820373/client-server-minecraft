@@ -50,7 +50,7 @@ Schermate vere delle due app, con un server Paper di prova in locale.
 
 ### Windows
 
-| Console | Gioca con gli amici |
+| Console | Amici |
 |---|---|
 | ![Console](docs/img/windows-console.png) | ![Amici](docs/img/windows-amici.png) |
 
@@ -101,7 +101,7 @@ Chiudendo la finestra, Cairn resta nella barra dei menu in alto. Altri casi sono
 
 ## Il primo server
 
-1. Premi **Nuovo server** (su Windows "Nuovo stack").
+1. Premi **Nuovo server**.
 2. Scegli il **tipo**:
    - **Vanilla**: Minecraft così com'è.
    - **Paper** o **Purpur**: per i plugin, più leggeri. Paper è la scelta consigliata per iniziare.
@@ -109,7 +109,7 @@ Chiudendo la finestra, Cairn resta nella barra dei menu in alto. Altri casi sono
    - **Folia**: solo per server con molti giocatori, non accetta i plugin normali.
 3. Scegli la **versione** di Minecraft, la stessa con cui giocate.
 4. Dai un **nome**. La memoria puoi lasciarla vuota: la sceglie Cairn. La porta va bene `25565`.
-5. Leggi e accetta l'[EULA di Minecraft](https://aka.ms/MinecraftEULA), poi premi **Costruisci**.
+5. Leggi e accetta l'[EULA di Minecraft](https://aka.ms/MinecraftEULA), poi premi **Crea il server**.
 6. Quando è pronto premi **Avvia** e aspetta che nella console compaia `Done`.
 7. In Minecraft Java: **Multigiocatore > Aggiungi server**, indirizzo `localhost`.
 
@@ -117,7 +117,7 @@ Per spegnere usa **Ferma**, che salva il mondo. **Termina** chiude di colpo: usa
 
 ## Far entrare gli amici
 
-Apri **Gioca con gli amici** (su Mac la scheda **Amici**).
+Apri la scheda **Amici**.
 
 Prima di tutto attiva la **whitelist**: scrivi il nome Minecraft esatto di ogni amico, e il tuo, e premi
 **Ammetti**. Il server deve essere acceso.
@@ -143,13 +143,13 @@ Cairn installa Geyser, Floodgate e ViaVersion dai siti ufficiali. La porta è UD
 |---|---|
 | Console | leggere cosa succede e mandare comandi (`op`, `gamemode`, `say`…) |
 | Prestazioni | processore, memoria, tempo per tick e giocatori online |
-| Auto-Tuner | sceglie memoria e distanze visive in base al computer; puoi bloccare i valori |
+| Auto-Tuner (su Windows scheda Prestazioni) | sceglie memoria e distanze visive in base al computer; puoi bloccare i valori |
 | Backup | copie a mano o a intervalli, anche a server acceso, e ripristino |
 | File | modificare `server.properties` e le configurazioni a server fermo |
 | Importa modpack | `.mrpack`, zip CurseForge, cartelle Prism/MultiMC; le mod solo client vengono messe da parte, non cancellate |
 | Mod | rimettere o togliere le mod di un modpack |
 | Aiutante in gioco | su Paper e Purpur, si chiama con `/bot`: orto, legna, animali, difesa. Ha regole fisse, non è un'intelligenza artificiale |
-| Bot di prova | fino a 10 giocatori finti per vedere se il server regge. Richiede [Node.js](https://nodejs.org) 22 o successivo e scarica circa 550 MB |
+| Aiutanti e bot di prova | fino a 10 giocatori finti per vedere se il server regge. Richiede [Node.js](https://nodejs.org) 22 o successivo e scarica circa 550 MB |
 | Mappa vera | un posto reale diventa il mondo del server, con il punto di partenza che scegli tu ([dettagli](#mappa-vera-con-arnis)) |
 | Telecomando | comandare i server da un altro computer, telefono o tablet della stessa rete ([dettagli](#telefono-e-tablet)) |
 | Telegram e Discord | comandare i server dal telefono con un bot creato da te |

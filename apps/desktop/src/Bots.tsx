@@ -41,7 +41,7 @@ export default function Bots({ instance }: { instance: Instance }) {
   if (!status) return <div className="flex-1 p-6 text-sm text-dim">{error || "Controllo…"}</div>;
 
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm">
+    <div className="page space-y-4">
       <Helper instance={instance} />
       <h3 className="pt-2 font-semibold">Bot che camminano (prova di carico)</h3>
       <p className="text-dim">
@@ -59,7 +59,7 @@ export default function Bots({ instance }: { instance: Instance }) {
         </div>
       )}
       {status.blocker === "lan" && (
-        <p className="text-sand">Il server è aperto alla rete: chiudilo (Gioca con gli amici) o usa un server di prova.</p>
+        <p className="text-sand">Il server è aperto alla rete: chiudilo (scheda Amici) o usa un server di prova.</p>
       )}
       {status.blocker === "online" && (
         <div className="space-y-1">
@@ -87,7 +87,7 @@ export default function Bots({ instance }: { instance: Instance }) {
                 max={status.most}
                 value={count}
                 onChange={(e) => setCount(Number(e.target.value))}
-                className="w-20 rounded border border-edge bg-ground px-2 py-1"
+                className="field w-20"
               />
             </label>
             <button

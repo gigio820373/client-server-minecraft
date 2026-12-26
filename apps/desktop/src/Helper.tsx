@@ -32,8 +32,8 @@ export default function Helper({ instance }: { instance: Instance }) {
   }
 
   return (
-    <section className="space-y-2 rounded-lg border border-edge bg-slab p-4">
-      <h3 className="font-semibold">Aiutante in gioco</h3>
+    <section className="card space-y-3">
+      <h3 className="text-base font-semibold">Aiutante in gioco</h3>
       {status && !status.available && <p className="text-dim">Serve un server Paper o Purpur.</p>}
       {status?.available && (
         <label className="flex items-center gap-2 font-semibold">

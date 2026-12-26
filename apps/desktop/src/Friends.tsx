@@ -20,7 +20,7 @@ function Copy({ value }: { value: string }) {
 
 function Card({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <details className="rounded-lg border border-edge bg-slab p-4">
+    <details className="card">
       <summary className="cursor-pointer font-semibold">
         {title} <span className="text-xs font-normal text-dim">— {note}</span>
       </summary>
@@ -96,7 +96,7 @@ function Plugin({ status, version, busy, state, error, setPlugin, start }: {
   const off = state === "stopped" || state === "crashed";
   const running = state === "running";
   return (
-    <section className="rounded-lg border border-ember bg-slab p-4 text-sm">
+    <section className="card border-ember! text-sm">
       <h3 className="font-semibold">Un amico da casa sua: modo facile (gratis)</h3>
       <p className="mb-4 text-xs text-dim">
         Cairn aggiunge al server il plugin ufficiale di playit.gg: non installi programmi e il tuo amico non installa
@@ -168,7 +168,7 @@ function Playit({ status, version, busy, address, setAddress, save, recheck, sta
   const saved = status.address && addressKind(status.address) === "ok" ? status.address : null;
   const { installed, running } = status.playit;
   const manual = (
-    <section className="rounded-lg border border-edge bg-slab p-4 text-sm">
+    <section className="card text-sm">
       <h3 className="font-semibold">Un amico da casa sua con il programma playit (gratis)</h3>
       <p className="mb-4 text-xs text-dim">
         playit è un programma di terzi che ti dà un indirizzo da mandare agli amici. Loro non installano nulla; il
@@ -364,12 +364,12 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
     );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-6">
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
       <div className="mx-auto max-w-2xl space-y-3">
         {!running && <p className="text-sm text-sand">Avvia il server: gli amici possono entrare solo mentre è acceso.</p>}
         {message && <p className="text-sm break-words text-sand">{message}</p>}
 
-        <section className="rounded-lg border border-edge bg-slab p-4 text-sm">
+        <section className="card text-sm">
           <h3 className="mb-1 font-semibold">1 · Ammetti solo i tuoi amici</h3>
           <p className="mb-2 text-xs text-dim">
             Attiva la whitelist prima di dare l'indirizzo. Serve il nome Minecraft esatto, anche il tuo.
@@ -388,7 +388,7 @@ export default function Friends({ instance, onChanged }: { instance: Instance; o
           </form>
         </section>
 
-        <section className="rounded-lg border border-edge bg-slab p-4 text-sm">
+        <section className="card text-sm">
           <h3 className="mb-1 font-semibold">Telefono e console (Bedrock)</h3>
           {!status.crossplay.available && !status.crossplay.enabled ? (
             <p className="text-xs text-dim">Serve un server Paper 1.20.5 o più recente.</p>

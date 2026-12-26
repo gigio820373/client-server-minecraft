@@ -2,29 +2,50 @@ import { useEffect, useState, type ReactNode } from "react";
 import { rpc } from "./api";
 import type { Job, Level, Validation } from "./types";
 
-const BADGE: Record<Level, { sign: string; tone: string; line: string }> = {
-  ok: { sign: "✔", tone: "text-moss", line: "bg-moss" },
-  warning: { sign: "▲", tone: "text-sand", line: "bg-sand" },
-  error: { sign: "✖", tone: "text-rust", line: "bg-rust" },
-  pending: { sign: "○", tone: "text-dim", line: "bg-edge" },
+/** What each kind of server is for, in one line. */
+const ABOUT: Record<string, string> = {
+  vanilla: "Il gioco originale, senza aggiunte",
+  paper: "Veloce, con i plugin. Il consigliato",
+  purpur: "Come Paper, con più opzioni",
+  folia: "Per tantissimi giocatori",
+  fabric: "Mod leggere",
+  quilt: "Mod, derivato da Fabric",
+  forge: "Mod classiche",
+  neoforge: "Mod, il nuovo Forge",
 };
 
-function Block({ title, slot, check, children }: { title: string; slot: string; check: Validation | null; children: ReactNode }) {
+const BADGE: Record<Level, { sign: string; tone: string }> = {
+  ok: { sign: "✔", tone: "text-moss" },
+  warning: { sign: "▲", tone: "text-sand" },
+  error: { sign: "✖", tone: "text-rust" },
+  pending: { sign: "○", tone: "text-dim" },
+};
+
+function Block({
+  number,
+  title,
+  slot,
+  check,
+  children,
+}: {
+  number: number;
+  title: string;
+  slot: string;
+  check: Validation | null;
+  children: ReactNode;
+}) {
   const state = check?.slots.find((s) => s.slot === slot);
   const badge = BADGE[state?.level ?? "pending"];
   return (
-    <section data-slot={slot}>
-      <div className="rounded-lg border border-edge bg-slab p-4">
-        <h3 className="mb-3 text-xs font-semibold tracking-widest text-ember uppercase">{title}</h3>
-        {children}
-      </div>
-      {/* The connector below a block carries its verdict. */}
-      <div className="flex items-center gap-3 pl-8">
-        <span className={`h-9 w-0.5 ${badge.line}`} />
-        <span className={`text-xs ${badge.tone}`}>
-          {badge.sign} {state?.message ?? "…"}
-        </span>
-      </div>
+    <section data-slot={slot} className="card">
+      <h3 className="mb-3 flex items-center gap-2 font-semibold">
+        <span className="flex size-6 items-center justify-center rounded-full bg-raised text-xs text-ember">{number}</span>
+        {title}
+      </h3>
+      {children}
+      <p className={`mt-2 text-xs ${badge.tone}`}>
+        {badge.sign} {state?.message ?? "…"}
+      </p>
     </section>
   );
 }
@@ -119,21 +140,29 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        <fieldset disabled={running} className="mx-auto max-w-xl">
-          <Block title="Core" slot="core" check={check}>
-            <div className="grid grid-cols-3 gap-2">
+        <fieldset disabled={running} className="mx-auto max-w-2xl space-y-3">
+          <div className="pb-1">
+            <h2 className="text-xl font-semibold">Crea il tuo server</h2>
+            <p className="text-sm text-dim">Cinque scelte e hai il tuo mondo. Se non sai cosa scegliere, prendi Paper e l'ultima versione.</p>
+          </div>
+          <Block number={1} title="Che tipo di server" slot="core" check={check}>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
               {providers.map((p) => (
                 <button
                   key={p}
-                  className={`button capitalize ${stack.provider === p ? "border-ember! text-ember" : ""}`}
+                  aria-pressed={stack.provider === p}
+                  className={`rounded-lg border p-3 text-left transition-colors ${
+                    stack.provider === p ? "border-ember bg-raised" : "border-edge enabled:hover:border-dim"
+                  }`}
                   onClick={() => patch({ provider: p, version: "" })}
                 >
-                  {p}
+                  <span className={`block text-sm font-semibold capitalize ${stack.provider === p ? "text-ember" : ""}`}>{p}</span>
+                  <span className="block text-xs text-dim">{ABOUT[p]}</span>
                 </button>
               ))}
             </div>
           </Block>
-          <Block title="Versione" slot="version" check={check}>
+          <Block number={2} title="Versione di Minecraft" slot="version" check={check}>
             <select
               className="field w-full"
               aria-label="Versione di Minecraft"
@@ -155,8 +184,8 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
               </label>
             )}
           </Block>
-          <Block title="Memoria" slot="memory" check={check}>
-            <div className="flex items-center gap-3">
+          <Block number={3} title="Quanta memoria dargli" slot="memory" check={check}>
+            <div className="flex flex-wrap items-center gap-3">
               <input
                 type="number"
                 aria-label="Memoria in MB"
@@ -167,10 +196,19 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
                 value={stack.memoryMb ?? ""}
                 onChange={(e) => patch({ memoryMb: e.target.value ? Number(e.target.value) : null })}
               />
-              <span className="text-xs text-dim">MB · vuoto = scelta automatica</span>
+              <span className="text-xs text-dim">MB</span>
+              {[null, 2048, 4096, 8192].map((mb) => (
+                <button
+                  key={mb ?? 0}
+                  className={`button text-xs ${stack.memoryMb === mb ? "border-ember! text-ember" : ""}`}
+                  onClick={() => patch({ memoryMb: mb })}
+                >
+                  {mb ? `${mb / 1024} GB` : "Automatica"}
+                </button>
+              ))}
             </div>
           </Block>
-          <Block title="Rete" slot="network" check={check}>
+          <Block number={4} title="Chi può entrare" slot="network" check={check}>
             <div className="flex flex-wrap items-center gap-4">
               <label className="text-sm">
                 Porta{" "}
@@ -185,11 +223,11 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
               </label>
               <label className="flex gap-2 text-sm">
                 <input type="checkbox" checked={stack.lan} onChange={(e) => patch({ lan: e.target.checked })} />
-                Apri alla rete locale
+                Fai entrare anche altri computer di casa
               </label>
             </div>
           </Block>
-          <Block title="Identità" slot="identity" check={check}>
+          <Block number={5} title="Nome" slot="identity" check={check}>
             <input
               className="field mb-3 w-full"
               aria-label="Nome del server"
@@ -234,10 +272,10 @@ export default function Composer({ connected, onBuilt }: { connected: boolean; o
                 ? `Piano: Java ${plan.javaMajor} ${plan.javaInstalled ? "già installato" : "da scaricare"}` +
                   (plan.serverBytes ? ` · server ${Math.round(plan.serverBytes / 1e6)} MB` : "") +
                   ` · TCP ${stack.port}`
-                : "Componi lo stack: niente viene scaricato prima di Costruisci."}
+                : "Niente viene scaricato finché non premi Crea il server."}
             </p>
             <button className="primary" disabled={!connected || checking || !check?.ready} onClick={() => void build()}>
-              Costruisci
+              Crea il server
             </button>
           </>
         )}

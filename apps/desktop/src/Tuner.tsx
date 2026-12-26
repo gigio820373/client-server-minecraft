@@ -20,7 +20,7 @@ function Row({ value, onSave }: { value: Data["values"][number]; onSave: (s: Set
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-2 border-b border-edge py-2">
+    <li className="card mb-2 flex flex-wrap items-center gap-2 py-3">
       <span className="min-w-40 flex-1">
         {NAMES[value.key] ?? value.key}
         <span className="block text-xs text-dim">
@@ -80,7 +80,7 @@ export default function Tuner({ id }: { id: string }) {
   const auto = data.mode === "auto";
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm">
+    <div className="page">
       <p className="mb-3 text-dim">
         {hw.performanceCores} core veloci{hw.efficiencyCores > 0 && ` e ${hw.efficiencyCores} a basso consumo`} ·{" "}
         {(hw.totalMemoryMb / 1024).toFixed(0)} GB di RAM

@@ -69,7 +69,7 @@ export default function Backups({ id, stopped }: { id: string; stopped: boolean 
   const policy = data?.policy ?? { everyHours: 0, keep: 10 };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm">
+    <div className="page">
       <form
         className="mb-3 flex gap-2"
         onSubmit={(e) => {
@@ -108,10 +108,10 @@ export default function Backups({ id, stopped }: { id: string; stopped: boolean 
       </label>
 
       {!stopped && <p className="mb-3 text-dim">Per ripristinare un backup ferma prima il server.</p>}
-      {data?.backups.length === 0 && <p className="text-dim">Nessun backup.</p>}
+      {data?.backups.length === 0 && <p className="card text-center text-dim">Ancora nessun backup: premi "Fai un backup".</p>}
       <ul>
         {data?.backups.map((b) => (
-          <li key={b.id} className="flex flex-wrap items-center gap-3 border-b border-edge py-2">
+          <li key={b.id} className="card mb-2 flex flex-wrap items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p>{new Date(b.createdAt * 1000).toLocaleString("it-IT")}</p>
               <p className="truncate text-xs text-dim">

@@ -169,7 +169,7 @@ export default function MapWorld({ id, stopped }: { id: string; stopped: boolean
       <div className="flex flex-wrap items-center gap-2">
         <form className="flex min-w-56 flex-1 gap-2" onSubmit={search}>
           <input
-            className="min-w-0 flex-1 rounded border border-edge bg-slab px-3 py-1.5"
+            className="field min-w-0 flex-1"
             placeholder="Cerca una città o una via"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -182,7 +182,7 @@ export default function MapWorld({ id, stopped }: { id: string; stopped: boolean
           </button>
         ))}
       </div>
-      <div ref={holder} className="isolate min-h-72 flex-1 rounded border border-edge" />
+      <div ref={holder} className="isolate min-h-72 flex-1 overflow-hidden rounded-xl border border-edge" />
       <p className="text-xs text-dim">
         © OpenStreetMap contributors.{" "}
         {tool === "area" ? "Tieni premuto e trascina." : tool === "spawn" ? "Clicca dove vuoi comparire." : ""}

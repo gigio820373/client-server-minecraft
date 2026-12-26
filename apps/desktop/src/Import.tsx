@@ -72,7 +72,7 @@ export default function Import({ connected, onBuilt }: { connected: boolean; onB
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <fieldset disabled={busy} className="mx-auto max-w-2xl space-y-4">
-          <section className="rounded-lg border border-edge bg-slab p-4">
+          <section className="card">
             <h3 className="mb-1 font-semibold">1 · Scegli il modpack</h3>
             <p className="mb-3 text-xs text-dim">
               Trascina qui un file .mrpack o .zip, oppure la cartella di un'istanza Prism, MultiMC, ATLauncher o di un server
@@ -146,7 +146,7 @@ export default function Import({ connected, onBuilt }: { connected: boolean; onB
 
           {review && (
             <>
-              <section className="rounded-lg border border-edge bg-slab p-4">
+              <section className="card">
                 <h3 className="font-semibold">2 · Controlla le mod</h3>
                 <p className="text-xs text-dim">
                   {review.name} · Minecraft {review.minecraft} · {review.loader} {review.loaderVersion}. Le mod messe da parte
@@ -194,7 +194,7 @@ export default function Import({ connected, onBuilt }: { connected: boolean; onB
                 )}
               </section>
 
-              <section className="rounded-lg border border-edge bg-slab p-4">
+              <section className="card">
                 <h3 className="mb-3 font-semibold">3 · Crea il server</h3>
                 <div className="flex flex-wrap items-center gap-3">
                   <input

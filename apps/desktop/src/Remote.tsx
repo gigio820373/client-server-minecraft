@@ -63,7 +63,7 @@ export default function Remote() {
     void rpc("remote.options", { console, notices }).then(load, (e) => setError(String(e)));
 
   return (
-    <div className="h-full space-y-4 overflow-y-auto p-6">
+    <div className="page h-full space-y-4">
       <div>
         <h2 className="text-xl font-semibold">Comanda Cairn dal telefono</h2>
         <p className="text-sm text-dim">
@@ -76,7 +76,7 @@ export default function Remote() {
         <>
           <Card service="telegram" account={status.telegram} reload={load} />
           <Card service="discord" account={status.discord} reload={load} />
-          <section className="space-y-2 rounded-lg border border-edge bg-slab p-4">
+          <section className="card space-y-2">
             <h3 className="font-semibold">Opzioni</h3>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={status.notices} onChange={(e) => options(status.console, e.target.checked)} />
@@ -140,7 +140,7 @@ function Card({ service, account, reload }: { service: Service; account: Account
   const code = pairing && pairing.until > Date.now() ? pairing : null;
 
   return (
-    <section className="space-y-4 rounded-lg border border-edge bg-slab p-4">
+    <section className="space-y-4 card">
       <h3 className="flex items-center gap-2 font-semibold">
         {title}
         {account.configured && (
@@ -175,7 +175,7 @@ function Card({ service, account, reload }: { service: Service; account: Account
             <div className="flex gap-2">
               <input
                 type="password"
-                className="min-w-0 flex-1"
+                className="field min-w-0 flex-1"
                 value={token}
                 autoComplete="off"
                 onChange={(e) => setToken(e.target.value)}
@@ -268,7 +268,7 @@ function PhoneLink() {
   useEffect(() => void call("link.get"), [call]);
   if (!link) return error ? <p className="text-rust">{error}</p> : null;
   return (
-    <section className="space-y-2 rounded-lg border border-edge bg-slab p-4">
+    <section className="space-y-2 card">
       <h3 className="font-semibold">App Cairn su telefono o tablet</h3>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={link.enabled} onChange={(e) => void call("link.set", { enabled: e.target.checked })} />

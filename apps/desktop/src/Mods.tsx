@@ -22,11 +22,11 @@ export default function Mods({ id, stopped }: { id: string; stopped: boolean }) 
   const sorted = [...(mods ?? [])].sort((a, b) => Number(b.quarantined) - Number(a.quarantined));
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+    <div className="page">
       {!stopped && <p className="mb-2 text-xs text-sand">Ferma il server per spostare le mod.</p>}
       {error && <p className="mb-2 text-sm text-rust">{error}</p>}
       {mods?.length === 0 && <p className="text-sm text-dim">Nessuna mod registrata per questo server.</p>}
-      <ul className="mx-auto max-w-2xl divide-y divide-edge">
+      <ul className="divide-y divide-edge">
         {sorted.map((m) => (
           <li key={m.file} className="flex items-center gap-3 py-2" data-mod={m.file}>
             <span className={`size-2 shrink-0 rounded-full ${m.quarantined ? "bg-rust" : "bg-moss"}`} />
