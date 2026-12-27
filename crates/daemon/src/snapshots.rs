@@ -27,6 +27,8 @@ const SKIPPED_FILES: &[&str] = &[
     "tuning.json",
     "crossplay.json",
     "helper.json",
+    // Holds a secret, and only says how the last run began.
+    "properties.json",
 ];
 /// Held locked by a running server: unreadable on Windows, rebuilt on start.
 const LOCK_FILE: &str = "session.lock";

@@ -37,6 +37,14 @@ fn main() {
             }
             Ok("crash") => std::process::exit(3),
             Ok("save-all flush") => say("[10:00:00] [Server thread/INFO]: Saved the game".into()),
+            // What the game answers; "hard" is taken as a server that does nothing.
+            Ok("difficulty normal") => {
+                say("[10:00:00] [Server thread/INFO]: The difficulty has been set to Normal".into());
+            }
+            Ok("whitelist on") => {
+                say("[10:00:00] [Server thread/INFO]: <Eve> Whitelist is now turned off".into());
+                say("[10:00:00] [Server thread/INFO]: Whitelist is now turned on".into());
+            }
             Ok(text) => say(format!("echo: {text}")),
             Err(_) => break,
         }

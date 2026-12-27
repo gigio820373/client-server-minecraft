@@ -545,3 +545,10 @@ pub struct ResolveDriftParams {
     /// Adopt the value found instead of putting Cairn's back.
     pub keep: bool,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PropertyParams {
+    pub instance_id: String,
+    pub key: String,
+}

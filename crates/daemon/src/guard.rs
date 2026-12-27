@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::{io, path::Path};
 
 /// Key of a `.properties` line, with its value. Comments have none.
-fn entry(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn entry(line: &str) -> Option<(&str, &str)> {
     let line = line.trim_start();
     if line.is_empty() || line.starts_with(['#', '!']) {
         return None;
@@ -101,6 +101,29 @@ pub(crate) fn write(home: &Path, properties: &str) -> Result<()> {
     Ok(())
 }
 
+/// Changes a key where it is, keeping comments and order; adds it at the end
+/// if missing. `new` is already escaped. Repeated lines, which Java would
+/// ignore anyway, go.
+pub(crate) fn replace_value(properties: &str, key: &str, new: &str) -> String {
+    let last = properties.lines().filter(|l| entry(l).is_some_and(|(k, _)| k == key)).count();
+    let (mut out, mut seen) = (String::with_capacity(properties.len() + 32), 0);
+    for line in properties.lines() {
+        if entry(line).is_some_and(|(k, _)| k == key) {
+            seen += 1;
+            if seen == last {
+                out.push_str(&format!("{key}={new}\n"));
+            }
+        } else {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    if last == 0 {
+        out.push_str(&format!("{key}={new}\n"));
+    }
+    out
+}
+
 /// `None` when the server has not written the file yet.
 pub(crate) fn read(home: &Path) -> Result<Option<String>> {
     match std::fs::read(home.join("server.properties")) {
@@ -120,7 +143,7 @@ pub(crate) fn read_for_edit(home: &Path) -> Result<Option<String>> {
 }
 
 /// Whether anyone can join under any name.
-fn is_offline(properties: &str) -> bool {
+pub(crate) fn is_offline(properties: &str) -> bool {
     value(properties, "online-mode").is_some_and(|v| !v.eq_ignore_ascii_case("true"))
 }
 
@@ -135,6 +158,9 @@ pub(crate) fn ensure_safe_to_expose(home: &Path, lan: bool) -> Result<()> {
         "this server has online-mode=false, so anyone could join under any name: \
          it can only listen on this computer. Set online-mode=true in server.properties to share it"
     );
+    if let Some(why) = crate::access::believes_anyone(home).filter(|_| exposed) {
+        bail!("{why}: chi arriva senza passare dal proxy può fingersi chiunque, quindi il server può ascoltare solo su questo computer");
+    }
     Ok(())
 }
 
@@ -281,6 +307,14 @@ mod tests {
         for online in ["", "online-mode=true", "#online-mode=false", "online-mode=false\nonline-mode=True"] {
             assert!(!is_offline(online), "{online}");
         }
+    }
+
+    #[test]
+    fn a_change_keeps_comments_and_order() {
+        let file = "# mio\nmotd=a\npvp=true\n\nmotd = b\nx=1\n";
+        assert_eq!(replace_value(file, "motd", "c"), "# mio\npvp=true\n\nmotd=c\nx=1\n");
+        assert_eq!(replace_value(file, "nuovo", "1"), format!("{file}nuovo=1\n"));
+        assert_eq!(replace_value("", "a", "b"), "a=b\n");
     }
 
     #[test]

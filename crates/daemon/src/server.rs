@@ -314,6 +314,17 @@ async fn dispatch(
         }
         "storage.get" => app(manager.storage()),
         "storage.clean" => app(manager.storage_clean().await),
+        "properties.get" => app(manager.properties(&parse::<IdParams>(params)?.instance_id).await),
+        "properties.set" => app(manager.set_properties(parse(params)?).await),
+        "properties.forget" => {
+            let p: PropertyParams = parse(params)?;
+            app(manager.forget_property(&p.instance_id, &p.key).await)
+        }
+        "access.check" => app(manager.access(&parse::<IdParams>(params)?.instance_id)),
+        "properties.setLive" => {
+            let p: CrossplayParams = parse(params)?;
+            app(manager.set_management(&p.instance_id, p.enabled).await)
+        }
         "files.list" => app(manager.files_list(&parse::<IdParams>(params)?.instance_id)),
         "files.read" => {
             let p: FileParams = parse(params)?;

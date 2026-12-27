@@ -1,6 +1,7 @@
 //! `cairnd`: headless engine. Owns the database and the instance lifecycle;
 //! the game processes belong to their shims.
 
+mod access;
 mod arnis;
 mod arnis_options;
 mod bots;
@@ -13,10 +14,12 @@ mod helper;
 mod instances;
 mod jobs;
 mod link;
+mod management;
 mod maps;
 mod metrics;
 mod packs;
 mod playit;
+mod properties;
 mod remote;
 mod server;
 mod servers;
