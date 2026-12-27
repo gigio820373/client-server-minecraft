@@ -46,6 +46,9 @@ Building data by the Arnis project (uso non commerciale: https://tiles.arnisproj
 Le altre fonti (altitudine, copertura del suolo, Overture Maps) sono in \"License and Credits\" di Arnis.\n";
 const CREDITS_FILE: &str = "CREDITI-MAPPA.txt";
 
+/// How the title of a job for a new map starts.
+pub(crate) const JOB_TITLE: &str = "Mondo dalla mappa";
+
 /// Most ground Arnis's data archive serves at real size.
 const MAX_KM2: f64 = 25_000.0;
 /// From here on a project is built in pieces, which can be resumed.
@@ -555,10 +558,9 @@ impl Manager {
         };
         let title = match &held {
             Some(held) => format!("Nuova zona: {}", held.world.name),
-            None => format!(
-                "Mondo dalla mappa: {}",
-                clean_name(&request.name).unwrap_or_else(|_| "senza nome".into())
-            ),
+            None => {
+                format!("{JOB_TITLE}: {}", clean_name(&request.name).unwrap_or_else(|_| "senza nome".into()))
+            }
         };
         Ok(self.run_job(&title, |manager, job| async move {
             manager.jobs.will_ask(job);

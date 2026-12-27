@@ -952,6 +952,31 @@ mod tests {
         }
     }
 
+    /// The Android app edits the same file without this engine: it gets the
+    /// list from here. `CAIRN_WRITE_LIST=1 cargo test -p cairn-daemon android`
+    #[test]
+    fn android_has_the_same_list() {
+        let list: Vec<Value> = PROPERTIES
+            .iter()
+            .map(|p| {
+                json!({ "key": p.key, "group": p.group, "label": p.label, "hint": p.hint, "kind": p.kind,
+                    "default": p.default, "since": p.since, "until": p.until, "locked": p.locked.is_some(),
+                    "advanced": p.advanced })
+            })
+            .collect();
+        let text = serde_json::to_string_pretty(&list).unwrap() + "\n";
+        let asset = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../apps/android/app/src/main/resources/cairn/properties.json"
+        );
+        if std::env::var_os("CAIRN_WRITE_LIST").is_some() {
+            std::fs::create_dir_all(std::path::Path::new(file).parent().unwrap()).unwrap();
+            std::fs::write(file, &text).unwrap();
+        }
+        let there = std::fs::read_to_string(file).unwrap_or_default().replace("\r\n", "\n");
+        assert!(there == text, "run it again with CAIRN_WRITE_LIST=1");
+    }
+
     #[test]
     fn versions_decide_what_exists() {
         let exists = |key: &str, version: &str| property(key).unwrap().exists_in(version);
