@@ -1,6 +1,6 @@
 # CairnAdmin: plugin e protocollo
 
-`plugin/` contiene il plugin (Java 21, API Paper 1.21.4). Il motore ne include una copia, `plugin/dist/CairnAdmin.jar`.
+`plugin/` contiene il plugin (Java 21, API Paper 1.21.4). Il motore ne include una copia, `plugin/packaged/CairnAdmin.jar`.
 
 ```sh
 cd plugin
@@ -8,7 +8,7 @@ cd plugin
 cd .. && cargo test -p cairn-e2e --test admin_link -- --ignored   # motore vero contro protocollo vero, senza Minecraft
 ```
 
-Gli stessi sorgenti danno lo stesso JAR, byte per byte. Dopo una modifica va salvato anche `plugin/dist/CairnAdmin.jar`.
+Gli stessi sorgenti danno lo stesso JAR, byte per byte. Dopo una modifica va salvato anche `plugin/packaged/CairnAdmin.jar`.
 
 ## Server
 

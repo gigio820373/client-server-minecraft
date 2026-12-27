@@ -33,7 +33,7 @@ use tokio::{
     sync::mpsc,
 };
 
-const JAR: &[u8] = include_bytes!("../../../plugin/dist/CairnAdmin.jar");
+const JAR: &[u8] = include_bytes!("../../../plugin/packaged/CairnAdmin.jar");
 /// Kept equal to `version` in plugin/build.gradle.kts by a test.
 const VERSION: &str = "1.0.0";
 const OLDEST: &str = "1.21.4";

@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     java
 }
@@ -37,7 +39,7 @@ tasks.compileJava {
     val expected = paperApiSha256
     doFirst {
         val bytes = api.get().singleFile.readBytes()
-        val found = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val found = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         check(found == expected) { "paper-api is not the expected file: $found" }
     }
 }
@@ -73,5 +75,5 @@ tasks.register("stub") {
 // The engine embeds this copy with include_bytes!.
 tasks.register<Copy>("publishToEngine") {
     from(tasks.jar)
-    into(layout.projectDirectory.dir("dist"))
+    into(layout.projectDirectory.dir("packaged"))
 }
