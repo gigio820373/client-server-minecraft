@@ -1,4 +1,6 @@
-//! Remote control from a phone on the same network: status, log, start, stop.
+//! Remote control from a phone on the same network: status, log, start, stop,
+//! and new worlds from the map. A phone can add a world to the library; it can
+//! never replace, move or delete one.
 //!
 //! Off until the user turns it on. Every message is sealed with AES-256-GCM
 //! under a key made from the code shown on this computer: without the code
@@ -62,6 +64,44 @@ struct Request {
     a: String,
     #[serde(default)]
     id: String,
+    /// What "map" and "places" need besides.
+    #[serde(default)]
+    m: Value,
+}
+
+/// A world asked for from a phone: a square around a place, and a profile.
+#[derive(Deserialize)]
+struct PhoneMap {
+    name: String,
+    /// latitude, longitude
+    center: [f64; 2],
+    /// Kilometres on each side.
+    side: f64,
+    #[serde(default)]
+    profile: String,
+}
+
+/// More than this is for whoever sits at the computer that does the work.
+const PHONE_KM: f64 = 5.0;
+
+/// The request as the generator wants it. Only a new world, in the library.
+fn map_request(asked: &PhoneMap, profiles: &[Value]) -> Result<Value> {
+    ensure!((0.1..=PHONE_KM).contains(&asked.side), "dal telefono il lato va da 0,1 a {PHONE_KM} km");
+    let [lat, lon] = asked.center;
+    ensure!(lat.abs() <= 79.0 && lon.abs() <= 179.0, "coordinate non valide");
+    let settings = if asked.profile.is_empty() {
+        json!({})
+    } else {
+        let known = profiles.iter().find(|p| p["name"] == asked.profile.as_str());
+        known.context("questo profilo non c'è più")?["settings"].clone()
+    };
+    let up = asked.side / 2.0 / 111.32;
+    let across = up / lat.to_radians().cos();
+    Ok(json!({
+        "name": asked.name,
+        "area": [lat - up, lon - across, lat + up, lon + across],
+        "settings": settings,
+    }))
 }
 
 fn now_ms() -> u64 {
@@ -243,7 +283,40 @@ impl Manager {
                     "players": if s.state == InstanceState::Running { players } else { 0 },
                 }));
             }
-            return Ok(json!({ "ok": true, "servers": views }));
+            // Older phones ignore `maps`; newer ones offer them only if it is there.
+            return Ok(json!({ "ok": true, "servers": views, "maps": true }));
+        }
+        match request.a.as_str() {
+            "places" => {
+                let places = self.map_search(request.m["words"].as_str().unwrap_or_default()).await?;
+                return Ok(json!({ "ok": true, "places": places }));
+            }
+            "profiles" => {
+                let names: Vec<Value> = self.map_profiles().iter().map(|p| p["name"].clone()).collect();
+                return Ok(json!({ "ok": true, "profiles": names }));
+            }
+            "map" => {
+                let asked: PhoneMap =
+                    serde_json::from_value(request.m.clone()).context("richiesta non valida")?;
+                let map = serde_json::from_value(map_request(&asked, &self.map_profiles())?)?;
+                return Ok(json!({ "ok": true, "job": self.map_job(map).await? }));
+            }
+            "jobs" => {
+                let short = |j: cairn_protocol::rpc::Job| {
+                    json!({ "id": j.job_id, "title": j.title, "state": j.state, "stage": j.stage, "done": j.done,
+                        "total": j.total, "error": j.error, "canCancel": j.can_cancel })
+                };
+                let jobs: Vec<Value> = self.jobs.list().into_iter().take(10).map(short).collect();
+                return Ok(json!({ "ok": true, "jobs": jobs }));
+            }
+            "cancel" => {
+                // Only new maps: nothing that copies, restores or changes a server.
+                let job = self.jobs.get(request.id.parse().context("lavoro non trovato")?)?;
+                ensure!(job.title.starts_with(crate::arnis::JOB_TITLE), "da qui si annullano solo le mappe");
+                self.cancel_job(job.job_id)?;
+                return Ok(json!({ "ok": true }));
+            }
+            _ => {}
         }
         let server = servers.iter().find(|s| s.spec.id == request.id).context("server non trovato")?;
         let id = &server.spec.id;
@@ -305,6 +378,25 @@ async fn tail(path: &std::path::Path) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phone_asks_for_a_new_world_and_nothing_else() {
+        let profiles = [json!({ "name": "Inverno", "settings": { "winter": true } })];
+        let ask = |side: f64, profile: &str| {
+            let asked = json!({ "name": "Casa", "center": [44.49, 11.34], "side": side, "profile": profile,
+                "instanceId": "a", "overwrite": true, "worldId": "b" });
+            map_request(&serde_json::from_value(asked).unwrap(), &profiles)
+        };
+        let map = ask(1.0, "Inverno").unwrap();
+        assert_eq!(map["settings"], json!({ "winter": true }));
+        let keys: Vec<_> = map.as_object().unwrap().keys().cloned().collect();
+        assert_eq!(keys, ["area", "name", "settings"]);
+        let area: Vec<f64> = map["area"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        assert!(((area[2] - area[0]) * 111.32 - 1.0).abs() < 1e-6);
+        assert!(((area[3] - area[1]) * 111.32 * 44.49f64.to_radians().cos() - 1.0).abs() < 1e-6);
+        assert!(serde_json::from_value::<crate::arnis::MapRequest>(map).is_ok());
+        assert!(ask(6.0, "").is_err() && ask(1.0, "altro").is_err());
+    }
 
     /// The same vector is checked by the Android and iOS clients.
     #[test]
