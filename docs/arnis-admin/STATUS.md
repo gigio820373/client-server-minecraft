@@ -15,8 +15,9 @@ Il ramo è **solo su questo computer**: il repository è pubblico e non c'è anc
 | 4. `server.properties` e accessi | motore fatto e provato con il server finto; interfaccia nella fase 6 |
 | 5. Plugin `CairnAdmin` e protocollo | fatto e provato senza Minecraft; interfaccia nella fase 6 |
 | 6. Interfaccia | fatta e vista nell'app vera, a 1200x800 e 920x620 |
-| 7. Revisione, prove e build Windows | in corso: due revisioni indipendenti, installer |
-| 8. macOS, poi Android | da fare |
+| 7. Revisione, prove e build Windows | revisioni e installer fatti; **prove con server veri in attesa dell'EULA** |
+| 8. macOS | scritto e riletto da un revisore, **mai compilato**: `docs/arnis-admin/MACOS.md` sul suo ramo |
+| 8. Android | fatto e provato sull'emulatore: `docs/arnis-admin/ANDROID.md` sul suo ramo |
 
 ## In attesa di una risposta
 
@@ -51,7 +52,8 @@ Gravità: 1 dati, 2 sicurezza, 6 funzioni, 9 manutenzione.
 | Arnis: 114 opzioni, mondi, progetti, annullamento | superati | Arnis 3.6.0 vero, dati veri |
 | Plugin: protocollo e modifiche ai blocchi | superati | terreno in memoria |
 | Motore e plugin insieme | superati | protocollo vero, senza Minecraft |
-| Interfaccia | superati | test, e app vera con server e plugin finti |
+| Interfaccia | superati | test, e app vera con server e plugin finti. La scheda Live One World non è stata vista nell'app vera |
+| Mappe chieste dal telefono | superati | test automatico, e app Android nell'emulatore con motore e Arnis veri |
 | Server Minecraft vero: plugin, modifiche in diretta, mondi di Arnis | **mai provato** | serve l'EULA |
 
 ## Revisioni indipendenti
@@ -63,7 +65,20 @@ Due revisioni del 27 dicembre 2026, su motore e su plugin e interfaccia: 24 punt
 - **Sicurezza:** server offline raggiungibile con playit; `bungeecord: yes` non riconosciuto; `level.dat` costruito per bloccare il motore;
   connessioni estranee che tenevano fuori Cairn.
 - **Interfaccia:** consensi che restavano validi per una richiesta diversa; zona salvata sopra un'altra.
+- **Terza revisione, sul Mac:** nessun errore di compilazione certo, 12 difetti d'uso corretti. Uno c'era anche su Windows (il consenso
+  per una mappa molto grande restava valido per un'altra zona) ed è corretto.
 - **Non era un difetto:** l'ampliamento di progetti aperti da 26.1. Arnis riconosce la nuova disposizione (letto nel suo codice).
+
+## Mappe dal telefono
+
+Il collegamento cifrato di `link.rs` accetta anche `places`, `profiles`, `map`, `jobs` e `cancel`; i dati in più stanno nel campo `m`.
+La risposta a `list` contiene `maps: true`: chi non lo trova non mostra le mappe, e le app vecchie lo ignorano. Un telefono può solo
+**aggiungere** un mondo all'archivio del computer (lato fino a 5 km) e annullare quel tipo di lavoro. Il resto risponde "comando non permesso".
+
+`CAIRN_LINK_PORT` serve alle prove: cambia porta e ascolta solo su questo computer.
+
+L'elenco delle impostazioni per Android è scritto dai test del motore:
+`CAIRN_WRITE_LIST=1 cargo test -p cairn-daemon android`. Senza la variabile lo stesso test controlla che sia aggiornato.
 
 ## Da fare
 
