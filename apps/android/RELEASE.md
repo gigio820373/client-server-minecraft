@@ -2,12 +2,11 @@
 
 Un'unica app per telefoni e tablet, che misura il dispositivo e si adatta da sola.
 
-Novità della 0.4.0-beta:
-- **Più chiara:** creazione guidata in cinque passi, stato in italiano, schede per ogni funzione;
-- **Misure:** a server acceso vedi fluidità, processore, memoria e giocatori;
-- **Console:** cerca, copia, comandi rapidi;
-- **Aiutante in gioco (`/bot`)** molto più completo, con le sue impostazioni;
-- **Sicurezza:** chiede conferma prima di cancellare backup, mod o di chiudere il server di colpo.
+Novità della 0.5.0-beta:
+- **Mondi:** importa ed esporta in .zip, scambia, ricomincia da un seed, cestino;
+- **Impostazioni del server** spiegate, con un backup prima di salvare;
+- **Mappe dal computer:** dal Telecomando chiedi a un computer con Cairn 0.8 un mondo da un posto vero;
+- **Backup più sicuri** (dalla 0.4.1): un ripristino interrotto non cancella il mondo.
 
 Scarica `Cairn-android-beta.apk`, aprilo e consenti l'installazione (l'app non viene dal Play Store). Serve Android 8 o successivo e un processore ARM.
 
