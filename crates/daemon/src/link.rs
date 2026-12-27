@@ -200,9 +200,12 @@ impl Manager {
         let mut error = None;
         let mut task = None;
         if self.link_config().enabled {
-            match TcpListener::bind(("0.0.0.0", PORT)).await {
+            // For tests: another port, and only for programs on this computer.
+            let private = std::env::var("CAIRN_LINK_PORT").ok().and_then(|p| p.parse().ok());
+            let address = private.map_or(("0.0.0.0", PORT), |port: u16| ("127.0.0.1", port));
+            match TcpListener::bind(address).await {
                 Ok(listener) => task = Some(tokio::spawn(self.clone().link_accept(listener))),
-                Err(e) => error = Some(format!("la porta {PORT} non è disponibile: {e}")),
+                Err(e) => error = Some(format!("la porta {} non è disponibile: {e}", address.1)),
             }
         }
         let mut state = self.link.state.lock().unwrap();
