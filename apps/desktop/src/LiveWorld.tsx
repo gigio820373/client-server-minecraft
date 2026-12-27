@@ -63,7 +63,7 @@ export default function LiveWorld({
       >
         <p className="text-xs text-dim">
           Arnis avvia un server Vanilla e costruisce il terreno attorno ai giocatori. Parte dal punto scelto sulla mappa e usa le
-          opzioni qui sopra. Con questo server il plugin CairnAdmin e gli aiutanti non funzionano.
+          opzioni qui sopra, tranne alcune avanzate: se ne hai scelta una, te lo dice. Con questo server il plugin CairnAdmin e gli aiutanti non funzionano.
         </p>
         <div className="flex flex-wrap gap-3">
           <label className="min-w-48 flex-1">
