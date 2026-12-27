@@ -14,7 +14,8 @@ use std::{
 };
 
 /// Top-level folders the server or its installer can rebuild.
-const SKIPPED_DIRS: &[&str] = &["logs", "libraries", "versions", "cache", "crash-reports", "debug"];
+const SKIPPED_DIRS: &[&str] =
+    &["logs", "libraries", "versions", "cache", "crash-reports", "debug", "live-server"];
 /// Top-level files that describe the last run or the router, not the server.
 const SKIPPED_FILES: &[&str] = &[
     "console.log",
@@ -27,6 +28,8 @@ const SKIPPED_FILES: &[&str] = &[
     "tuning.json",
     "crossplay.json",
     "helper.json",
+    // Holds a secret, and only says how the last run began.
+    "properties.json",
 ];
 /// Held locked by a running server: unreadable on Windows, rebuilt on start.
 const LOCK_FILE: &str = "session.lock";
@@ -331,6 +334,55 @@ impl Snapshots {
         fs::remove_file(&journal)?;
         let _ = fs::remove_dir_all(staging);
         let _ = fs::remove_dir_all(self.root.join(ASIDE));
+        Ok(())
+    }
+
+    /// Reads every saved file again. Returns the names that are missing or no
+    /// longer what was saved.
+    pub fn verify(&self, id: &str, progress: &dyn Fn(u64, u64) -> Result<()>) -> Result<Vec<String>> {
+        let manifest = self.read(id)?;
+        let total = manifest.entries.len() as u64;
+        let mut damaged = Vec::new();
+        for (done, (relative, expected)) in manifest.entries.iter().enumerate() {
+            let hash = fs::File::open(self.blob(&expected.sha256)).and_then(|mut file| {
+                let mut hasher = Sha256::new();
+                io::copy(&mut file, &mut hasher)?;
+                Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>())
+            });
+            if hash.ok().as_ref() != Some(&expected.sha256) {
+                damaged.push(relative.clone());
+            }
+            progress(done as u64 + 1, total)?;
+        }
+        Ok(damaged)
+    }
+
+    /// Copies part of a backup somewhere new, checking every file. `rename`
+    /// gives the new name, or nothing for a file to leave out. The caller
+    /// removes `target` on failure.
+    pub fn extract(
+        &self,
+        id: &str,
+        target: &Path,
+        rename: &dyn Fn(&str) -> Option<String>,
+        room: Room<'_>,
+        progress: &dyn Fn(u64, u64) -> Result<()>,
+    ) -> Result<()> {
+        let manifest = self.read(id)?;
+        let chosen: Vec<(&String, &Entry, String)> =
+            manifest.entries.iter().filter_map(|(name, entry)| Some((name, entry, rename(name)?))).collect();
+        ensure!(!chosen.is_empty(), "in questo backup non c'è un mondo");
+        room(chosen.iter().map(|(_, entry, _)| entry.size).sum())?;
+        let total = chosen.len() as u64;
+        for (done, (relative, expected, name)) in chosen.into_iter().enumerate() {
+            ensure!(is_inside(&name), "the backup index names a file outside the server: {relative}");
+            let path = target.join(&name);
+            fs::create_dir_all(path.parent().context("backup entry")?)?;
+            let written = copy_hashing(&self.blob(&expected.sha256), &path)
+                .with_context(|| format!("the backup is missing {relative}"))?;
+            ensure!(written.sha256 == expected.sha256, "the backup copy of {relative} is damaged");
+            progress(done as u64 + 1, total)?;
+        }
         Ok(())
     }
 

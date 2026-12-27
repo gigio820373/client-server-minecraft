@@ -30,6 +30,16 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      # The engine embeds the packaged JAR: it must be the one its sources give.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Plugin
+        shell: bash
+        run: |
+          cd plugin && ./gradlew --console=plain build stub
+          cmp build/libs/CairnAdmin.jar packaged/CairnAdmin.jar
       # Tauri embeds the built interface, so it must exist before any cargo step.
       - name: Interface
         working-directory: apps/desktop
@@ -38,6 +48,8 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo build --locked --workspace
       - run: cargo test --locked --workspace
+      - name: Engine and plugin together
+        run: cargo test --locked -p cairn-e2e --test admin_link -- --ignored
       - name: Engine
         run: cargo build --locked --release -p cairn-daemon -p cairn-cli -p cairn-shim
       - name: Installer

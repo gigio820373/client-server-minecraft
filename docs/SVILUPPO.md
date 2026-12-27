@@ -86,6 +86,11 @@ server si ferma (e comunque scade dopo 12 ore). Attiva sempre la whitelist prima
 - Da 1.8 a 1.18 Cairn applica la
   [correzione Log4Shell indicata da Mojang](https://www.minecraft.net/en-us/article/important-message--security-vulnerability-java-edition).
 
+## Mondi, mappa e amministrazione live
+
+Le guide sono in `docs/arnis-admin/`: `ARNIS.md` (generatore, opzioni, licenze), `MONDI.md` (archivio e cestino), `IMPOSTAZIONI.md`
+(`server.properties` e accessi), `PROTOCOLLO.md` (plugin CairnAdmin) e `STATUS.md` (cosa è provato e cosa no).
+
 ## Auto-Tuner
 
 Scheda "Auto-Tuner" di un server. In modalità automatica, a ogni avvio Cairn sceglie heap, garbage
@@ -231,8 +236,7 @@ CAIRN_ACCEPT_EULA=1 cargo test -p cairn-e2e --test real_servers -- --ignored --n
 ## Limiti noti
 - Backup, diagnosi e metriche (M5) sono provati solo con un server finto su Linux: mai su Windows,
   macOS o con un Minecraft vero.
-- I backup non sono compressi e non si esportano dall'app; lo spazio su disco non viene controllato
-  prima di copiare.
+- I backup non sono compressi. Dall'app si esporta il mondo, non il backup intero.
 - Il numero di backup automatici da tenere si cambia solo dalla CLI.
 - Con plugin che riscrivono i messaggi, l'elenco dei giocatori può essere incompleto.
 - Le versioni sotto 1.8 sono rifiutate. Quelle da 1.8 a 1.18 non sono mai state avviate dal vivo.

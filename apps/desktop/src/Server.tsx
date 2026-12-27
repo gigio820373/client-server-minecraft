@@ -12,8 +12,9 @@ const Backups = lazy(() => import("./Backups"));
 const Bots = lazy(() => import("./Bots"));
 const Files = lazy(() => import("./Files"));
 const Friends = lazy(() => import("./Friends"));
-const MapWorld = lazy(() => import("./MapWorld"));
+const Live = lazy(() => import("./Live"));
 const Mods = lazy(() => import("./Mods"));
+const Properties = lazy(() => import("./Properties"));
 const Tuner = lazy(() => import("./Tuner"));
 
 export const STATES: Record<InstanceState, { label: string; dot: string }> = {
@@ -34,7 +35,8 @@ const ABOUT = {
   backups: "Copie del mondo. Se qualcosa va storto puoi tornare a una di queste.",
   tuner: "Cairn regola le impostazioni per far andare il server più fluido sul tuo computer.",
   bots: "L'aiutante che lavora con voi in gioco, e i giocatori finti per provare quanto regge il server.",
-  map: "Trasforma un posto vero (una città, un quartiere) nel mondo del server.",
+  settings: "Le impostazioni del gioco: quali valgono subito e quali dal prossimo avvio, e chi può entrare davvero.",
+  live: "Cambia mondi, giocatori e blocchi mentre gli amici continuano a giocare.",
 };
 
 /** Follows the log file by offset; events only say when to look again. */
@@ -117,16 +119,17 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
     setBusy(false);
   }
 
-  const server = instance.server;
+  const { server, live } = instance;
   const modded = !!server && ["fabric", "quilt", "forge", "neoforge"].includes(server.provider);
   const state = STATES[instance.state];
 
   const tabs: [Panel, string, IconName, boolean][] = [
     ["console", "Console", "console", true],
     ["friends", "Amici", "friends", !!server],
-    ["map", "Mappa vera", "map", !!server],
+    ["settings", "Impostazioni", "settings", !!server],
+    ["live", "Live", "live", !!server],
     ["mods", "Mod", "mods", modded],
-    ["files", "File", "file", true],
+    ["files", "File", "file", !live],
     ["backups", "Backup", "backup", true],
     ["tuner", "Prestazioni", "speed", !!server],
     ["bots", "Aiutanti", "helper", !!server],
@@ -148,6 +151,12 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
               {state.label}
             </span>
           </div>
+          {live && (
+            <p className="mt-0.5 text-xs text-dim">
+              Live One World {live.version} · da questo PC: localhost:{live.port}
+              {live.lan ? " · aperto alla rete di casa" : ""}
+            </p>
+          )}
           {server && (
             <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-dim">
               <span className="truncate capitalize">
@@ -222,7 +231,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
       {instance.state === "crashed" && (
         <Diagnosis instance={instance} modded={modded} onOpen={open} onChanged={onChanged} />
       )}
-      <p className="px-5 pt-3 pb-1 text-xs text-dim">{ABOUT[panel]}</p>
+      <p className="px-5 pt-3 pb-1 text-xs text-dim">{live && panel === "console" ? "Qui vedi cosa costruisce Arnis. Fermarlo richiede un po': finisce il pezzo di terreno in corso e salva." : ABOUT[panel]}</p>
       <Suspense fallback={<div className="flex-1" />}>
         {panel === "backups" ? (
           <Backups id={instance.id} stopped={!active} />
@@ -230,8 +239,10 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
           <Tuner id={instance.id} />
         ) : panel === "bots" ? (
           <Bots instance={instance} />
-        ) : panel === "map" ? (
-          <MapWorld id={instance.id} stopped={!active} />
+        ) : panel === "settings" ? (
+          <Properties id={instance.id} state={instance.state} />
+        ) : panel === "live" ? (
+          <Live instance={instance} />
         ) : panel === "friends" ? (
           <Friends instance={instance} onChanged={onChanged} />
         ) : panel === "files" ? (

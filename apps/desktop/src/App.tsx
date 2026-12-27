@@ -1,20 +1,31 @@
 import { invoke } from "@tauri-apps/api/core";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { rpc, startDaemon, useDaemonEvent, useTauriEvent } from "./api";
 import Composer from "./Composer";
 import Fallback from "./Fallback";
-import Icon from "./Icon";
+import Icon, { type IconName } from "./Icon";
 import Storage from "./Storage";
 import Server, { STATES } from "./Server";
 import type { Instance } from "./types";
 
+const Activity = lazy(() => import("./Activity"));
+const Generator = lazy(() => import("./Generator"));
+
 const Import = lazy(() => import("./Import"));
 const Remote = lazy(() => import("./Remote"));
+const Worlds = lazy(() => import("./Worlds"));
+
+type Page = "new" | "import" | "remote" | "worlds" | "map" | "activity";
+
+/** Gives a `.page` the height of the window, so that it scrolls by itself. */
+function Column({ children }: { children: ReactNode }) {
+  return <div className="flex h-full flex-col">{children}</div>;
+}
 
 export default function App() {
   const [instances, setInstances] = useState<Instance[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [page, setPage] = useState<"new" | "import" | "remote">("new");
+  const [page, setPage] = useState<Page>("new");
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -57,7 +68,15 @@ export default function App() {
 
   const current = instances.find((i) => i.id === selected);
 
-  function show(next: typeof page) {
+  const places: [Page, string, IconName][] = [
+    ["map", "Generatore mondi", "globe"],
+    ["worlds", "I miei mondi", "map"],
+    ["activity", "Attività", "speed"],
+    ["import", "Importa modpack", "down"],
+    ["remote", "Telegram e Discord", "chat"],
+  ];
+
+  function show(next: Page) {
     setSelected(null);
     setPage(next);
   }
@@ -73,14 +92,17 @@ export default function App() {
           <Icon name="plus" />
           Nuovo server
         </button>
-        <button className={`ghost mx-3 ${page === "import" && !current ? "bg-raised text-ink" : ""}`} onClick={() => show("import")}>
-          <Icon name="down" />
-          Importa modpack
-        </button>
-        <button className={`ghost mx-3 ${page === "remote" && !current ? "bg-raised text-ink" : ""}`} onClick={() => show("remote")}>
-          <Icon name="chat" />
-          Telegram e Discord
-        </button>
+        {places.map(([value, label, icon]) => (
+          <button
+            key={value}
+            aria-current={page === value && !current ? "page" : undefined}
+            className={`ghost mx-3 ${page === value && !current ? "bg-raised text-ink" : ""}`}
+            onClick={() => show(value)}
+          >
+            <Icon name={icon} />
+            {label}
+          </button>
+        ))}
         <p className="px-4 pt-4 pb-1 text-xs font-semibold tracking-wider text-dim uppercase">I tuoi server</p>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2">
           {instances.length === 0 && <p className="px-2 text-xs text-dim">Ancora nessuno: creane uno.</p>}
@@ -97,7 +119,7 @@ export default function App() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{i.name}</span>
                 <span className="block truncate text-xs text-dim capitalize">
-                  {i.server ? `${i.server.provider} ${i.server.version}` : "processo"}
+                  {i.server ? `${i.server.provider} ${i.server.version}` : i.live ? `Dal vivo ${i.live.version}` : "processo"}
                 </span>
               </span>
             </button>
@@ -131,6 +153,18 @@ export default function App() {
             <Suspense fallback={null}>
               {current ? (
                 <Server key={current.id} instance={current} onChanged={refresh} />
+              ) : page === "map" ? (
+                <Column>
+                  <Generator instances={instances} onBuilt={open} />
+                </Column>
+              ) : page === "worlds" ? (
+                <Column>
+                  <Worlds instances={instances} />
+                </Column>
+              ) : page === "activity" ? (
+                <Column>
+                  <Activity />
+                </Column>
               ) : page === "remote" ? (
                 <Remote />
               ) : page === "import" ? (

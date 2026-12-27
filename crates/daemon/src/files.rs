@@ -19,7 +19,15 @@ const EXTENSIONS: &[&str] = &["properties", "yml", "yaml", "json", "toml", "conf
 /// Folders that hold configuration; the others hold worlds, code and caches.
 const FOLDERS: &[&str] = &["config", "plugins", "defaultconfigs"];
 /// Cairn's own bookkeeping.
-const OWN: &[&str] = &["share.json", "crossplay.json", "helper.json", "tuning.json", "last-exit.json"];
+const OWN: &[&str] = &[
+    "share.json",
+    "crossplay.json",
+    "helper.json",
+    "tuning.json",
+    "last-exit.json",
+    crate::properties::FILE,
+    crate::live::FILE,
+];
 
 /// Symbolic links are never followed: they could lead anywhere.
 fn walk(folder: &Path, prefix: &str, depth: u32, found: &mut Vec<(String, u64)>) {

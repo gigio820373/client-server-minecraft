@@ -6,13 +6,26 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The one Arnis uses, so that the stand-in stops the way it does.
+ctrlc = { version = "3.4", features = ["termination"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [[bin]]
 name = "fakeserver"
 path = "src/main.rs"
 
+[[bin]]
+name = "fakearnis"
+path = "src/fakearnis.rs"
+
 [dev-dependencies]
+aes-gcm = "0.10"
+fastnbt = "2.6"
+flate2.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 cairn-client = { path = "../client" }
 rusqlite.workspace = true
 tokio.workspace = true

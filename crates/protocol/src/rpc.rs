@@ -143,6 +143,9 @@ pub struct InstanceView {
     pub state: InstanceState,
     pub pid: Option<u32>,
     pub exit_code: Option<i32>,
+    /// Present for a Live One World.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -204,12 +207,94 @@ pub enum JobState {
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     pub job_id: u64,
+    /// What it is about, in the user's words.
+    #[serde(default)]
+    pub title: String,
+    /// Seconds since 1970.
+    #[serde(default)]
+    pub started_at: u64,
+    #[serde(default)]
+    pub ended_at: Option<u64>,
+    #[serde(default)]
+    pub can_cancel: bool,
     pub state: JobState,
     pub stage: String,
     pub done: u64,
     pub total: Option<u64>,
     pub result: Option<Value>,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ItemParams {
+    pub id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldMapParams {
+    pub world_id: String,
+    /// One area of a One World project; the whole world when absent.
+    #[serde(default)]
+    pub area: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldParams {
+    pub world_id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldNameParams {
+    pub world_id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldImportParams {
+    /// A folder or a .zip on this computer.
+    pub source: String,
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldExportParams {
+    pub world_id: String,
+    /// An existing folder; the user's Downloads when absent.
+    #[serde(default)]
+    pub folder: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldAttachParams {
+    pub world_id: String,
+    pub instance_id: String,
+    /// Go on although the two versions cannot be compared.
+    #[serde(default)]
+    pub unknown_version: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldFreshParams {
+    pub instance_id: String,
+    /// Empty for a random one.
+    #[serde(default)]
+    pub seed: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldFromBackupParams {
+    pub instance_id: String,
+    pub backup_id: String,
+    pub name: String,
 }
 
 /// A partially composed stack. Everything is optional: the Composer asks after
@@ -462,4 +547,11 @@ pub struct ResolveDriftParams {
     pub key: String,
     /// Adopt the value found instead of putting Cairn's back.
     pub keep: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PropertyParams {
+    pub instance_id: String,
+    pub key: String,
 }

@@ -174,7 +174,7 @@ impl Manager {
     }
 
     pub fn create_server_job(self: &Arc<Self>, params: CreateServerParams) -> u64 {
-        let job = self.jobs.add();
+        let job = self.jobs.add(&format!("Nuovo server: {}", params.name.trim()));
         let manager = self.clone();
         let task = tokio::spawn(async move {
             match manager.create_server(job, params).await {
@@ -187,10 +187,13 @@ impl Manager {
     }
 
     pub fn cancel_job(&self, job: u64) -> Result<()> {
-        let handle = self.jobs.abort_handle(job).context("this job cannot be cancelled")?;
-        // Mark first: a job that already finished keeps its outcome.
-        self.finish(job, JobState::Cancelled, None, None);
-        handle.abort();
+        let (changed, handle) = self.jobs.cancel(job)?;
+        if let Some(job) = changed {
+            self.publish("job.progress", json!(job));
+        }
+        if let Some(handle) = handle {
+            handle.abort();
+        }
         Ok(())
     }
 
@@ -231,7 +234,7 @@ impl Manager {
             bail!("il Java scelto per questo server non c'è più: {}", spec.program);
         };
         let native = cairn_java::arch_name(self.platform.host_info()?.arch);
-        let job = self.jobs.add();
+        let job = self.jobs.add("Java");
         let runtime = match self.runtime_for(job, known.major, known.arch != native).await {
             Ok(runtime) => runtime,
             Err(e) => {
@@ -392,6 +395,8 @@ impl Manager {
             args,
             cwd: home.to_owned(),
             env_remove: vec!["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"],
+            env: Vec::new(),
+            interruptible: false,
         })?;
         let io = process.take_io().context("installer has no output")?;
         let drain = |mut source: Box<dyn AsyncRead + Unpin + Send>, mut log: tokio::fs::File| {

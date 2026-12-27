@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.6.1"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.89"
 publish = false
@@ -21,6 +21,7 @@ cairn-client = { path = "crates/client" }
 cairn-network = { path = "crates/network" }
 cairn-modpack = { path = "crates/modpack" }
 cairn-java = { path = "crates/java" }
+cairn-world = { path = "crates/world" }
 cairn-providers = { path = "crates/providers" }
 cairn-adaptive-tuner = { path = "crates/adaptive-tuner" }
 

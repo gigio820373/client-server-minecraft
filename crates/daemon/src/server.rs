@@ -192,6 +192,11 @@ fn app<T: serde::Serialize>(result: Result<T>) -> Result<Value, RpcError> {
     serde_json::to_value(value).map_err(|e| RpcError::new(APP_ERROR, e.to_string()))
 }
 
+/// The answer of everything that goes on after the call returns.
+fn job(started: Result<u64>) -> Result<Value, RpcError> {
+    app(started.map(|id| json!({ "jobId": id })))
+}
+
 async fn dispatch(
     manager: &Arc<Manager>,
     request: Request,
@@ -256,12 +261,43 @@ async fn dispatch(
             let params: CrossplayParams = parse(params)?;
             app(manager.set_helper(&params.instance_id, params.enabled).await)
         }
-        "world.fromMap" => {
-            let id = params["instanceId"].as_str().unwrap_or_default().to_owned();
-            app(serde_json::from_value(params.clone())
-                .map_err(anyhow::Error::from)
-                .and_then(|request| manager.arnis_job(&id, request))
-                .map(|job| serde_json::json!({ "jobId": job })))
+        // The same thing: the older name is what the Mac app calls.
+        "world.fromMap" | "map.generate" => job(manager.map_job(parse(params)?).await),
+        "map.options" => app(Ok(manager.map_options())),
+        "map.check" => app(manager.map_check(&parse(params)?)),
+        "map.tile" => app(manager.map_tile(parse(params)?).await),
+        "map.search" => app(manager.map_search(params["words"].as_str().unwrap_or_default()).await),
+        "map.relief" => app(manager.map_relief(parse(params["area"].clone())?).await),
+        "map.setToken" => app(manager.set_mapillary_token(&parse::<KeyParams>(params)?.key)),
+        "map.drawings" => app(Ok(manager.map_drawings())),
+        "map.save" => app(manager.map_save(parse(params)?)),
+        "map.delete" => app(manager.map_delete(&parse::<ItemParams>(params)?.id)),
+        "map.saveProfile" => app(manager.map_save_profile(parse(params)?)),
+        "map.deleteProfile" => app(manager.map_delete_profile(&parse::<ItemParams>(params)?.id)),
+        "live.create" => job(manager.live_create(parse(params)?).await),
+        "world.map" => {
+            let p: WorldMapParams = parse(params)?;
+            app(manager.world_map(&p.world_id, p.area).await)
+        }
+        "world.list" => app(manager.worlds().await),
+        "world.import" => job(manager.world_import(parse(params)?)),
+        "world.export" => job(manager.world_export(parse(params)?).await),
+        "world.duplicate" => job(manager.world_duplicate(parse(params)?).await),
+        "world.fromBackup" => job(manager.world_from_backup(parse(params)?).await),
+        "world.attach" => job(manager.world_attach(parse(params)?).await),
+        "world.detach" => job(manager.world_detach(&parse::<WorldParams>(params)?.world_id).await),
+        "world.fresh" => job(manager.world_fresh(parse(params)?).await),
+        "world.open" => app(manager.world_open(&parse::<WorldParams>(params)?.world_id)),
+        "world.check" => job(manager.world_check(&parse::<WorldParams>(params)?.world_id).await),
+        "world.rename" => {
+            let p: WorldNameParams = parse(params)?;
+            app(manager.world_rename(&p.world_id, &p.name))
+        }
+        "world.trash" => app(manager.world_trash(&parse::<WorldParams>(params)?.world_id, true).await),
+        "world.untrash" => app(manager.world_trash(&parse::<WorldParams>(params)?.world_id, false).await),
+        "world.purge" => {
+            let p: WorldNameParams = parse(params)?;
+            app(manager.world_purge(&p.world_id, &p.name).await)
         }
         "link.get" => app(manager.link_status().await),
         "link.set" => app(manager.link_set(params["enabled"] == true).await),
@@ -283,6 +319,28 @@ async fn dispatch(
         }
         "storage.get" => app(manager.storage()),
         "storage.clean" => app(manager.storage_clean().await),
+        "properties.get" => app(manager.properties(&parse::<IdParams>(params)?.instance_id).await),
+        "properties.set" => app(manager.set_properties(parse(params)?).await),
+        "properties.forget" => {
+            let p: PropertyParams = parse(params)?;
+            app(manager.forget_property(&p.instance_id, &p.key).await)
+        }
+        "admin.status" => app(manager.admin_status(&parse::<IdParams>(params)?.instance_id).await),
+        "admin.install" => {
+            let p: CrossplayParams = parse(params)?;
+            app(manager.admin_install(&p.instance_id, p.enabled).await)
+        }
+        "admin.link" => app(manager.admin_set_link(parse(params)?)),
+        "admin.revoke" => app(manager.admin_revoke(&parse::<IdParams>(params)?.instance_id)),
+        "admin.call" => app(manager.admin_call(parse(params)?).await),
+        "admin.run" => job(manager.admin_run(parse(params)?).await),
+        "admin.paste" => job(manager.admin_paste(parse(params)?).await),
+        "admin.log" => app(manager.admin_log(&parse::<IdParams>(params)?.instance_id)),
+        "access.check" => app(manager.access(&parse::<IdParams>(params)?.instance_id)),
+        "properties.setLive" => {
+            let p: CrossplayParams = parse(params)?;
+            app(manager.set_management(&p.instance_id, p.enabled).await)
+        }
         "files.list" => app(manager.files_list(&parse::<IdParams>(params)?.instance_id)),
         "files.read" => {
             let p: FileParams = parse(params)?;
@@ -345,6 +403,7 @@ async fn dispatch(
             let p: BackupParams = parse(params)?;
             app(manager.restore_job(&p.instance_id, &p.backup_id).await.map(|job| json!({ "jobId": job })))
         }
+        "backup.verify" => job(manager.backup_verify(parse(params)?).await),
         "backup.delete" => {
             let p: BackupParams = parse(params)?;
             app(manager.delete_backup(&p.instance_id, &p.backup_id).await)
@@ -365,6 +424,7 @@ async fn dispatch(
         }
         "java.list" => app(manager.java_list()),
         "java.import" => app(manager.java_import(&parse::<JavaImportParams>(params)?.path).await),
+        "job.list" => app(Ok(manager.jobs.list())),
         "job.get" => app(manager.jobs.get(parse::<JobParams>(params)?.job_id)),
         "job.cancel" => app(manager.cancel_job(parse::<JobParams>(params)?.job_id)),
         "events.subscribe" => {

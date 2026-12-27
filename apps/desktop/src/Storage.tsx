@@ -3,6 +3,7 @@ import { rpc } from "./api";
 
 interface Usage {
   serversBytes: number;
+  worldsBytes: number;
   backupsBytes: number;
   javaBytes: number;
   unusedJavaBytes: number;
@@ -39,7 +40,8 @@ export default function Storage() {
       </button>
       {usage && (
         <>
-          <p>Server e mondi: {mb(usage.serversBytes)}</p>
+          <p>Server e mondi in uso: {mb(usage.serversBytes)}</p>
+          <p>Mondi messi da parte: {mb(usage.worldsBytes)}</p>
           <p>Backup: {mb(usage.backupsBytes)}</p>
           <p>Java: {mb(usage.javaBytes)}</p>
           <p>File scaricati: {mb(usage.downloadsBytes)}</p>

@@ -50,6 +50,11 @@ pub struct Manager {
     pub(crate) drafts: Mutex<std::collections::BTreeMap<u64, Arc<crate::packs::Draft>>>,
     /// One Java install at a time: two servers may need the same runtime.
     pub(crate) java_install: tokio::sync::Mutex<()>,
+    /// Open connections to the CairnAdmin plugin, by server.
+    pub(crate) admin: Mutex<HashMap<String, Arc<crate::admin::Client>>>,
+    pub(crate) map: crate::map_services::MapServices,
+    /// One map at a time.
+    pub(crate) arnis_turn: tokio::sync::Mutex<()>,
     /// Serialises start/delete/refresh so run files never change under them.
     pub(crate) transition: tokio::sync::Mutex<HashMap<String, Watch>>,
     /// Instances being backed up (false) or restored (true).
@@ -114,6 +119,9 @@ impl Manager {
             link: Default::default(),
             playit: Default::default(),
             java_install: Default::default(),
+            arnis_turn: Default::default(),
+            admin: Default::default(),
+            map: crate::map_services::MapServices::new()?,
             busy: Default::default(),
             probe: Default::default(),
             metrics: Default::default(),
@@ -223,7 +231,7 @@ impl Manager {
         let spec = self.spec(id)?;
         let _guard = self.transition.lock().await;
         let (state, pid, exit_code) = self.state_of(id).await;
-        Ok(InstanceView { spec, state, pid, exit_code })
+        Ok(InstanceView { live: self.live_view(id), spec, state, pid, exit_code })
     }
 
     pub async fn list(&self) -> Result<Vec<InstanceView>> {
@@ -232,7 +240,7 @@ impl Manager {
         let mut views = Vec::with_capacity(specs.len());
         for spec in specs {
             let (state, pid, exit_code) = self.state_of(&spec.id).await;
-            views.push(InstanceView { spec, state, pid, exit_code });
+            views.push(InstanceView { live: self.live_view(&spec.id), spec, state, pid, exit_code });
         }
         Ok(views)
     }
@@ -240,11 +248,14 @@ impl Manager {
     pub async fn start(&self, id: &str) -> Result<InstanceView> {
         // Before the lock: a download must not hold up the other servers.
         self.restore_java(id).await?;
+        self.restore_live(id).await?;
         let mut watched = self.transition.lock().await;
         let mut spec = self.spec(id)?;
         ensure!(self.ask(id, Action::Status).await.is_none(), "instance is already running");
         self.ensure_not_restoring(id)?;
         self.recover_restore(id)?;
+        self.finish_moves_of(id)?;
+        self.prepare_properties(&spec)?;
         if let Some(server) = &spec.server {
             crate::guard::ensure_safe_to_expose(&self.home(id), server.lan)?;
             let address = if server.lan { "0.0.0.0" } else { "127.0.0.1" };
@@ -253,8 +264,10 @@ impl Manager {
                 .with_context(|| format!("port {} is already in use", server.port))?;
             spec = self.apply_tuning(spec)?;
             self.prepare_bridge(&spec)?;
+            self.prepare_admin(id)?;
             self.add_crossplay_args(&mut spec)?;
             self.add_helper_args(&mut spec);
+            self.remember_properties(id)?;
         }
         let files = self.files(id);
         self.reap(&files)?;
@@ -271,6 +284,7 @@ impl Manager {
             cwd: spec.cwd.clone().map_or_else(|| files.home.clone(), PathBuf::from),
             stop_command: spec.stop_command.clone(),
             stop_timeout_secs: spec.stop_timeout_secs,
+            env: self.live_env(id)?,
             failure_markers: spec
                 .server
                 .iter()
@@ -304,7 +318,7 @@ impl Manager {
             sleep(Duration::from_millis(30)).await;
         };
         watched.insert(id.to_owned(), Watch { state: InstanceState::Stopped, log_offset: 0 });
-        Ok(InstanceView { spec, state, pid, exit_code })
+        Ok(InstanceView { live: self.live_view(id), spec, state, pid, exit_code })
     }
 
     async fn send(&self, id: &str, action: Action) -> Result<()> {
@@ -426,6 +440,8 @@ impl Manager {
 
     /// A half-restored server is worse than a slow exit.
     pub async fn finish_copies(&self) {
+        // A map can take hours, and what it did is kept for another time.
+        self.jobs.cancel_all_asking();
         let deadline = Instant::now() + Duration::from_secs(10 * 60);
         while !self.busy.lock().unwrap().is_empty() && Instant::now() < deadline {
             sleep(Duration::from_millis(200)).await;

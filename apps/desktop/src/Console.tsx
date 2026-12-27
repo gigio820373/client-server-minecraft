@@ -11,6 +11,17 @@ export interface Row {
 /** What Cairn's own measurements print: hidden unless asked for. */
 const TECHNICAL = /System chat: (The game is running normally|Target tick rate|Percentiles)|Average time per tick/;
 
+const LEVELS = {
+  all: ["Tutto", /^/],
+  warnings: ["Avvisi ed errori", /(WARN|ERROR|FATAL)\]|Exception|^\s+at /],
+  errors: ["Solo errori", /(ERROR|FATAL)\]|Exception|^\s+at /],
+  chat: ["Chat e ingressi", /INFO\]: (<|\[Not Secure\] <|\S+ (joined|left) the game)/],
+} as const;
+
+/** Beginnings of commands every version knows, offered while typing. */
+const COMMANDS =
+  "advancement ban ban-ip banlist clear clone damage datapack deop difficulty effect enchant execute experience fill forceload function gamemode gamerule give help kick kill list locate loot me msg op pardon particle place playsound reload save-all save-off save-on say schedule scoreboard seed setblock setidletimeout setworldspawn spawnpoint spreadplayers stop summon tag team teleport tellraw time title tp weather whitelist worldborder".split(" ");
+
 /** Things people ask a server often, without having to remember the words. */
 const QUICK = [
   ["Chi c'è", "list"],
@@ -30,6 +41,14 @@ function linked(line: string) {
       part
     ),
   );
+}
+
+function save(text: string) {
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  anchor.download = `console ${new Date().toISOString().slice(0, 16).replace(":", ".")}.txt`;
+  anchor.click();
+  URL.revokeObjectURL(anchor.href);
 }
 
 function colour(line: string) {
@@ -56,6 +75,7 @@ export default function Console({
   const [command, setCommand] = useState("");
   const [search, setSearch] = useState("");
   const [technical, setTechnical] = useState(false);
+  const [level, setLevel] = useState<"all" | "warnings" | "errors" | "chat">("all");
   const [following, setFollowing] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const history = useRef<string[]>([]);
@@ -63,12 +83,12 @@ export default function Console({
 
   const wanted = search.trim().toLowerCase();
   const shown = lines.filter(
-    ({ text }) => (technical || !TECHNICAL.test(text)) && (!wanted || text.toLowerCase().includes(wanted)),
+    ({ text }) => (technical || !TECHNICAL.test(text)) && LEVELS[level][1].test(text) && (!wanted || text.toLowerCase().includes(wanted)),
   );
 
   useEffect(() => {
     if (following && box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [lines, technical, search, following]);
+  }, [lines, technical, level, search, following]);
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -105,7 +125,18 @@ export default function Console({
           <input type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} />
           Messaggi tecnici
         </label>
+        <select className="field py-1! text-xs" aria-label="Quali righe" value={level} onChange={(e) => setLevel(e.target.value as typeof level)}>
+          {Object.entries(LEVELS).map(([key, [label]]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
         <span className="flex-1" />
+        <button className="ghost text-xs" disabled={!shown.length} onClick={() => save(shown.map((row) => row.text).join("\n"))}>
+          <Icon name="down" size={14} />
+          Esporta
+        </button>
         <button className="ghost text-xs" disabled={!shown.length} onClick={() => void navigator.clipboard.writeText(shown.map((row) => row.text).join("\n"))}>
           <Icon name="copy" size={14} />
           Copia
@@ -152,7 +183,12 @@ export default function Console({
           disabled={!running}
           onChange={(e) => setCommand(e.target.value)}
           onKeyDown={recall}
+          list="commands"
+          autoComplete="off"
         />
+        <datalist id="commands">
+          {command.length > 0 && !command.includes(" ") && COMMANDS.map((c) => <option key={c} value={c} />)}
+        </datalist>
         <button className="button" disabled={!running || !command.trim()}>
           Invia
         </button>

@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::{io, path::Path};
 
 /// Key of a `.properties` line, with its value. Comments have none.
-fn entry(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn entry(line: &str) -> Option<(&str, &str)> {
     let line = line.trim_start();
     if line.is_empty() || line.starts_with(['#', '!']) {
         return None;
@@ -37,6 +37,93 @@ pub(crate) fn set_value(properties: &str, key: &str, new: &str) -> String {
     out
 }
 
+/// Java's escapes, which older servers use for every letter outside ASCII.
+pub(crate) fn unescape(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut units: Vec<u16> = Vec::new();
+    let mut letters = raw.chars();
+    while let Some(letter) = letters.next() {
+        let mut plain = letter;
+        if letter == '\\' {
+            plain = match letters.next() {
+                Some('u') => {
+                    let digits: String = letters.by_ref().take(4).collect();
+                    // Letters outside the basic plane come as two escapes in a row.
+                    if let Ok(unit) = u16::from_str_radix(&digits, 16) {
+                        units.push(unit);
+                    }
+                    continue;
+                }
+                Some('n') => '\n',
+                Some('r') => '\r',
+                Some('t') => '\t',
+                Some('f') => '\u{c}',
+                Some(other) => other,
+                None => break,
+            };
+        }
+        out.push_str(&String::from_utf16_lossy(&units));
+        units.clear();
+        out.push(plain);
+    }
+    out.push_str(&String::from_utf16_lossy(&units));
+    out
+}
+
+/// A value that every version reads back as written, whatever encoding it
+/// expects the file to have.
+pub(crate) fn escape(plain: &str) -> String {
+    let mut out = String::with_capacity(plain.len());
+    for (i, letter) in plain.chars().enumerate() {
+        match letter {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ' ' if i == 0 => out.push_str("\\ "),
+            ' '..='~' => out.push(letter),
+            other => {
+                for unit in other.encode_utf16(&mut [0; 2]) {
+                    out.push_str(&format!("\\u{unit:04X}"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Replaces the file whole or not at all.
+pub(crate) fn write(home: &Path, properties: &str) -> Result<()> {
+    let path = home.join("server.properties");
+    let temporary = home.join(format!(".cairn-{}", crate::instances::random_hex(6)?));
+    std::fs::write(&temporary, properties)?;
+    std::fs::rename(&temporary, &path).inspect_err(|_| drop(std::fs::remove_file(&temporary)))?;
+    Ok(())
+}
+
+/// Changes a key where it is, keeping comments and order; adds it at the end
+/// if missing. `new` is already escaped. Repeated lines, which Java would
+/// ignore anyway, go.
+pub(crate) fn replace_value(properties: &str, key: &str, new: &str) -> String {
+    let last = properties.lines().filter(|l| entry(l).is_some_and(|(k, _)| k == key)).count();
+    let (mut out, mut seen) = (String::with_capacity(properties.len() + 32), 0);
+    for line in properties.lines() {
+        if entry(line).is_some_and(|(k, _)| k == key) {
+            seen += 1;
+            if seen == last {
+                out.push_str(&format!("{key}={new}\n"));
+            }
+        } else {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    if last == 0 {
+        out.push_str(&format!("{key}={new}\n"));
+    }
+    out
+}
+
 /// `None` when the server has not written the file yet.
 pub(crate) fn read(home: &Path) -> Result<Option<String>> {
     match std::fs::read(home.join("server.properties")) {
@@ -56,8 +143,14 @@ pub(crate) fn read_for_edit(home: &Path) -> Result<Option<String>> {
 }
 
 /// Whether anyone can join under any name.
-fn is_offline(properties: &str) -> bool {
+pub(crate) fn is_offline(properties: &str) -> bool {
     value(properties, "online-mode").is_some_and(|v| !v.eq_ignore_ascii_case("true"))
+}
+
+/// Whether the playit plugin is installed: it brings the whole Internet to a
+/// server that only listens on this computer.
+pub(crate) fn has_tunnel(home: &Path) -> bool {
+    home.join("plugins").join(cairn_providers::PLAYIT_FILE).is_file()
 }
 
 /// An offline server is only ever reachable from this computer. `lan` is what
@@ -65,12 +158,21 @@ fn is_offline(properties: &str) -> bool {
 pub(crate) fn ensure_safe_to_expose(home: &Path, lan: bool) -> Result<()> {
     let Some(properties) = read(home)? else { return Ok(()) };
     let ip = value(&properties, "server-ip").unwrap_or_default();
-    let exposed = lan || !matches!(ip, "127.0.0.1" | "localhost" | "::1");
+    let tunnel = has_tunnel(home);
+    let exposed = lan || tunnel || !matches!(ip, "127.0.0.1" | "localhost" | "::1");
+    ensure!(
+        !(tunnel && is_offline(&properties)),
+        "questo server ha online-mode=false e il plugin playit lo apre a Internet: chiunque potrebbe entrare con \
+         qualsiasi nome. Spegni prima playit dalla scheda Amici, oppure rimetti gli account veri"
+    );
     ensure!(
         !(exposed && is_offline(&properties)),
         "this server has online-mode=false, so anyone could join under any name: \
          it can only listen on this computer. Set online-mode=true in server.properties to share it"
     );
+    if let Some(why) = crate::access::believes_anyone(home).filter(|_| exposed) {
+        bail!("{why}: chi arriva senza passare dal proxy può fingersi chiunque, quindi il server può ascoltare solo su questo computer");
+    }
     Ok(())
 }
 
@@ -217,6 +319,26 @@ mod tests {
         for online in ["", "online-mode=true", "#online-mode=false", "online-mode=false\nonline-mode=True"] {
             assert!(!is_offline(online), "{online}");
         }
+    }
+
+    #[test]
+    fn a_change_keeps_comments_and_order() {
+        let file = "# mio\nmotd=a\npvp=true\n\nmotd = b\nx=1\n";
+        assert_eq!(replace_value(file, "motd", "c"), "# mio\npvp=true\n\nmotd=c\nx=1\n");
+        assert_eq!(replace_value(file, "nuovo", "1"), format!("{file}nuovo=1\n"));
+        assert_eq!(replace_value("", "a", "b"), "a=b\n");
+    }
+
+    #[test]
+    fn values_survive_javas_escapes() {
+        for plain in ["città", " spazio", "C:\\mondi", "a\nb", "🏰 castello", "§aCiao = #1"] {
+            let raw = escape(plain);
+            assert!(raw.is_ascii(), "{raw}");
+            assert_eq!(unescape(&raw), plain);
+            let file = set_value("motd=x\n", "motd", &raw);
+            assert_eq!(unescape(value(&file, "motd").unwrap()), plain, "{file}");
+        }
+        assert_eq!(unescape("citt\\u00E0"), "città");
     }
 
     #[test]

@@ -1,7 +1,10 @@
 //! `cairnd`: headless engine. Owns the database and the instance lifecycle;
 //! the game processes belong to their shims.
 
+mod access;
+mod admin;
 mod arnis;
+mod arnis_options;
 mod bots;
 mod crossplay;
 mod data;
@@ -12,9 +15,14 @@ mod helper;
 mod instances;
 mod jobs;
 mod link;
+mod live;
+mod management;
+mod map_services;
+mod maps;
 mod metrics;
 mod packs;
 mod playit;
+mod properties;
 mod remote;
 mod server;
 mod servers;
@@ -22,6 +30,7 @@ mod share;
 mod snapshots;
 mod storage;
 mod tuning;
+mod worlds;
 
 use anyhow::{Context, Result};
 use cairn_protocol::rpc::{ENDPOINT_NAME, TOKEN_FILE};
@@ -55,6 +64,9 @@ async fn main() -> Result<()> {
         }
     };
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
+    manager.recover_worlds();
+    manager.discard_old_map_work();
+    manager.prune_map_cache();
     manager.refresh().await;
     manager.remote_start();
     manager.link_start().await;

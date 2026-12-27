@@ -37,7 +37,7 @@ export function explain(error: unknown): string {
     if (pattern.test(text)) return text.replace(pattern, italian).trim();
   }
   if (OFFLINE.test(text)) return "Non riesco a scaricare: controlla la connessione a Internet e riprova.";
-  return text;
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 const STAGES: Record<string, string> = {
