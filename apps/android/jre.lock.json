@@ -42,9 +42,9 @@
         "sha256": "20be10d39b67e50366e172d11e7f3895fa2a71b5a86139713a101fa1d3b8d015"
       },
       "openjdk-25": {
-        "version": "25.0.5.1",
-        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1_aarch64.deb",
-        "sha256": "cd22260ea1797be2b776854f59ad70402298172cf948a17452c2ce098362224b"
+        "version": "25.0.5.1-1",
+        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1-1_aarch64.deb",
+        "sha256": "801b1c9d14c78b52ad62448dce91f3df16351604ef7701a1246e60520bfe2934"
       },
       "zlib": {
         "version": "1.4",
@@ -94,9 +94,9 @@
         "sha256": "593024d2e71248c10a9a26a6f5f9d053257d62ea751ff862e0356db30a63e2ba"
       },
       "openjdk-25": {
-        "version": "25.0.5.1",
-        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1_arm.deb",
-        "sha256": "687bda5c7a6df43299beab9dc45a15eaa9f9534a06e57c1d21237ad3aecf8f8f"
+        "version": "25.0.5.1-1",
+        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1-1_arm.deb",
+        "sha256": "c4675622654642a3cc52955bc9ee0bfba509729dc0dfb5302209b6712e4d11d3"
       },
       "zlib": {
         "version": "1.4",
@@ -146,9 +146,9 @@
         "sha256": "bfc8c267668667787c7b1397bc57473cf25370c104ef5519527df83f6cf21d1b"
       },
       "openjdk-25": {
-        "version": "25.0.5.1",
-        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1_x86_64.deb",
-        "sha256": "cf506b9e4548e6e81151f9537985aa2c037000fecdbf31980959da529d6460b0"
+        "version": "25.0.5.1-1",
+        "file": "pool/main/o/openjdk-25/openjdk-25_25.0.5.1-1_x86_64.deb",
+        "sha256": "5b06492042713ebf8da6919662a2fc4fccad524b6faa18016d4d24f766984ca8"
       },
       "zlib": {
         "version": "1.4",
