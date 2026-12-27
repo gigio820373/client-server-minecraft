@@ -214,7 +214,7 @@ impl MapRequest {
         ensure!(self.shapes.is_empty(), "un progetto One World usa solo zone rettangolari");
         ensure!(self.number("flood-level", 0.0) == 0.0, "l'allagamento non si può usare dal vivo");
         ensure!(!self.on("mapillary-facades"), "le facciate da fotografie non si possono usare dal vivo");
-        let mut args = arguments(&self.settings, Some(known))?;
+        let mut args = crate::arnis_options::live_arguments(&self.settings, known)?;
         let middle = self.area.map(|[south, west, north, east]| [(south + north) / 2.0, (west + east) / 2.0]);
         match self.spawn.or(middle) {
             Some([lat, lon]) => {

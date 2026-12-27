@@ -14,7 +14,9 @@ Gli stessi sorgenti danno lo stesso JAR, byte per byte. Dopo una modifica va sal
 
 | Server | Stato |
 |---|---|
-| Paper e Purpur da 1.21.4 | previsti. **Non ancora provati con un server vero** |
+| Paper 1.21.4, 1.21.11 e 26.3 | **provati con server veri** (27 dicembre 2026, `real_admin`) |
+| Purpur 1.21.11 | **provato con un server vero** |
+| Altre versioni di Paper e Purpur da 1.21.4 | previste, non provate |
 | Spigot | non dichiarato: mancano alcune API di Paper |
 | Folia | rifiutato: divide il mondo fra più thread |
 | Vanilla, Fabric, Quilt, Forge, NeoForge | nessun plugin: restano console e protocollo di gestione di Minecraft |
