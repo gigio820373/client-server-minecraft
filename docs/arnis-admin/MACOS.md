@@ -19,8 +19,9 @@ L'app ha le stesse schermate nuove di Windows: generatore, mondi, impostazioni, 
 | Nomi dei metodi e delle operazioni, confrontati con motore e plugin | tutti esistenti |
 | Campi e tipi dei modelli nuovi, confrontati con risposte vere del motore | 0 differenze |
 | Lettura completa di un revisore indipendente | nessun errore di compilazione certo; 12 difetti d'uso e i punti dubbi per il compilatore corretti |
-| Compilazione, avvio, schermate, DMG | **mai eseguiti**: serve un Mac |
+| Compilazione, test del motore, DMG e firma locale, su macOS 26 di GitHub | superati |
+| App aperta e schermate guardate | **mai**: serve un Mac |
 
-Il workflow `mac` compila e controlla il DMG, ma parte solo con un push verso un repository autorizzato.
+Il workflow `mac` compila e controlla il DMG a ogni push. Su un repository pubblico il DMG non resta scaricabile.
 
 Arnis per Mac è un programma universale, verificato con la sua impronta. Non è mai stato avviato da Cairn su un Mac.

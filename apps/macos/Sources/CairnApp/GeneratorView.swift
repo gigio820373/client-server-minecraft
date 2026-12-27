@@ -495,7 +495,7 @@ private struct LiveWorldCard: View {
     var body: some View {
         DisclosureGroup("Gioca dal vivo: il mondo nasce mentre cammini") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Arnis avvia un server Vanilla e costruisce il terreno attorno ai giocatori, dal punto scelto sulla mappa e con le opzioni qui sopra. Con questo server il plugin CairnAdmin e gli aiutanti non funzionano.")
+                Text("Arnis avvia un server Vanilla e costruisce il terreno attorno ai giocatori, dal punto scelto sulla mappa e con le opzioni qui sopra, tranne alcune avanzate: se ne hai scelta una, te lo dice. Con questo server il plugin CairnAdmin e gli aiutanti non funzionano.")
                     .font(.caption).foregroundStyle(.secondary)
                 TextField("Nome del server", text: $name).textFieldStyle(.roundedBorder)
                 Picker("Mondo", selection: $project) {
