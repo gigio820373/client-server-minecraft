@@ -147,13 +147,15 @@ struct GeneratorView: View {
         .navigationSubtitle("")
         .task { await load() }
         .task(id: fingerprint) { await estimate() }
+        // Consent is for this size, not for the next one.
+        .onChange(of: check?.blocks) { accepted = false }
     }
 
     private var place: some View {
         Card(title: "Scegli il posto") {
             if !saved.isEmpty {
                 HStack {
-                    Picker("Zone salvate", selection: $opened) {
+                    Picker("Zone salvate", selection: Binding<String>(get: { opened }, set: { opened = $0; restore($0) })) {
                         Text("Scegli…").tag("")
                         ForEach(saved) { Text($0.name).tag($0.id) }
                     }
@@ -165,9 +167,9 @@ struct GeneratorView: View {
                                 await load()
                             }
                         }
+                        .disabled(work.running)
                     }
                 }
-                .onChange(of: opened) { restore() }
             }
             MapPicker(drawing: $drawing, built: current?.areas?.map(\.area) ?? [], shapes: !project && growing.isEmpty)
             if advanced && drawing.shape == nil { coordinates }
@@ -188,7 +190,7 @@ struct GeneratorView: View {
     private var coordinates: some View {
         HStack {
             ForEach(Array(["Sud", "Ovest", "Nord", "Est"].enumerated()), id: \.offset) { index, label in
-                TextField(label, value: Binding(
+                TextField(label, value: Binding<Double>(
                     get: { drawing.area?[index] ?? 0 },
                     set: { value in
                         var area = drawing.area ?? [0, 0, 0, 0]
@@ -218,6 +220,7 @@ struct GeneratorView: View {
                                         await load()
                                     }
                                 }
+                                .disabled(work.running)
                             }
                         }
                 }
@@ -358,9 +361,12 @@ struct GeneratorView: View {
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
         do {
-            check = try await Daemon.call("map.check", request)
+            let next: MapCheck = try await Daemon.call("map.check", request)
+            guard !Task.isCancelled else { return }
+            check = next
             problem = ""
         } catch {
+            guard !Task.isCancelled else { return }
             check = nil
             problem = error.localizedDescription
         }
@@ -380,17 +386,15 @@ struct GeneratorView: View {
             work.message = parts.joined(separator: " ")
             if let problem = done.problem { work.problem = "Il mondo è pronto, ma: \(problem)" }
             await load()
-        }
-        // The engine asks before touching land that already exists.
-        Task {
-            while work.running { try? await Task.sleep(for: .milliseconds(200)) }
+        } failed: {
+            // The engine asks before touching land that already exists.
             if work.problem.contains("chunk già esistenti") { asked = sent }
         }
     }
 
     private func saveDrawing() {
         // Another name is another zone: the one opened before stays as it was.
-        let same = saved.first { $0.id == opened }?.name == name
+        let same = saved.first(where: { $0.id == opened })?.name == name.trimmingCharacters(in: .whitespaces)
         let params: [String: Any] = ["id": same ? opened : "", "name": name, "request": request]
         work.act("Zona salvata.") {
             let done: Saved = try await Daemon.call("map.save", params)
@@ -399,8 +403,8 @@ struct GeneratorView: View {
         }
     }
 
-    private func restore() {
-        guard let item = saved.first(where: { $0.id == opened }), item.name != name || check == nil else { return }
+    private func restore(_ id: String) {
+        guard let item = saved.first(where: { $0.id == id }) else { return }
         name = item.name
         drawing = Drawing(area: item.request.area, shape: item.request.shapes?.first, spawn: item.request.spawn)
         values = item.request.settings
@@ -436,9 +440,10 @@ private struct SettingRow: View {
             HStack {
                 Text(setting.label)
                 Spacer()
-                TextField("", value: Binding(
+                // Limits are the engine's: correcting them here would fight whoever is typing.
+                TextField("", value: Binding<Double>(
                     get: { value.number ?? 0 },
-                    set: { value = .number(limited(setting.kind.type == "int" ? $0.rounded() : $0)) }
+                    set: { value = .number(setting.kind.type == "int" ? $0.rounded() : $0) }
                 ), format: .number)
                 .frame(width: 110)
             }
@@ -450,14 +455,10 @@ private struct SettingRow: View {
         }
     }
 
-    private func limited(_ number: Double) -> Double {
-        min(max(number, setting.kind.min ?? number), setting.kind.max ?? number)
-    }
-
     private func share(_ pair: [String]) -> some View {
         let key = pair.first ?? ""
-        var shares = [String: JSONValue]()
-        if case .object(let known) = value { shares = known }
+        let shares: [String: JSONValue]
+        if case .object(let known) = value { shares = known } else { shares = [:] }
         let percent = Binding<Double>(
             get: { shares[key]?.number ?? 100 },
             set: { new in

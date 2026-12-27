@@ -51,7 +51,7 @@ enum JSONValue: Decodable, Equatable {
     var text: String {
         switch self {
         case .text(let value): return value
-        case .number(let value): return value.rounded() == value ? String(Int(value)) : String(value)
+        case .number(let value): return Int(exactly: value).map { String($0) } ?? String(value)
         default: return ""
         }
     }
@@ -68,9 +68,11 @@ final class Work {
 
     var running: Bool { job != nil || busy }
 
-    /// A job, followed to its end.
+    /// A job, followed to its end. `failed` also runs after it was cancelled: part of it may be done.
     func run<Output: Decodable>(
-        _ method: String, _ params: [String: Any], done: @escaping @MainActor (Output) async -> Void
+        _ method: String, _ params: [String: Any],
+        done: @escaping @MainActor (Output) async -> Void,
+        failed: @escaping @MainActor () async -> Void = {}
     ) {
         guard !running else { return }
         message = ""
@@ -82,6 +84,7 @@ final class Work {
                 await done(result)
             } catch {
                 problem = error.localizedDescription
+                await failed()
             }
             job = nil
             busy = false

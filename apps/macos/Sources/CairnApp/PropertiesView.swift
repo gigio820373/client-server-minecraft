@@ -93,6 +93,8 @@ struct PropertiesView: View {
                     } else {
                         content(view)
                     }
+                } else {
+                    WorkView(work: work)
                 }
             }
             if view != nil { bar }
@@ -123,6 +125,7 @@ struct PropertiesView: View {
                         }
                     }
                 ))
+                .disabled(work.running)
                 Text("Usa il canale di gestione di Minecraft, solo su questo Mac e con una chiave nuova a ogni avvio."
                     + (view.running && view.management.enabled ? (view.management.connected ? " Collegato." : " Non ancora collegato.") : ""))
                     .font(.caption).foregroundStyle(.secondary)
@@ -162,7 +165,7 @@ struct PropertiesView: View {
     }
 
     private func row(_ property: Property, running: Bool) -> some View {
-        let value = Binding(
+        let value = Binding<String>(
             get: { changes[property.key] ?? property.planned },
             set: { changes[property.key] = $0 == property.planned ? nil : $0 })
         return VStack(alignment: .leading, spacing: 2) {
@@ -186,6 +189,7 @@ struct PropertiesView: View {
                             }
                         }
                         .buttonStyle(.link)
+                        .disabled(work.running)
                     }
                 }
             }

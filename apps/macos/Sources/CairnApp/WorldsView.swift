@@ -89,7 +89,8 @@ struct WorldsView: View {
         }
         .navigationTitle("I miei mondi")
         .navigationSubtitle("")
-        .task { await load() }
+        // Which worlds are in use changes with the servers.
+        .task(id: model.servers) { await load() }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder, .zip]) { result in
             guard case .success(let url) = result else { return }
             work.run("world.import", ["source": url.path]) { (done: WorldDone) in await finish(done) }
@@ -133,6 +134,7 @@ struct WorldsView: View {
             backups = []
             guard !backupServer.isEmpty else { return }
             let list: BackupList? = try? await Daemon.call("backup.list", ["instanceId": backupServer])
+            guard !Task.isCancelled else { return }
             backups = list?.backups ?? []
         }
     }
@@ -159,7 +161,7 @@ struct WorldsView: View {
     }
 
     private func attach(_ world: String, _ server: String, sure: Bool) {
-        doubt = sure ? nil : (world, server)
+        doubt = sure ? nil : (world: world, server: server)
         let params: [String: Any] = ["worldId": world, "instanceId": server, "unknownVersion": sure]
         work.run("world.attach", params) { (done: WorldDone) in await finish(done) }
     }
@@ -208,7 +210,7 @@ private struct WorldCard: View {
                 VStack(alignment: .leading) {
                     Text(world.name).font(.headline)
                     Text(facts).font(.caption).foregroundStyle(.secondary)
-                    Text(place).font(.caption).foregroundStyle(world.running ? .green : .secondary)
+                    Text(place).font(.caption).foregroundStyle(world.running ? Color.green : Color.secondary)
                     if let problem = world.problem { Text(problem).font(.caption).foregroundStyle(.red) }
                 }
                 Spacer()
@@ -268,7 +270,7 @@ private struct WorldCard: View {
                 HStack {
                     Button("Esporta nei Download") { run("world.export", id) }.disabled(locked)
                     Button("Controlla") { run("world.check", id) }.disabled(locked)
-                    Button("Apri la cartella") { act("world.open", id, "") }
+                    Button("Apri la cartella") { act("world.open", id, "") }.disabled(work.running)
                     if world.instanceId == nil {
                         Button("Sposta nel cestino", role: .destructive) { act("world.trash", id, "Spostato nel cestino.") }
                             .disabled(work.running)
@@ -288,6 +290,7 @@ private struct WorldCard: View {
                     Button("Zona \(area.id)") { showMap(area.id) }
                 }
             }
+            .disabled(work.running)
             if !picture.isEmpty { DataImage(address: picture).frame(maxHeight: 380) }
         }
     }

@@ -76,6 +76,12 @@ struct MapPicker: View {
                 drawing.shape = drawing.shape ?? []
             }
         }
+        // One World projects take rectangles only.
+        .onChange(of: shapes) { _, allowed in
+            guard !allowed else { return }
+            if tool == .shape { tool = .move }
+            drawing.shape = nil
+        }
         .onAppear {
             if let bounds = drawing.bounds { look(at: bounds) }
         }
@@ -198,9 +204,13 @@ struct ReliefView: View {
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
             do {
-                heights = try await Daemon.call("map.relief", ["area": area])
+                let next: Heights = try await Daemon.call("map.relief", ["area": area])
+                // Another area was drawn while this one was being fetched.
+                guard !Task.isCancelled else { return }
+                heights = next
                 problem = ""
             } catch {
+                guard !Task.isCancelled else { return }
                 heights = nil
                 problem = error.localizedDescription
             }
@@ -214,19 +224,25 @@ struct ReliefView: View {
         let range = max(heights.high - heights.low, 1)
         let metres = (area[2] - area[0]) * 111_320
         let side = Double(count)
-        let scale = min(size.width / (side * 1.45), size.height * 0.95 / (side * 0.75))
-        let lift = min(size.height * 0.45, range / metres * side * scale * multiplier)
+        // Small steps with their types: together they are too much for the compiler.
+        let width = Double(size.width)
+        let height = Double(size.height)
+        let across: Double = width / (side * 1.45)
+        let down: Double = height * 0.95 / (side * 0.75)
+        let scale: Double = min(across, down)
+        let natural: Double = range / metres * side * scale * multiplier
+        let lift: Double = min(height * 0.45, natural)
         let (c, s) = (cos(turn), sin(turn))
 
         func place(_ row: Int, _ column: Int) -> (point: CGPoint, depth: Double) {
             let x = Double(column) - side / 2
             let y = Double(row) - side / 2
-            let depth = x * s + y * c
-            let up = (rows[row][column] - heights.low) / range * lift
-            let point = CGPoint(
-                x: size.width / 2 + (x * c - y * s) * scale,
-                y: size.height * 0.5 + lift / 2 + depth * scale * 0.5 - up)
-            return (point, depth)
+            let depth: Double = x * s + y * c
+            let up: Double = (rows[row][column] - heights.low) / range * lift
+            let left: Double = width / 2 + (x * c - y * s) * scale
+            let middle: Double = height * 0.5 + lift / 2
+            let top: Double = middle + depth * scale * 0.5 - up
+            return (CGPoint(x: left, y: top), depth)
         }
 
         var cells = [(row: Int, column: Int, depth: Double)]()

@@ -99,6 +99,8 @@ struct LiveView: View {
     @State private var numbers: LiveNumbers?
     @State private var chosen: Set<String>?
     @State private var work = Work()
+    /// Why the last look at the plugin failed; gone with the next one that works.
+    @State private var trouble = ""
 
     private enum Section: String, CaseIterable {
         case worlds = "Mondi"
@@ -111,6 +113,7 @@ struct LiveView: View {
 
     var body: some View {
         Panel {
+            if !trouble.isEmpty { Text(trouble).foregroundStyle(.red) }
             if let status {
                 setup(status)
                 WorkView(work: work)
@@ -184,6 +187,7 @@ struct LiveView: View {
                                     await load()
                                 }
                             }
+                            .disabled(work.running)
                         }
                         Button("Togli il plugin") { install(false) }.disabled(!stopped || work.running)
                     }
@@ -245,13 +249,14 @@ struct LiveView: View {
         do {
             let next: AdminStatus = try await Daemon.call("admin.status", ["instanceId": server.id])
             status = next
+            trouble = ""
             if next.connected?.capabilities.contains("server.status") == true {
                 numbers = try? await LiveLink(id: server.id, capabilities: []).call("server.status")
             } else {
                 numbers = nil
             }
         } catch {
-            work.problem = error.localizedDescription
+            trouble = error.localizedDescription
         }
     }
 }
@@ -513,7 +518,9 @@ private struct LivePlayersView: View {
                 HStack {
                     Text(who)
                     if link.can("access.set") {
-                        Button("Togli", systemImage: "xmark") { allow(list, who, false) }.labelStyle(.iconOnly)
+                        Button("Togli", systemImage: "xmark") { allow(list, who, false) }
+                            .labelStyle(.iconOnly)
+                            .disabled(work.running)
                     }
                 }
             }
@@ -616,9 +623,7 @@ private struct LiveBlocksView: View {
                     }
                 }
                 if let preview, seen == key {
-                    Text("Cambierebbero \(preview.changed) blocchi; \(preview.same) restano uguali"
-                        + (preview.keptContainers > 0 ? ", \(preview.keptContainers) contenitori non si toccano" : "")
-                        + (preview.missing > 0 ? ", \(preview.missing) sono in terreno che non esiste ancora" : "") + ".")
+                    Text(describe(preview))
                 }
                 WorkView(work: work)
             }
@@ -640,13 +645,25 @@ private struct LiveBlocksView: View {
         }
     }
 
+    private func describe(_ found: EditOutcome) -> String {
+        var text = "Cambierebbero \(found.changed) blocchi; \(found.same) restano uguali"
+        if found.keptContainers > 0 { text += ", \(found.keptContainers) contenitori non si toccano" }
+        if found.missing > 0 { text += ", \(found.missing) sono in terreno che non esiste ancora" }
+        return text + "."
+    }
+
+    private func line(_ edit: LiveEdit) -> String {
+        var text = "\(Date(timeIntervalSince1970: edit.at).formatted()) · \(edit.world)"
+        if edit.blocks > 0 { text += " · \(edit.blocks) blocchi" }
+        if edit.undo { text += " · annullamento di una modifica" }
+        return text
+    }
+
     private var undoList: some View {
         Card(title: "Modifiche che puoi disfare") {
             ForEach(edits) { edit in
                 HStack {
-                    Text("\(Date(timeIntervalSince1970: edit.at).formatted()) · \(edit.world)"
-                        + (edit.blocks > 0 ? " · \(edit.blocks) blocchi" : "")
-                        + (edit.undo ? " · annullamento di una modifica" : ""))
+                    Text(line(edit))
                         .font(.caption)
                     Spacer()
                     Button("Disfa") { undoing = edit }.disabled(work.running || !link.can("blocks.undo"))
@@ -695,6 +712,10 @@ private struct LiveBlocksView: View {
                 + (outcome.keptContainers > 0 ? " \(outcome.keptContainers) contenitori lasciati com'erano." : "")
                 + (outcome.same > 0 ? " \(outcome.same) non toccati, perché erano già così o cambiati da altri." : "")
             await load()
+        } failed: {
+            // What was done before it stopped can be undone: the plugin lists it once it has stopped.
+            try? await Task.sleep(for: .seconds(1))
+            await load()
         }
     }
 }
@@ -709,7 +730,7 @@ private struct LiveLogView: View {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text("\(Date(timeIntervalSince1970: line.at).formatted()) \(line.client.isEmpty ? "sconosciuto" : line.client): \(line.operation) \(line.about) \(line.outcome)")
                     .font(.caption).textSelection(.enabled)
-                    .foregroundStyle(line.outcome == "ok" ? .primary : Color.red)
+                    .foregroundStyle(line.outcome == "ok" ? Color.primary : Color.red)
             }
         }
         .polling("live log", every: 3) {

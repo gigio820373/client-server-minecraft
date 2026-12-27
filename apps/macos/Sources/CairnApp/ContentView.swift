@@ -11,6 +11,12 @@ struct ContentView: View {
     /// Screens that belong to no server.
     private enum Place { case generator, worlds, activity }
 
+    private func about(_ server: Server) -> String {
+        if let info = server.server { return "\(info.provider) \(info.version)" }
+        if let live = server.live { return "Dal vivo \(live.version)" }
+        return "processo"
+    }
+
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
@@ -19,7 +25,7 @@ struct ContentView: View {
                     Circle().fill(server.stateColor).frame(width: 9, height: 9)
                     VStack(alignment: .leading) {
                         Text(server.name).lineLimit(1)
-                        Text(server.server.map { "\($0.provider) \($0.version)" } ?? server.live.map { "Dal vivo \($0.version)" } ?? "processo")
+                        Text(about(server))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -57,7 +63,7 @@ struct ContentView: View {
                     ServerView(server: server).id(server.id)
                 } else if let place {
                     switch place {
-                    case .generator: GeneratorView { model.selection = $0 }
+                    case .generator: GeneratorView { id in Task { await model.refresh(); model.selection = id } }
                     case .worlds: WorldsView()
                     case .activity: ActivityView()
                     }
