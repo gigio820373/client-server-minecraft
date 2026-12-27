@@ -99,6 +99,10 @@ export default function Properties({ id, state }: { id: string; state: string })
   const online = view?.properties.find((p) => p.key === "online-mode");
   const newIdentities = !!online && changes["online-mode"] !== undefined && changes["online-mode"] !== planned(online);
   const count = Object.keys(changes).length;
+  // Consent is for the change on the screen, not for the next one.
+  useEffect(() => {
+    if (!newIdentities) setIdentities(false);
+  }, [newIdentities]);
 
   const save = () =>
     act(async () => {

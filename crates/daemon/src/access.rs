@@ -34,23 +34,50 @@ struct Proxies {
     velocity: bool,
     /// Modern forwarding is signed with this.
     velocity_secret: bool,
+    /// One of the files is there but cannot be read.
+    unreadable: bool,
 }
 
-fn yaml(path: &Path) -> Option<Yaml> {
-    let text = std::fs::read_to_string(path).ok()?;
-    YamlLoader::load_from_str(&text).ok()?.into_iter().next()
+/// `None` without the file. One that does not read is noted in `unreadable`:
+/// the server may well understand it.
+fn yaml(path: &Path, unreadable: &mut bool) -> Option<Yaml> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            *unreadable |= e.kind() != std::io::ErrorKind::NotFound;
+            return None;
+        }
+    };
+    match YamlLoader::load_from_str(&String::from_utf8_lossy(&bytes)) {
+        Ok(all) => all.into_iter().next(),
+        Err(_) => {
+            *unreadable = true;
+            None
+        }
+    }
 }
 
 fn proxies(home: &Path) -> Proxies {
-    let on = |value: &Yaml| value.as_bool() == Some(true);
+    // The server's YAML is the older one, where these are all "yes".
+    let on = |value: &Yaml| match value {
+        Yaml::Boolean(on) => *on,
+        Yaml::String(text) | Yaml::Real(text) => {
+            matches!(text.to_ascii_lowercase().as_str(), "true" | "yes" | "on" | "y")
+        }
+        _ => false,
+    };
     let mut found = Proxies::default();
-    if let Some(spigot) = yaml(&home.join("spigot.yml")) {
+    let mut unreadable = false;
+    if let Some(spigot) = yaml(&home.join("spigot.yml"), &mut unreadable) {
         found.bungee = on(&spigot["settings"]["bungeecord"]);
     }
     // `paper-global.yml` from 1.19, `paper.yml` before.
-    let paper = yaml(&home.join("config/paper-global.yml"))
+    let paper = yaml(&home.join("config/paper-global.yml"), &mut unreadable)
         .map(|p| p["proxies"]["velocity"].clone())
-        .or_else(|| yaml(&home.join("paper.yml")).map(|p| p["settings"]["velocity-support"].clone()));
+        .or_else(|| {
+            yaml(&home.join("paper.yml"), &mut unreadable).map(|p| p["settings"]["velocity-support"].clone())
+        });
+    found.unreadable = unreadable;
     if let Some(velocity) = paper {
         found.velocity = on(&velocity["enabled"]);
         found.velocity_secret = velocity["secret"].as_str().is_some_and(|s| !s.trim().is_empty());
@@ -66,6 +93,9 @@ pub(crate) fn believes_anyone(home: &Path) -> Option<&'static str> {
         return Some(
             "spigot.yml accetta l'identità da un proxy BungeeCord senza firma (settings.bungeecord)",
         );
+    }
+    if found.unreadable {
+        return Some("spigot.yml o le impostazioni di Paper non si leggono, quindi non so se il server crede a un proxy");
     }
     (found.velocity && !found.velocity_secret)
         .then_some("Paper accetta un proxy Velocity ma manca la chiave segreta (proxies.velocity.secret)")
@@ -90,7 +120,8 @@ fn examine(home: &Path, lan: bool, whitelist_default: bool) -> Result<Vec<Findin
     let properties = guard::read(home)?.unwrap_or_default();
     let offline = guard::is_offline(&properties);
     let ip = guard::value(&properties, "server-ip").unwrap_or_default();
-    let exposed = lan || !matches!(ip, "127.0.0.1" | "localhost" | "::1");
+    let tunnel = guard::has_tunnel(home);
+    let exposed = lan || tunnel || !matches!(ip, "127.0.0.1" | "localhost" | "::1");
 
     let times = properties.lines().filter_map(guard::entry).filter(|(k, _)| *k == "online-mode").count();
     if times > 1 {
@@ -197,6 +228,12 @@ mod tests {
         put("spigot.yml", "settings:\n  bungeecord: true\n");
         assert_eq!(worst(true), (Level::Danger, "Identità decise da un proxy"));
         assert!(guard::ensure_safe_to_expose(&home, true).is_err());
+        for spelling in ["yes", "On", "'true'"] {
+            put("spigot.yml", &format!("settings:\n  bungeecord: {spelling}\n"));
+            assert!(believes_anyone(&home).is_some(), "{spelling}");
+        }
+        put("spigot.yml", "settings: [\n");
+        assert!(believes_anyone(&home).is_some());
         put("spigot.yml", "settings:\n  bungeecord: false\n");
 
         put("config/paper-global.yml", "proxies:\n  velocity:\n    enabled: true\n    secret: ''\n");
@@ -205,6 +242,12 @@ mod tests {
         assert!(believes_anyone(&home).is_none());
 
         put("server.properties", "online-mode=true\nonline-mode=false\nserver-ip=127.0.0.1\n");
+        // A tunnel reaches the loopback too.
+        put(&format!("plugins/{}", cairn_providers::PLAYIT_FILE), "jar");
+        assert_eq!(worst(false).0, Level::Danger);
+        assert!(guard::ensure_safe_to_expose(&home, false).is_err());
+        fs::remove_file(home.join("plugins").join(cairn_providers::PLAYIT_FILE)).unwrap();
+        assert!(guard::ensure_safe_to_expose(&home, false).is_ok());
         put("ops.json", r#"[{"name":"Gigi"}]"#);
         let titles: Vec<_> = examine(&home, false, false).unwrap().into_iter().map(|f| f.title).collect();
         assert!(

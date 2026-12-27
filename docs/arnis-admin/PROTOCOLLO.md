@@ -54,6 +54,7 @@ plugin -> {"id":"a-1","ok":false,"error":{"code":"FORBIDDEN","message":"..."}}
 | `TOO_LARGE`, `TOO_MANY`, `DUPLICATE` | limiti: 16 richieste insieme, 100 al secondo, 4 client |
 | `NOT_FOUND`, `NOT_SUPPORTED`, `CONFLICT` | non c'è, non esiste in questa versione, il server non ha accettato |
 | `TIMEOUT` | il server era troppo occupato e **non** ha fatto niente |
+| `PARTIAL` | si è fermato dopo aver cambiato qualcosa: il messaggio dice quanto e come disfarlo |
 | `CANCELLED`, `INTERNAL` | annullato; errore del plugin |
 
 Una versione nuova aggiunge operazioni, che si scoprono da `capabilities`, senza cambiare numero. Il numero cambia solo se cambia ciò
@@ -81,7 +82,9 @@ Il controllo è nel plugin. Il registro `audit.log` dice chi, quando, cosa e con
 
 - Al massimo 500.000 blocchi per volta, 2.000 per tick e circa 5 ms per tick, un chunk alla volta. Un solo lavoro per volta.
 - Lo stato di prima è sul disco **prima** che il blocco cambi: si può disfare anche dopo un crash. Restano le ultime 20 modifiche.
-- Disfacendo, un blocco che qualcuno ha cambiato nel frattempo resta com'è.
+- Disfacendo, un blocco che qualcuno ha cambiato nel frattempo resta com'è, e la modifica resta nell'elenco: due modifiche una sopra
+  l'altra si possono disfare in qualsiasi ordine. Le casse messe dalla modifica si tolgono solo se vuote.
+- Ogni modifica ricorda l'identificativo del mondo, non solo il nome: su un altro mondo non si può disfare.
 - Casse, cartelli e simili si saltano, se non lo si chiede apposta: il loro contenuto non si potrebbe ripristinare.
 - Non si crea terreno nuovo, e i file del mondo non si toccano mai direttamente.
 - Strutture: `.schem` (Sponge 2 e 3), `.nbt`, o una zona di un mondo dell'archivio, anche fatto da Arnis. Le entità e il contenuto dei

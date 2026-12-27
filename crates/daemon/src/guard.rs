@@ -147,12 +147,24 @@ pub(crate) fn is_offline(properties: &str) -> bool {
     value(properties, "online-mode").is_some_and(|v| !v.eq_ignore_ascii_case("true"))
 }
 
+/// Whether the playit plugin is installed: it brings the whole Internet to a
+/// server that only listens on this computer.
+pub(crate) fn has_tunnel(home: &Path) -> bool {
+    home.join("plugins").join(cairn_providers::PLAYIT_FILE).is_file()
+}
+
 /// An offline server is only ever reachable from this computer. `lan` is what
 /// Cairn is about to do; the file can expose the server on its own as well.
 pub(crate) fn ensure_safe_to_expose(home: &Path, lan: bool) -> Result<()> {
     let Some(properties) = read(home)? else { return Ok(()) };
     let ip = value(&properties, "server-ip").unwrap_or_default();
-    let exposed = lan || !matches!(ip, "127.0.0.1" | "localhost" | "::1");
+    let tunnel = has_tunnel(home);
+    let exposed = lan || tunnel || !matches!(ip, "127.0.0.1" | "localhost" | "::1");
+    ensure!(
+        !(tunnel && is_offline(&properties)),
+        "questo server ha online-mode=false e il plugin playit lo apre a Internet: chiunque potrebbe entrare con \
+         qualsiasi nome. Spegni prima playit dalla scheda Amici, oppure rimetti gli account veri"
+    );
     ensure!(
         !(exposed && is_offline(&properties)),
         "this server has online-mode=false, so anyone could join under any name: \

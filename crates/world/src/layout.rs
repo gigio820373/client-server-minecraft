@@ -5,9 +5,30 @@
 
 use anyhow::{ensure, Context, Result};
 use std::{
-    fs,
+    fs, io,
     path::{Path, PathBuf},
+    time::Duration,
 };
+
+/// Renames a file or folder. On Windows a folder does not move while a virus
+/// scanner or the indexer still has one of its new files open: it waits.
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    let mut attempt = 0;
+    loop {
+        match fs::rename(from, to) {
+            Err(e) if is_held(&e) && attempt < 100 && from.exists() && !to.exists() => {
+                std::thread::sleep(Duration::from_millis(100));
+                attempt += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+fn is_held(error: &io::Error) -> bool {
+    cfg!(windows)
+        && (error.kind() == io::ErrorKind::PermissionDenied || matches!(error.raw_os_error(), Some(32 | 33)))
+}
 
 /// Suffixes of the folders that make up one world.
 pub const PARTS: [&str; 3] = ["", "_nether", "_the_end"];
@@ -39,10 +60,9 @@ pub fn move_parts(from: &Path, level: &str, to: &Path, new_level: &str) -> Resul
     }
     fs::create_dir_all(to)?;
     for (done, (source, target)) in moves.iter().enumerate() {
-        if let Err(error) = fs::rename(source, target) {
+        if let Err(error) = rename(source, target) {
             for (source, target) in moves[..done].iter().rev() {
-                fs::rename(target, source)
-                    .with_context(|| format!("rimetto a posto {}", source.display()))?;
+                rename(target, source).with_context(|| format!("rimetto a posto {}", source.display()))?;
             }
             return Err(error).with_context(|| format!("sposto {}", source.display()));
         }
@@ -50,13 +70,22 @@ pub fn move_parts(from: &Path, level: &str, to: &Path, new_level: &str) -> Resul
     Ok(())
 }
 
-/// Makes a world readable by a server that expects Vanilla's layout. Nothing is
-/// removed: files that only Paper uses stay where they are.
+/// Makes a world readable by the server that gets it. Nothing is removed: files
+/// that only Paper uses stay where they are.
 pub fn adapt(folder: &Path, level: &str, paper: bool) -> Result<()> {
+    let world = folder.join(level);
     if paper {
+        // Paper moves the dimensions out by itself, but not when their folders
+        // are there already, left from its last turn: it would start new ones.
+        for (suffix, dimension) in [("_nether", "DIM-1"), ("_the_end", "DIM1")] {
+            let (inside, beside) = (world.join(dimension), folder.join(format!("{level}{suffix}")));
+            if inside.is_dir() && beside.is_dir() && !beside.join(dimension).exists() {
+                rename(&inside, &beside.join(dimension))
+                    .with_context(|| format!("sposto {}", inside.display()))?;
+            }
+        }
         return Ok(());
     }
-    let world = folder.join(level);
     let [vanilla, papers] = generation_files(&world);
     let mut moves = Vec::new();
     if papers.is_file() && !vanilla.exists() {
@@ -76,7 +105,7 @@ pub fn adapt(folder: &Path, level: &str, paper: bool) -> Result<()> {
     }
     for (source, target) in moves {
         fs::create_dir_all(target.parent().context("cartella del mondo")?)?;
-        fs::rename(&source, &target).with_context(|| format!("sposto {}", source.display()))?;
+        rename(&source, &target).with_context(|| format!("sposto {}", source.display()))?;
     }
     Ok(())
 }
@@ -126,6 +155,10 @@ mod tests {
             assert!(dir.0.join("world").join(GENERATION).exists());
             assert!(dir.0.join("world_nether/uid.dat").exists());
         }
+        // Back to Paper: the same Nether, not a new one.
+        adapt(&dir.0, "world", true).unwrap();
+        assert!(dir.0.join("world_nether/DIM-1/region/r.0.0.mca").exists());
+        adapt(&dir.0, "world", false).unwrap();
         put(dir.0.join("world_nether/DIM-1/region/r.0.0.mca"));
         assert!(adapt(&dir.0, "world", false).is_err());
     }

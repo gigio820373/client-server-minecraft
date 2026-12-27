@@ -119,7 +119,7 @@ final class ServerOperations {
         all.add("blocks.upload", Permission.BLOCKS_WRITE, call -> tick(call, () -> upload(call)));
         all.addSlow("blocks.preview", Permission.BLOCKS_READ, call -> {
             Work work = work(call);
-            return alone(() -> edits.preview(work.world(), work.changes(), call).json());
+            return alone(() -> edits.preview(work.world(), work.changes(), call.flag("replaceContainers"), call).json());
         });
         all.addSlow("blocks.apply", Permission.BLOCKS_WRITE, call -> {
             Work work = work(call);
@@ -515,13 +515,22 @@ final class ServerOperations {
         if (Bukkit.getWorld(name) != null) {
             throw new Fail(Fail.Code.CONFLICT, "questo mondo è già caricato");
         }
+        // Paper's own companions would come back as a second overworld.
+        if (name.endsWith("_nether") || name.endsWith("_the_end")) {
+            throw new Fail(Fail.Code.NOT_SUPPORTED, "Nether ed End si caricano solo con il riavvio");
+        }
+        if (!Bukkit.getMinecraftVersion().startsWith("1.")) {
+            // From 26.1 worlds are found by key, not by folder.
+            throw new Fail(Fail.Code.NOT_SUPPORTED, "in questa versione i mondi aggiuntivi si caricano solo con il riavvio");
+        }
         World world = new WorldCreator(name).createWorld();
         return confirmed(world != null, world == null ? JsonNull.INSTANCE : world(world));
     }
 
     private static JsonElement unloadWorld(String name) {
         World world = ServerTicks.world(name);
-        if (Bukkit.getWorlds().indexOf(world) < 3 && !world.getPlayers().isEmpty() || world.equals(Bukkit.getWorlds().getFirst())) {
+        String main = Bukkit.getWorlds().getFirst().getName();
+        if (List.of(main, main + "_nether", main + "_the_end").contains(name) || !Bukkit.getMinecraftVersion().startsWith("1.")) {
             throw new Fail(Fail.Code.CONFLICT, "questo mondo non si può scaricare mentre il server è acceso");
         }
         if (!world.getPlayers().isEmpty()) {
@@ -545,7 +554,9 @@ final class ServerOperations {
             Location at = new Location(world, call.number("x", -LIMIT, LIMIT), y, call.number("z", -LIMIT, LIMIT));
             return player.teleportAsync(at);
         });
-        return confirmed(moving.get(30, TimeUnit.SECONDS), tick(call, () -> player(online(call))));
+        JsonElement moved = confirmed(moving.get(30, TimeUnit.SECONDS), JsonNull.INSTANCE);
+        // The player is there already: being late to say where is not a failure.
+        return moved;
     }
 
     private static JsonObject access() {
@@ -651,11 +662,12 @@ final class ServerOperations {
         List<Edits.Change> changes;
         if (call.args().has("uploadId")) {
             synchronized (uploads) {
-                Upload upload = uploads.get(call.text("uploadId"));
+                // Used once: the client sends it again for the next request.
+                Upload upload = uploads.remove(call.text("uploadId"));
                 if (upload == null) {
                     throw new Fail(Fail.Code.NOT_FOUND, "la struttura è scaduta: mandala di nuovo");
                 }
-                changes = new ArrayList<>(upload.blocks());
+                changes = upload.blocks();
             }
         } else {
             Region region = Region.of(call, Edits.MAX_BLOCKS);

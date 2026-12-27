@@ -54,7 +54,20 @@ Gravità: 1 dati, 2 sicurezza, 6 funzioni, 9 manutenzione.
 | Interfaccia | superati | test, e app vera con server e plugin finti |
 | Server Minecraft vero: plugin, modifiche in diretta, mondi di Arnis | **mai provato** | serve l'EULA |
 
+## Revisioni indipendenti
+
+Due revisioni del 27 dicembre 2026, su motore e su plugin e interfaccia: 24 punti. Corretti 23, con prove per quelli sui dati.
+
+- **Dati:** copia di un mondo senza blocco del server; mondo perso dall'elenco dopo un crash; recupero che poteva cancellare l'originale;
+  Nether nuovo tornando a Paper; sostituzione di terreno senza copia; annullamento applicabile a un altro mondo o dimenticato a metà.
+- **Sicurezza:** server offline raggiungibile con playit; `bungeecord: yes` non riconosciuto; `level.dat` costruito per bloccare il motore;
+  connessioni estranee che tenevano fuori Cairn.
+- **Interfaccia:** consensi che restavano validi per una richiesta diversa; zona salvata sopra un'altra.
+- **Non era un difetto:** l'ampliamento di progetti aperti da 26.1. Arnis riconosce la nuova disposizione (letto nel suo codice).
+
 ## Da fare
 
-- Live One World: avvia un server Vanilla proprio di Arnis, che chiede l'EULA. Non è ancora scritto.
+- Provare con un server vero: contenuto delle casse sostituite nelle versioni 26.x, `GameRule.getByName` deprecato, ritorno a Paper.
+
+- Live One World: scritto e provato con un programma finto che si ferma come Arnis. Mai avviato davvero.
 - Generazione da file OpenStreetMap locali, anteprima di grotte e clima.

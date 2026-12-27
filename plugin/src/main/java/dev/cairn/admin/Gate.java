@@ -14,6 +14,8 @@ import java.util.function.Supplier;
 /** Listens on this computer only, and only while Cairn has given a key. */
 final class Gate implements AutoCloseable {
     static final int MAX_CLIENTS = 4;
+    /** Connections that have not shown the key yet: counted apart, and not for long. */
+    static final int MAX_STRANGERS = 16;
     private static final long LOOK_MS = 1_000;
 
     private final Path folder;
@@ -72,12 +74,26 @@ final class Gate implements AutoCloseable {
         while (!socket.isClosed()) {
             try {
                 Socket client = socket.accept();
-                if (sessions.size() >= MAX_CLIENTS || !client.getInetAddress().isLoopbackAddress()) {
+                long known = sessions.stream().filter(Session::isGreeted).count();
+                if (known >= MAX_CLIENTS
+                        || sessions.size() - known >= MAX_STRANGERS
+                        || !client.getInetAddress().isLoopbackAddress()) {
                     client.close();
                     continue;
                 }
                 Session session = new Session(client, () -> link, operations, about, audit);
                 sessions.add(session);
+                Thread.ofVirtual().name("cairn-admin-door").start(() -> {
+                    try {
+                        Thread.sleep(Session.HANDSHAKE_MS);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    // The whole greeting, not each byte of it.
+                    if (!session.isGreeted()) {
+                        session.close();
+                    }
+                });
                 Thread.ofVirtual().name("cairn-admin-session").start(() -> {
                     try {
                         session.run();

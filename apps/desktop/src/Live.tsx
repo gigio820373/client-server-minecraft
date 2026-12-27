@@ -68,6 +68,15 @@ interface EditOutcome {
   missing?: number;
 }
 
+interface Edit {
+  editId: string;
+  at: number;
+  world: string;
+  /** 0 when a crash cut the count short. */
+  blocks: number;
+  undo: boolean;
+}
+
 type Call = <T>(op: string, args?: object) => Promise<T>;
 
 const MODES = [
@@ -534,7 +543,8 @@ const say = (n: number | undefined) => (n ?? 0).toLocaleString("it-IT");
 function Blocks({ id, call, can }: { id: string; call: Call; can: (op: string) => boolean }) {
   const [worlds, setWorlds] = useState<LoadedWorld[]>([]);
   const [kept, setKept] = useState<KeptWorld[]>([]);
-  const [edits, setEdits] = useState<{ editId: string; at: number }[]>([]);
+  const [edits, setEdits] = useState<Edit[]>([]);
+  const [undoing, setUndoing] = useState("");
   const [world, setWorld] = useState("");
   const [kind, setKind] = useState<"fill" | "replace" | "file" | "world">("fill");
   const [from, setFrom] = useState(["0", "64", "0"]);
@@ -556,7 +566,7 @@ function Blocks({ id, call, can }: { id: string; call: Call; can: (op: string) =
       setWorlds(all);
       setWorld((old) => old || all[0]?.name || "");
     }, (e) => setError(String(e)));
-    call<{ editId: string; at: number }[]>("edits.list").then(setEdits, () => {});
+    call<Edit[]>("edits.list").then(setEdits, () => {});
     rpc<KeptWorld[]>("world.list").then((all) => setKept(all.filter((w) => !w.trashedAt && !w.running)), () => {});
   }, [id]);
   useEffect(load, [load]);
@@ -571,7 +581,7 @@ function Blocks({ id, call, can }: { id: string; call: Call; can: (op: string) =
     if (result.editId) {
       setPreview(null);
       setSeen("");
-      setMessage(`Cambiati ${say(result.changed)} blocchi.${result.keptContainers ? ` ${say(result.keptContainers)} contenitori lasciati com'erano.` : ""}`);
+      setMessage(`Cambiati ${say(result.changed)} blocchi.${result.keptContainers ? ` ${say(result.keptContainers)} contenitori lasciati com'erano.` : ""}${result.same ? ` ${say(result.same)} non toccati, perché erano già così o cambiati da altri.` : ""}`);
       load();
     } else {
       setPreview(result);
@@ -684,6 +694,7 @@ function Blocks({ id, call, can }: { id: string; call: Call; can: (op: string) =
           {preview && seen === key && (
             <p className="text-sm" aria-live="polite">
               Cambierebbero {say(preview.changed)} blocchi; {say(preview.same)} restano uguali
+              {!!preview.keptContainers && `, ${say(preview.keptContainers)} contenitori non si toccano`}
               {!!preview.missing && `, ${say(preview.missing)} sono in terreno che non esiste ancora`}.
             </p>
           )}
@@ -702,12 +713,18 @@ function Blocks({ id, call, can }: { id: string; call: Call; can: (op: string) =
           <ul className="space-y-1">
             {edits.map((e) => (
               <li key={e.editId} className="flex items-center gap-2 text-xs">
-                <span className="flex-1">{when(e.at)}</span>
-                <button className="button text-xs" disabled={running || !can("blocks.undo")} onClick={() => {
+                <span className="flex-1">
+                  {when(e.at)} · {e.world}
+                  {e.blocks > 0 && ` · ${say(e.blocks)} blocchi`}
+                  {e.undo && " · annullamento di una modifica"}
+                </span>
+                <button className="button text-xs" disabled={running || !can("blocks.undo")} onBlur={() => setUndoing("")} onClick={() => {
+                  if (undoing !== e.editId) return setUndoing(e.editId);
+                  setUndoing("");
                   setError("");
                   void start("admin.run", { instanceId: id, op: "blocks.undo", args: { editId: e.editId } });
                 }}>
-                  Disfa
+                  {undoing === e.editId ? `Confermi, in ${e.world}?` : "Disfa"}
                 </button>
               </li>
             ))}

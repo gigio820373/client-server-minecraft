@@ -106,6 +106,18 @@ impl Jobs {
         Ok(self.0.lock().unwrap().jobs.get(&id).context("no such job")?.0.clone())
     }
 
+    /// Cancels every job that can stop by itself, before the program ends.
+    pub fn cancel_all_asking(&self) {
+        let mut table = self.0.lock().unwrap();
+        for (job, cancel) in table.jobs.values_mut() {
+            if job.state == JobState::Running && matches!(cancel, Cancel::Asks) {
+                job.state = JobState::Cancelled;
+                job.ended_at = Some(crate::snapshots::now());
+                job.can_cancel = false;
+            }
+        }
+    }
+
     /// Marks the job as cancelled and returns what must be aborted, if anything.
     /// A job that already finished keeps its outcome.
     pub fn cancel(&self, id: u64) -> Result<(Option<Job>, Option<AbortHandle>)> {
@@ -134,7 +146,11 @@ mod tests {
         // The worker notices later: its own outcome no longer counts.
         assert!(jobs.update(id, |job| job.state = JobState::Failed).is_none());
         assert_eq!(jobs.get(id).unwrap().state, JobState::Cancelled);
+        let (copy, restore) = (jobs.add("copia"), jobs.add("ripristino"));
+        jobs.will_ask(copy);
+        jobs.cancel_all_asking();
+        assert!(!jobs.is_running(copy) && jobs.is_running(restore));
         let last = jobs.add("altra");
-        assert_eq!(jobs.list().iter().map(|j| j.job_id).collect::<Vec<_>>(), [last, id]);
+        assert_eq!(jobs.list().iter().map(|j| j.job_id).collect::<Vec<_>>(), [last, restore, copy, id]);
     }
 }

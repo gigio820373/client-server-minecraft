@@ -184,6 +184,26 @@ class GateTest {
     }
 
     @Test
+    void strangersDoNotKeepCairnOut() throws Exception {
+        int port = Integer.parseInt(Files.readString(folder.resolve("port")));
+        java.util.List<Socket> silent = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            silent.add(new Socket(InetAddress.getLoopbackAddress(), port));
+        }
+        try (Client client = new Client(KEY)) {
+            assertEquals("letto", client.ask("{\"id\":\"1\",\"op\":\"read\"}").get("result").getAsString());
+        }
+        for (int i = 0; i < 5; i++) {
+            new Client("f".repeat(32)).close();
+        }
+        long refusals = Files.readAllLines(folder.resolve("audit.log")).stream().filter(l -> l.contains("refused")).count();
+        assertEquals(1, refusals);
+        for (Socket socket : silent) {
+            socket.close();
+        }
+    }
+
+    @Test
     void floodsAndGiantsAreRefused() throws IOException {
         try (Client client = new Client(KEY)) {
             int refused = 0;

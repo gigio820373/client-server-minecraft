@@ -69,6 +69,11 @@ async fn worlds(client: &mut Client) -> Vec<Value> {
     client.call("world.list", json!({})).await.unwrap().as_array().unwrap().clone()
 }
 
+fn copy_id(database: &Path, name: &str) -> String {
+    let query = "SELECT id FROM world WHERE name = ?1";
+    rusqlite::Connection::open(database).unwrap().query_row(query, [name], |r| r.get(0)).unwrap()
+}
+
 fn find<'a>(all: &'a [Value], id: &Value) -> &'a Value {
     all.iter().find(|w| w["id"] == *id).unwrap_or_else(|| panic!("no world {id} in {all:?}"))
 }
@@ -182,6 +187,66 @@ async fn worlds_move_between_servers_and_library() {
     assert!(client.call("world.purge", purge("altro")).await.is_err());
     client.call("world.purge", purge("nuovo")).await.unwrap();
     assert!(!library.join(newer.as_str().unwrap()).exists());
+
+    // A copy holds its server still until the end.
+    world(&current, "1.21.4", "grande");
+    fs::write(current.join("region/r.5.5.mca"), vec![0; 192 << 20]).unwrap();
+    let big = worlds(&mut client).await.into_iter().find(|w| w["current"] == true).unwrap()["id"].clone();
+    let copy = json!({ "worldId": big, "name": "Grande copia" });
+    let started = client.call("world.duplicate", copy).await.unwrap();
+    let refused = client.call("instance.start", target.clone()).await;
+    let state = client.call("job.get", json!({ "jobId": started["jobId"] })).await.unwrap()["state"].clone();
+    assert!(refused.is_err() || state != "running", "the server started while its world was being copied");
+    for _ in 0..400 {
+        let job = client.call("job.get", json!({ "jobId": started["jobId"] })).await.unwrap();
+        if job["state"] != "running" {
+            assert_eq!(job["state"], "done", "{job}");
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+
+    // Power goes: a world is out of the server, the database does not know yet.
+    let database = data.join("cairn.db");
+    cairn(&["daemon", "stop"]);
+    // It answers just before it leaves; the lock is free once it is gone.
+    let lock = data.join("run/daemon.lock");
+    for _ in 0..100 {
+        let free = fs::File::options().write(true).open(&lock).is_ok_and(|file| file.try_lock().is_ok());
+        if free {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let aside = library.join(big.as_str().unwrap());
+    fs::create_dir_all(&aside).unwrap();
+    fs::rename(&current, aside.join("world")).unwrap();
+    let note = json!({ "world": big, "from": folder, "from_level": "città", "to": aside, "to_level": "world",
+        "place": null, "keep": null });
+    fs::write(library.join(format!("moving-{}", big.as_str().unwrap())), note.to_string()).unwrap();
+    // A new version was coming in: the old one waits in a folder of its own.
+    let project = library.join(copy_id(&database, "Grande copia"));
+    let kept = library.join("abcdef012345");
+    fs::create_dir_all(&kept).unwrap();
+    fs::rename(project.join("world"), kept.join("world")).unwrap();
+    let project_id = project.file_name().unwrap().to_str().unwrap();
+    let note = json!({ "world": project_id, "from": home.join("niente"), "from_level": "", "to": project,
+        "to_level": "world", "place": null, "keep": "abcdef012345" });
+    fs::write(library.join(format!("moving-{project_id}")), note.to_string()).unwrap();
+    // And a world the database has never heard of.
+    world(&library.join("0123456789ab/world"), "1.21.4", "ritrovato");
+    cairn(&["daemon", "start"]);
+    let mut client = Client::connect("e2e").await.unwrap();
+    let log = fs::read_to_string(data.join("daemon.log")).unwrap_or_default();
+    let all = worlds(&mut client).await;
+    assert!(current.exists(), "not recovered: {log}");
+    assert_eq!(marker(), "grande");
+    assert_eq!(find(&all, &big)["current"], true);
+    assert_eq!(fs::read_to_string(project.join("world/marker")).unwrap(), "grande");
+    assert_eq!(find(&all, &json!("0123456789ab"))["name"], "Dal gioco");
+    assert!(!all.iter().any(|w| w["id"] == "abcdef012345"), "{all:?}");
+    let left = fs::read_dir(&library).unwrap().flatten();
+    assert!(!left.into_iter().any(|e| e.file_name().to_string_lossy().starts_with("moving-")));
 
     // Nothing half-made is left, and every job had a title.
     let left: Vec<_> = fs::read_dir(&library)

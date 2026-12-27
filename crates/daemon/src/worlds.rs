@@ -13,6 +13,7 @@ use anyhow::{bail, ensure, Context, Result};
 use cairn_protocol::{rpc::*, shim::Action};
 use cairn_store::World;
 use cairn_world::PARTS;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -24,8 +25,8 @@ use std::{
 pub(crate) const LEVEL: &str = "world";
 /// Folders being filled or emptied: never listed, removed on the next start.
 const UNFINISHED: &str = ".cairn-";
-/// The world as it was, while a longer version takes its place.
-const REPLACED: &str = "replaced-";
+/// Notes on worlds that are changing place, there only while they do.
+const MOVING: &str = "moving-";
 /// Written by Arnis in the worlds it makes.
 const PROJECT: &str = "arnis_one_world.json";
 const MAP: &str = "arnis_world_map.png";
@@ -76,6 +77,21 @@ pub(crate) fn base64(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+/// Enough to undo a move of a world after a crash.
+#[derive(Serialize, Deserialize)]
+struct Move {
+    world: String,
+    from: PathBuf,
+    from_level: String,
+    to: PathBuf,
+    to_level: String,
+    /// What the database says once the move is complete.
+    place: Option<(String, String)>,
+    /// Set when a new version takes the place of the old one: the library
+    /// folder where the old one waits.
+    keep: Option<String>,
 }
 
 /// A folder that disappears unless the work that fills it succeeds.
@@ -177,44 +193,212 @@ impl Manager {
         self.dirs.data.join("worlds")
     }
 
-    /// Removes what an interrupted import or deletion left behind, and puts
-    /// back a world whose replacement never arrived.
-    pub(crate) fn discard_unfinished_worlds(&self) {
+    /// Puts right whatever a crash or a power failure left halfway. Nothing
+    /// here deletes a world: what cannot be explained is listed.
+    pub(crate) fn recover_worlds(&self) {
         let Ok(entries) = fs::read_dir(self.library()) else { return };
+        let mut folders = Vec::new();
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             if name.starts_with(UNFINISHED) {
                 let _ = fs::remove_dir_all(entry.path());
-            }
-            let Some(id) = name.strip_prefix(REPLACED) else { continue };
-            // Without a record nobody can say where it belongs: it stays.
-            let Ok(Some(world)) = self.store.lock().unwrap().world(id) else { continue };
-            let (folder, level) = self.world_place(&world);
-            let place = folder.join(level);
-            let done = if place.exists() {
-                fs::remove_dir_all(entry.path())
+            } else if name.starts_with(MOVING) {
+                if let Err(e) = self.finish_move(&entry.path()) {
+                    eprintln!("{name}: {e:#}");
+                }
             } else {
-                fs::rename(entry.path(), &place)
-            };
-            if let Err(e) = done {
-                eprintln!("world {id}: {e}");
+                folders.push(name);
+            }
+        }
+        for id in folders {
+            if let Err(e) = self.adopt_orphan(&id) {
+                eprintln!("world {id}: {e:#}");
             }
         }
     }
 
-    /// Puts `new` where the main folder of a held world is, whole or not at all.
-    pub(crate) fn replace_world(&self, held: &Held, new: &Path) -> Result<()> {
-        let aside = self.library().join(format!("{REPLACED}{}", held.world.id));
-        ensure!(!aside.exists(), "una modifica precedente non è finita: riavvia Cairn");
-        fs::create_dir_all(self.library())?;
-        fs::rename(held.main(), &aside)?;
-        if let Err(error) = fs::rename(new, held.main()) {
-            fs::rename(&aside, held.main()).context("rimetto a posto il mondo")?;
-            return Err(error.into());
+    /// Undoes a move that never reached the database, or tidies up after one
+    /// that did.
+    fn finish_move(&self, journal: &Path) -> Result<()> {
+        let note: Move = serde_json::from_slice(&fs::read(journal)?).context("registro rovinato")?;
+        let world = self.store.lock().unwrap().world(&note.world)?;
+        match &note.keep {
+            None => {
+                if world.is_none_or(|w| w.place != note.place) {
+                    // The database still says where it was: every part goes back.
+                    for suffix in PARTS {
+                        let from = note.from.join(format!("{}{suffix}", note.from_level));
+                        let to = note.to.join(format!("{}{suffix}", note.to_level));
+                        if to.is_dir() && !from.exists() {
+                            fs::create_dir_all(&note.from)?;
+                            cairn_world::rename(&to, &from)?;
+                        }
+                    }
+                }
+            }
+            Some(keep) => {
+                let main = note.to.join(&note.to_level);
+                let old = self.library().join(keep).join(LEVEL);
+                if !main.exists() && old.is_dir() {
+                    cairn_world::rename(&old, &main)?;
+                    let _ = fs::remove_dir(self.library().join(keep));
+                } else if old.is_dir() {
+                    self.list_kept(keep, world.as_ref())?;
+                }
+            }
         }
-        // From here on the new one counts; leftovers go on the next start.
-        let _ = fs::remove_dir_all(aside);
+        Ok(fs::remove_file(journal)?)
+    }
+
+    /// Called by `start`, which would otherwise make a new world where one is
+    /// missing only for the moment.
+    pub(crate) fn finish_moves_of(&self, instance: &str) -> Result<()> {
+        let home = self.home(instance);
+        for entry in fs::read_dir(self.library()).into_iter().flatten().flatten() {
+            if !entry.file_name().to_string_lossy().starts_with(MOVING) {
+                continue;
+            }
+            let note = fs::read(entry.path()).ok().and_then(|b| serde_json::from_slice::<Move>(&b).ok());
+            if note.is_some_and(|n| n.from == home || n.to == home) {
+                self.finish_move(&entry.path())
+                    .context("il mondo di questo server è rimasto a metà di uno spostamento")?;
+            }
+        }
         Ok(())
+    }
+
+    /// A complete world in the library that the database does not know there.
+    fn adopt_orphan(&self, id: &str) -> Result<()> {
+        let main = self.library().join(id).join(LEVEL);
+        if !id.bytes().all(|b| b.is_ascii_hexdigit()) || !main.join("level.dat").is_file() {
+            return Ok(());
+        }
+        let store = self.store.lock().unwrap();
+        match store.world(id)? {
+            Some(world) => match &world.place {
+                Some((instance, folder)) if !self.home(instance).join(folder).exists() => {
+                    store.save_world(&World { place: None, ..world.clone() })
+                }
+                _ => Ok(()),
+            },
+            None => {
+                let name = cairn_world::inspect(&main).ok().and_then(|i| i.level_name);
+                store.save_world(&World {
+                    id: id.to_owned(),
+                    name: name.and_then(|n| clean_name(&n).ok()).unwrap_or_else(|| "Mondo ritrovato".into()),
+                    origin: "import".into(),
+                    place: None,
+                    trashed_at: None,
+                    created_at: now() as i64,
+                })
+            }
+        }
+    }
+
+    fn write_move(&self, note: &Move) -> Result<PathBuf> {
+        fs::create_dir_all(self.library())?;
+        let journal = self.library().join(format!("{MOVING}{}", note.world));
+        ensure!(!journal.exists(), "uno spostamento precedente non è finito: riavvia Cairn");
+        let mut file = fs::File::create(&journal)?;
+        std::io::Write::write_all(&mut file, &serde_json::to_vec(note)?)?;
+        // Without this a power failure could keep the move and lose the note.
+        file.sync_all()?;
+        Ok(journal)
+    }
+
+    /// Moves every part of a world, then records it. All of it or nothing, even
+    /// across a crash. `ready` runs in between, on the moved files.
+    fn carry(
+        &self,
+        world: &World,
+        (from, from_level): (&Path, &str),
+        place: Option<(String, String)>,
+        ready: impl FnOnce(&Path, &str) -> Result<()>,
+    ) -> Result<()> {
+        let moved = World { place: place.clone(), ..world.clone() };
+        let (to, to_level) = self.world_place(&moved);
+        let journal = self.write_move(&Move {
+            world: world.id.clone(),
+            from: from.to_owned(),
+            from_level: from_level.to_owned(),
+            to: to.clone(),
+            to_level: to_level.clone(),
+            place,
+            keep: None,
+        })?;
+        let done = cairn_world::move_parts(from, from_level, &to, &to_level).and_then(|()| {
+            ready(&to, &to_level).and_then(|()| self.store.lock().unwrap().save_world(&moved)).or_else(
+                |error| {
+                    cairn_world::move_parts(&to, &to_level, from, from_level)?;
+                    Err(error)
+                },
+            )
+        });
+        fs::remove_file(journal)?;
+        // Empty by now; a failure only leaves an empty folder.
+        let _ = fs::remove_dir(self.library().join(&world.id));
+        done
+    }
+
+    /// Lists the version of a world that was replaced, in the trash.
+    fn list_kept(&self, id: &str, of: Option<&World>) -> Result<World> {
+        let store = self.store.lock().unwrap();
+        if let Some(known) = store.world(id)? {
+            return Ok(known);
+        }
+        let name = of.map_or("Mondo", |w| w.name.as_str());
+        let kept = World {
+            id: id.to_owned(),
+            name: format!("{name} (prima della zona nuova)"),
+            origin: "copy".into(),
+            place: None,
+            trashed_at: Some(now() as i64),
+            created_at: now() as i64,
+        };
+        store.save_world(&kept)?;
+        Ok(kept)
+    }
+
+    /// Puts `new` where the main folder of a held world is, whole or not at all.
+    /// The version it replaces goes to the trash, or away if `keep` is false
+    /// because the new one contains all of it. Returns the name in the trash.
+    pub(crate) fn replace_world(&self, held: &Held, new: &Path, keep: bool) -> Result<Option<String>> {
+        let id = random_hex(12)?;
+        let old = self.library().join(&id).join(LEVEL);
+        let journal = self.write_move(&Move {
+            world: held.world.id.clone(),
+            from: new.to_owned(),
+            from_level: String::new(),
+            to: held.folder.clone(),
+            to_level: held.level.clone(),
+            place: held.world.place.clone(),
+            keep: Some(id.clone()),
+        })?;
+        let swap = || -> Result<()> {
+            fs::create_dir_all(self.library().join(&id))?;
+            cairn_world::rename(&held.main(), &old)?;
+            if let Err(error) = cairn_world::rename(new, &held.main()) {
+                // On failure the note stays, and the next start tries again.
+                cairn_world::rename(&old, &held.main()).context("rimetto a posto il mondo")?;
+                return Err(error.into());
+            }
+            Ok(())
+        };
+        if let Err(error) = swap() {
+            if held.main().exists() {
+                let _ = fs::remove_dir(self.library().join(&id));
+                fs::remove_file(journal)?;
+            }
+            return Err(error);
+        }
+        let kept = if keep {
+            Some(self.list_kept(&id, Some(&held.world))?.name)
+        } else {
+            let _ = fs::remove_dir_all(self.library().join(&id));
+            None
+        };
+        fs::remove_file(journal)?;
+        Ok(kept)
     }
 
     fn world_place(&self, world: &World) -> (PathBuf, String) {
@@ -248,7 +432,8 @@ impl Manager {
             let known = store.worlds()?;
             let here = |w: &World| w.place.as_ref().is_some_and(|(i, _)| *i == spec.id);
             for world in known.iter().filter(|w| here(w)) {
-                if !world.place.as_ref().is_some_and(|(_, f)| found.contains(f)) {
+                let gone = !world.place.as_ref().is_some_and(|(_, f)| found.contains(f));
+                if gone && !self.library().join(&world.id).exists() {
                     store.delete_world(&world.id)?;
                 }
             }
@@ -383,7 +568,7 @@ impl Manager {
             created_at: now() as i64,
         };
         let target = self.library().join(&world.id);
-        fs::rename(folder.path(), &target)?;
+        cairn_world::rename(folder.path(), &target)?;
         folder.0 = Some(target);
         self.store.lock().unwrap().save_world(&world)?;
         folder.0 = None;
@@ -439,6 +624,8 @@ impl Manager {
         Ok(self.run_job(&format!("Copia di {}", held.world.name), |manager, job| async move {
             manager
                 .new_world(job, name, "copy", move |manager, folder| {
+                    // Whole, lock included: naming only its fields would leave the lock outside.
+                    let held = held;
                     let (all, mut before) = (cairn_world::parts(&held.folder, &held.level), 0);
                     let sizes =
                         all.iter().map(|(_, p)| cairn_world::tree_size(p)).collect::<Result<Vec<_>>>()?;
@@ -548,12 +735,7 @@ impl Manager {
 
     /// Moves a server's world to the library.
     fn shelve(&self, held_folder: &Path, world: &World, level: &str) -> Result<()> {
-        cairn_world::move_parts(held_folder, level, &self.library().join(&world.id), LEVEL)?;
-        let saved = self.store.lock().unwrap().save_world(&World { place: None, ..world.clone() });
-        saved.or_else(|error| {
-            cairn_world::move_parts(&self.library().join(&world.id), LEVEL, held_folder, level)?;
-            Err(error)
-        })
+        self.carry(world, (held_folder, level), None, |_, _| Ok(()))
     }
 
     /// Takes a world out of its server, which makes a new one on its next start.
@@ -621,41 +803,24 @@ impl Manager {
         if let Some(old) = &old {
             self.shelve(&home, old, &level)?;
         }
-        let enter = || -> Result<()> {
-            // Leftovers without a level.dat are not a world, but may be somebody's.
-            cairn_world::move_parts(&held.folder, &held.level, &home, &level)?;
-            let place = Some((instance.to_owned(), level.clone()));
-            let ready = cairn_world::adapt(&home, &level, paper)
-                .and_then(|()| self.store.lock().unwrap().save_world(&World { place, ..held.world.clone() }));
-            ready.or_else(|error| {
-                cairn_world::move_parts(&home, &level, &held.folder, &held.level)?;
-                Err(error)
-            })
-        };
-        if let Err(error) = enter() {
+        // Leftovers without a level.dat are not a world, but may be somebody's:
+        // they make this fail rather than disappear.
+        let place = Some((instance.to_owned(), level.clone()));
+        let adapt = |folder: &Path, level: &str| cairn_world::adapt(folder, level, paper);
+        if let Err(error) = self.carry(&held.world, (&held.folder, &held.level), place, adapt) {
             if let Some(old) = &old {
-                cairn_world::move_parts(&self.library().join(&old.id), LEVEL, &home, &level)?;
-                self.store.lock().unwrap().save_world(old)?;
+                let library = self.library().join(&old.id);
+                self.carry(old, (&library, LEVEL), old.place.clone(), |_, _| Ok(()))?;
             }
             return Err(error.context("il mondo di prima è rimasto al suo posto"));
         }
-        // Empty by now; a failure only leaves an empty folder.
-        let _ = fs::remove_dir(&held.folder);
         Ok(old)
     }
 
     /// Moves a held library world into an instance that has none.
     pub(crate) fn lend_world(&self, instance: &str, held: &Held) -> Result<()> {
-        let home = self.home(instance);
-        cairn_world::move_parts(&held.folder, &held.level, &home, LEVEL)?;
         let place = Some((instance.to_owned(), LEVEL.to_owned()));
-        let saved = self.store.lock().unwrap().save_world(&World { place, ..held.world.clone() });
-        if let Err(error) = saved {
-            cairn_world::move_parts(&home, LEVEL, &held.folder, &held.level)?;
-            return Err(error);
-        }
-        let _ = fs::remove_dir(&held.folder);
-        Ok(())
+        self.carry(&held.world, (&held.folder, &held.level), place, |_, _| Ok(()))
     }
 
     /// Sets the current world aside: the server makes a new one, from `seed`.
@@ -675,6 +840,12 @@ impl Manager {
             if let Some(old) = &old {
                 manager.shelve(&home, old, &level_name(&properties))?;
             }
+            let left = home.join(level_name(&properties));
+            ensure!(
+                !left.exists(),
+                "la cartella {} c'è ancora ma non la riconosco come mondo: il server riaprirebbe quella",
+                left.display()
+            );
             guard::write(&home, &guard::set_value(&properties, "level-seed", &guard::escape(&seed)))?;
             let before = guard::value(&properties, "level-seed").unwrap_or_default().to_owned();
             manager.audit(&instance, "level-seed", &before, &seed)?;

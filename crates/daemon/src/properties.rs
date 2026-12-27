@@ -841,28 +841,38 @@ impl Manager {
             return Ok(json!(outcome));
         }
 
-        let mut memory = self.memory(&id);
+        let memory = self.memory(&id);
         let mut protocol = self.management(&memory).await;
+        let mut learned = Vec::new();
         for (key, value) in changes {
             let told = self.tell(&id, &key, &value, protocol.as_mut()).await;
-            let before = memory.active.get(&key).cloned().unwrap_or_else(|| current(&key));
+            let live = matches!(told, Ok(true));
             let state = match told {
                 Ok(true) => {
-                    memory.active.insert(key.clone(), value.clone());
+                    let before = memory.active.get(&key).cloned().unwrap_or_else(|| current(&key));
                     self.audit(&id, &key, &before, &value)?;
                     json!({ "state": "live" })
                 }
                 Ok(false) => json!({ "state": "restart" }),
                 Err(e) => json!({ "state": "restart", "problem": format!("{e:#}") }),
             };
+            outcome.insert(key.clone(), state);
+            learned.push((key, value, live));
+        }
+        // Telling took a while: what others wrote meanwhile must survive.
+        let _guard = self.transition.lock().await;
+        let mut memory = self.memory(&id);
+        let file = all_values(&guard::read(&home)?.unwrap_or_default());
+        for (key, value, live) in learned {
+            if live {
+                memory.active.insert(key.clone(), value.clone());
+            }
             // Also after a live change, unless the server saved it by itself.
-            let file = all_values(&guard::read(&home)?.unwrap_or_default());
             if file.get(&key) == Some(&value) {
                 memory.pending.remove(&key);
             } else {
-                memory.pending.insert(key.clone(), value);
+                memory.pending.insert(key, value);
             }
-            outcome.insert(key, state);
         }
         self.save_memory(&id, &memory)?;
         Ok(json!(outcome))

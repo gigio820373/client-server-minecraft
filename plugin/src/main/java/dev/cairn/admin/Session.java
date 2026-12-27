@@ -35,6 +35,7 @@ final class Session implements Runnable {
     private final Map<String, JsonObject> answered = new LinkedHashMap<>();
     private Link accepted = Link.CLOSED;
     private String client = "";
+    private volatile boolean greeted;
     private OutputStream out;
     private long second;
     private int inSecond;
@@ -101,7 +102,7 @@ final class Session implements Runnable {
                 && theirs.length() <= 128
                 && Wire.same(string(answer, "proof"), Wire.proof(current.key(), "client", mine, theirs));
         if (!known) {
-            audit.write("", "link", "", "refused");
+            audit.refused();
             // Slows down guessing without holding anything else up.
             pause(500);
             throw new Fail(Fail.Code.FORBIDDEN, "chiave non valida");
@@ -111,6 +112,7 @@ final class Session implements Runnable {
             throw new Fail(Fail.Code.NOT_SUPPORTED, "versione del protocollo non gestita");
         }
         accepted = current;
+        greeted = true;
         client = clean(string(answer, "client"), 80);
         JsonObject welcome = about.get();
         welcome.addProperty("ok", true);
@@ -274,6 +276,10 @@ final class Session implements Runnable {
             close();
         }
         return true;
+    }
+
+    boolean isGreeted() {
+        return greeted;
     }
 
     void close() {

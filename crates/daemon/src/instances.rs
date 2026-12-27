@@ -254,6 +254,7 @@ impl Manager {
         ensure!(self.ask(id, Action::Status).await.is_none(), "instance is already running");
         self.ensure_not_restoring(id)?;
         self.recover_restore(id)?;
+        self.finish_moves_of(id)?;
         self.prepare_properties(&spec)?;
         if let Some(server) = &spec.server {
             crate::guard::ensure_safe_to_expose(&self.home(id), server.lan)?;
@@ -439,6 +440,8 @@ impl Manager {
 
     /// A half-restored server is worse than a slow exit.
     pub async fn finish_copies(&self) {
+        // A map can take hours, and what it did is kept for another time.
+        self.jobs.cancel_all_asking();
         let deadline = Instant::now() + Duration::from_secs(10 * 60);
         while !self.busy.lock().unwrap().is_empty() && Instant::now() < deadline {
             sleep(Duration::from_millis(200)).await;

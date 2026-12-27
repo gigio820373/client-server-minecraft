@@ -16,6 +16,21 @@ final class Audit {
         this.file = file;
     }
 
+    private long lastRefusal;
+    private int unwritten;
+
+    /** At most one line a minute: refusals must not push the history out. */
+    synchronized void refused() {
+        long now = System.currentTimeMillis();
+        if (now - lastRefusal < 60_000) {
+            unwritten++;
+            return;
+        }
+        lastRefusal = now;
+        write("", "link", unwritten == 0 ? "" : "altri " + unwritten + " prima", "refused");
+        unwritten = 0;
+    }
+
     synchronized void write(String client, String operation, String about, String outcome) {
         JsonObject line = new JsonObject();
         line.addProperty("at", System.currentTimeMillis() / 1000);

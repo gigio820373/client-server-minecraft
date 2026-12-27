@@ -131,7 +131,12 @@ test("the map asks before touching land that exists", async () => {
   const add = await screen.findByRole("button", { name: "Aggiungi la zona" });
   await waitFor(() => expect(add).toHaveProperty("disabled", false));
   await user.click(add);
-  await user.click(await screen.findByRole("button", { name: /Sostituisci quel terreno/ }, { timeout: 3000 }));
+  await screen.findByRole("button", { name: /Sostituisci quel terreno in Isola/ }, { timeout: 3000 });
+  // Another request is another question.
+  await user.type(screen.getByLabelText("Nome"), "x");
+  expect(screen.queryByRole("button", { name: /Sostituisci quel terreno/ })).toBeNull();
+  await user.clear(screen.getByLabelText("Nome"));
+  await user.click(screen.getByRole("button", { name: /Sostituisci quel terreno/ }));
   const [first, second] = sent("map.generate");
   expect(first).toMatchObject({ worldId: "w1", overwrite: false, project: false, settings: { winter: true, "no-buildings": false } });
   expect(second).toMatchObject({ overwrite: true });
@@ -161,7 +166,12 @@ test("settings show what is in use and what waits", async () => {
   await user.click(screen.getByLabelText(/online-mode/));
   const save = screen.getByRole("button", { name: "Salva 1 modifica" });
   expect(save).toHaveProperty("disabled", true);
-  await user.click(screen.getByRole("checkbox", { name: /Ho capito: i giocatori cambiano identità/ }));
+  const consent = () => screen.getByRole("checkbox", { name: /Ho capito: i giocatori cambiano identità/ });
+  await user.click(consent());
+  await user.click(screen.getByRole("button", { name: "Annulla" }));
+  await user.click(screen.getByLabelText(/online-mode/));
+  expect(consent()).toHaveProperty("checked", false);
+  await user.click(consent());
   await user.click(save);
   await screen.findByText("1 dal prossimo avvio.");
   expect(sent("properties.set")).toEqual([{ instanceId: "a1", changes: { "online-mode": "false" }, identities: true }]);

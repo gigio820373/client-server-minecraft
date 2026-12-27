@@ -14,6 +14,8 @@ final class Fail extends RuntimeException {
         CONFLICT,
         TIMEOUT,
         CANCELLED,
+        /** Something was done before it stopped; the message says how much. */
+        PARTIAL,
         INTERNAL
     }
 

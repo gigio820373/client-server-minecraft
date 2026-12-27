@@ -46,6 +46,16 @@ final class Stub implements Edits.Ticks, Edits.Blocks {
     }
 
     @Override
+    public boolean wasUsed(int x, int y, int z) {
+        return false;
+    }
+
+    @Override
+    public String identity(String world) {
+        return "finto";
+    }
+
+    @Override
     public void set(int x, int y, int z, String state) {
         land.put(List.of(x, y, z), state);
     }
@@ -89,7 +99,7 @@ final class Stub implements Edits.Ticks, Edits.Blocks {
                 {"whitelistOn":true,"whitelist":["Gigi","Marta"],"operators":["Gigi"]}"""));
         all.add("access.set", Permission.PLAYERS_WRITE, call -> new JsonObject());
         all.add("edits.list", Permission.BLOCKS_READ, call -> edits.list());
-        all.addSlow("blocks.preview", Permission.BLOCKS_READ, call -> edits.preview("world", fill(call), call).json());
+        all.addSlow("blocks.preview", Permission.BLOCKS_READ, call -> edits.preview("world", fill(call), false, call).json());
         all.add("settings.set", Permission.SETTINGS_WRITE, call -> new JsonPrimitive(call.text("value")));
         all.add("inventory.set", Permission.INVENTORIES_WRITE, call -> new JsonPrimitive("mai"));
         all.add("block.get", Permission.BLOCKS_READ, call -> new JsonPrimitive(stub.get(call.whole("x", 0, 99), 64, 0)));
@@ -105,7 +115,8 @@ final class Stub implements Edits.Ticks, Edits.Blocks {
             return json;
         });
         all.addSlow("blocks.apply", Permission.BLOCKS_WRITE, call -> {
-            List<Edits.Change> changes = call.args().has("uploadId") ? uploaded : fill(call);
+            List<Edits.Change> changes = call.args().has("uploadId") ? new ArrayList<>(uploaded) : fill(call);
+            uploaded.clear();
             Edits.sort(changes);
             return edits.apply(call.text("world"), changes, false, call).json();
         });

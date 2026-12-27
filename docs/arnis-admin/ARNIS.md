@@ -13,34 +13,33 @@ Cairn scarica il programma dalle release ufficiali, sempre nella versione 3.6.0,
 
 ## Matrice delle funzioni
 
-Letta da `src/args.rs` della 3.6.0. "Esistente" era già in Cairn 0.6.1; "motore" è scritto e accettato dal programma vero,
-ma manca ancora la schermata; "previsto" non è ancora scritto.
+Letta da `src/args.rs` della 3.6.0. "Esistente" era già in Cairn 0.6.1; "fatto" è nell'app e accettato dal programma vero; "previsto" non è ancora scritto.
 
 | Funzione | Opzione | Stato |
 |---|---|---|
 | Zona rettangolare | `--bbox` | esistente |
-| Zona poligonale, anche più d'una e da GeoJSON | `--polygon`, `--polygon-file` | motore |
+| Zona poligonale, anche più d'una e da GeoJSON | `--polygon`, `--polygon-file` | fatto |
 | Punto di partenza | `--spawn-lat`, `--spawn-lng` | esistente |
-| Terreno reale, piatto, solo terreno, blueprint | `--mode` | motore |
-| Scala, rilievo, livello del suolo, altezza massima | `--scale`, `--height-multiplier`, `--ground-level`, `--vanilla-height`, `--min-y`, `--max-y` | motore |
-| Rotazione e allineamento alle strade | `--rotation`, `--align-to-streets` | motore |
-| Allagamento | `--flood-level` | motore |
-| Riempimento, grotte, minerali | `--fillground`, `--caves`, `--cave-style`, `--cave-biomes`, `--cave-ores`, `--cave-seed` | motore |
-| Edifici, interni, facciate, dati aggiuntivi | `--no-buildings`, `--interior`, `--building-facades`, `--overture` | motore |
-| Facciate da fotografie | `--mapillary-facades` | motore, con token dell'utente |
-| Strade, insegne, oggetti 3D | `--road-detail`, `--lowered-streets`, `--signage`, `--props` | motore |
-| Alberi, campi, copertura reale | `--max-tree-size`, `--fields`, `--canopy-height`, `--tree-realm` | motore |
-| LiDAR e misure | `--lidar`, `--garden-detail`, `--measured-*`, `--lidar-max-mb` | motore |
-| Inverno, post-apocalittico, Natale | `--winter`, `--post-apocalyptic`, `--christmas` | motore |
-| Veicoli, pedoni, semafori, inseguimenti | `--moving-vehicles`, `--pedestrians`, `--traffic-lights`, `--police-chase` | motore |
-| Eventi | `--zombie-outbreak`, `--disasters`, `--discoveries` | motore |
-| Luna e Marte | `--body`, `--body-gravity` | motore |
-| One World, a celle | `--one-world`, `--world-name`, `--origin` | motore |
-| Live One World | `--live`, `--live-version`, `--live-port` | previsto, solo Vanilla |
+| Terreno reale, piatto, solo terreno, blueprint | `--mode` | fatto |
+| Scala, rilievo, livello del suolo, altezza massima | `--scale`, `--height-multiplier`, `--ground-level`, `--vanilla-height`, `--min-y`, `--max-y` | fatto |
+| Rotazione e allineamento alle strade | `--rotation`, `--align-to-streets` | fatto |
+| Allagamento | `--flood-level` | fatto |
+| Riempimento, grotte, minerali | `--fillground`, `--caves`, `--cave-style`, `--cave-biomes`, `--cave-ores`, `--cave-seed` | fatto |
+| Edifici, interni, facciate, dati aggiuntivi | `--no-buildings`, `--interior`, `--building-facades`, `--overture` | fatto |
+| Facciate da fotografie | `--mapillary-facades` | fatto, con token dell'utente; mai provato con dati veri |
+| Strade, insegne, oggetti 3D | `--road-detail`, `--lowered-streets`, `--signage`, `--props` | fatto |
+| Alberi, campi, copertura reale | `--max-tree-size`, `--fields`, `--canopy-height`, `--tree-realm` | fatto |
+| LiDAR e misure | `--lidar`, `--garden-detail`, `--measured-*`, `--lidar-max-mb` | fatto |
+| Inverno, post-apocalittico, Natale | `--winter`, `--post-apocalyptic`, `--christmas` | fatto |
+| Veicoli, pedoni, semafori, inseguimenti | `--moving-vehicles`, `--pedestrians`, `--traffic-lights`, `--police-chase` | fatto |
+| Eventi | `--zombie-outbreak`, `--disasters`, `--discoveries` | fatto |
+| Luna e Marte | `--body`, `--body-gravity` | fatto |
+| One World, a celle | `--one-world`, `--world-name`, `--origin` | fatto |
+| Live One World | `--live`, `--live-version`, `--live-port`, `--live-lan` | scritto, mai avviato con Minecraft; solo Vanilla |
 | Dati OSM locali | `--file`, `--save-json-file`, `--osm-pbf` | previsto |
-| Anteprima dall'alto del mondo creato | `--map-preview` | motore |
+| Anteprima dall'alto del mondo creato | `--map-preview` | fatto |
 | Anteprima di grotte e clima, senza generare | `--cave-zone-map`, `--climate-map` | previsto |
-| LOD per Distant Horizons e Voxy | `--dh-lod`, `--voxy-lod` | motore |
+| LOD per Distant Horizons e Voxy | `--dh-lod`, `--voxy-lod` | fatto |
 | Bedrock | `--bedrock` | da valutare: solo se il file si apre davvero |
 | Luanti e Hytale | `--luanti`, `--hytale` | escluso: Cairn gestisce Minecraft |
 | Leaf B_Linear | `--region-format` | escluso: Cairn non offre Leaf |
@@ -74,6 +73,14 @@ L'elenco completo è in "License and Credits" di Arnis (`src/gui/js/license.js`)
 
 Nessuno di questi mondi è ancora stato aperto da un server Minecraft: serve l'EULA. Facciate da fotografie (token Mapillary), LiDAR e
 progetti a celle sopra 4 km² non sono provati con dati veri.
+
+## Live One World
+
+È un server come gli altri nell'elenco di Cairn, ma lo avvia Arnis. Si crea solo accettando l'EULA nell'app. Il suo mondo compare in
+"I miei mondi" e, a server spento, si può ampliare, togliere o esportare.
+
+Arnis salva solo quando riceve Ctrl+C: il supervisore gli manda quel segnale e aspetta fino a tre minuti prima di chiuderlo. Mentre è
+acceso non si fanno backup, perché il terreno cambia di continuo. Arnis usa RCON al suo interno, solo su questo computer.
 
 ## Progetti One World
 

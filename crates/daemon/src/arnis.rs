@@ -640,14 +640,15 @@ impl Manager {
 
         let made = world_in(&output).context("Arnis non ha creato il mondo")?;
         std::fs::write(made.join(CREDITS_FILE), CREDITS)?;
+        let mut kept = None;
         let (id, damaged) = match held {
             Some(held) => {
-                self.extend_project(job, &held, &made, request.overwrite).await?;
+                kept = self.extend_project(job, &held, &made, request.overwrite).await?;
                 (held.world.id.clone(), Vec::new())
             }
             None => {
                 let folder = self.unfinished()?;
-                std::fs::rename(&made, folder.path().join(LEVEL))?;
+                cairn_world::rename(&made, &folder.path().join(LEVEL))?;
                 let (world, damaged) = self.list_world(job, folder, request.name.clone(), "arnis")?;
                 (world.id, damaged)
             }
@@ -671,7 +672,7 @@ impl Manager {
             false => None,
         };
         Ok(
-            json!({ "worldId": id, "damaged": damaged, "exported": exported, "problem": problem, "credits": CREDITS }),
+            json!({ "kept": kept, "worldId": id, "damaged": damaged, "exported": exported, "problem": problem, "credits": CREDITS }),
         )
     }
 
@@ -683,7 +684,7 @@ impl Manager {
         held: &Held,
         made: &Path,
         overwrite: bool,
-    ) -> Result<()> {
+    ) -> Result<Option<String>> {
         self.progress(job, "Confronto con quello che c'era", 0, None);
         let (old, new) = (held.main(), made.to_owned());
         let changed = tokio::task::spawn_blocking(move || cairn_world::changed_chunks(&old, &new)).await??;
@@ -699,7 +700,7 @@ impl Manager {
             self.back_up_before_change(&held.busy, "prima di aggiungere una zona").await?;
             self.audit(instance, "world", &held.world.name, "nuova zona dalla mappa")?;
         }
-        self.replace_world(held, made)
+        self.replace_world(held, made, changed > 0)
     }
 }
 

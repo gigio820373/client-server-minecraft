@@ -64,7 +64,7 @@ async fn main() -> Result<()> {
         }
     };
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
-    manager.discard_unfinished_worlds();
+    manager.recover_worlds();
     manager.discard_old_map_work();
     manager.prune_map_cache();
     manager.refresh().await;

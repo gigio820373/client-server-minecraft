@@ -10,7 +10,7 @@ mod structure;
 
 pub use archive::{copy_tree, export, import, tree_size, Progress};
 pub use chunks::changed_chunks;
-pub use layout::{adapt, move_parts, parts, PARTS};
+pub use layout::{adapt, move_parts, parts, rename, PARTS};
 pub use preview::{pixels, thumbnail};
 pub use structure::{cut, read_structure, Structure, MAX_BLOCKS};
 
@@ -80,10 +80,95 @@ fn read_nbt(path: &Path) -> Result<Compound> {
         .read_to_end(&mut bytes)
         .with_context(|| format!("{} è rovinato", path.display()))?;
     ensure!(bytes.len() as u64 <= MAX_NBT, "{} è troppo grande", path.display());
+    ensure!(is_shallow(&bytes), "{} è rovinato", path.display());
     match fastnbt::from_bytes(&bytes).with_context(|| format!("{} è rovinato", path.display()))? {
         Value::Compound(map) => Ok(map),
         _ => bail!("{} non contiene un mondo", path.display()),
     }
+}
+
+/// Minecraft's own limit. The parser calls itself once per level, so a small
+/// file made of nested lists would end the whole program.
+const MAX_DEPTH: usize = 512;
+
+/// Whether the tags are well formed and not nested beyond reason. Uses no
+/// recursion itself.
+pub(crate) fn is_shallow(bytes: &[u8]) -> bool {
+    /// What is still open: a compound, or a list with this many items to go.
+    enum Open {
+        Compound,
+        List(u8, usize),
+    }
+    fn walk(mut rest: &[u8]) -> Option<()> {
+        fn take<'a>(rest: &mut &'a [u8], count: usize) -> Option<&'a [u8]> {
+            let (taken, left) = rest.split_at_checked(count)?;
+            *rest = left;
+            Some(taken)
+        }
+        let number =
+            |rest: &mut &[u8]| Some(i32::from_be_bytes(take(rest, 4)?.try_into().ok()?).max(0) as usize);
+        let string = |rest: &mut &[u8]| {
+            let length = u16::from_be_bytes(take(rest, 2)?.try_into().ok()?);
+            take(rest, usize::from(length)).map(drop)
+        };
+        if take(&mut rest, 1)? != [10] {
+            return None;
+        }
+        string(&mut rest)?;
+        let mut open = vec![Open::Compound];
+        while let Some(top) = open.last_mut() {
+            let kind = match top {
+                Open::Compound => match take(&mut rest, 1)?[0] {
+                    0 => {
+                        open.pop();
+                        continue;
+                    }
+                    kind => {
+                        string(&mut rest)?;
+                        kind
+                    }
+                },
+                Open::List(_, 0) => {
+                    open.pop();
+                    continue;
+                }
+                Open::List(kind, left) => {
+                    *left -= 1;
+                    *kind
+                }
+            };
+            match kind {
+                1 => drop(take(&mut rest, 1)?),
+                2 => drop(take(&mut rest, 2)?),
+                3 | 5 => drop(take(&mut rest, 4)?),
+                4 | 6 => drop(take(&mut rest, 8)?),
+                7 | 11 | 12 => {
+                    let each = [1, 4, 8][usize::from(kind.saturating_sub(10))];
+                    let count = number(&mut rest)?;
+                    take(&mut rest, count.checked_mul(each)?)?;
+                }
+                8 => string(&mut rest)?,
+                9 => {
+                    let kind = take(&mut rest, 1)?[0];
+                    let count = number(&mut rest)?;
+                    // An item takes at least a byte, except where there is nothing.
+                    if count > rest.len() {
+                        return None;
+                    }
+                    if kind != 0 {
+                        open.push(Open::List(kind, count));
+                    }
+                }
+                10 => open.push(Open::Compound),
+                _ => return None,
+            }
+            if open.len() > MAX_DEPTH {
+                return None;
+            }
+        }
+        Some(())
+    }
+    walk(bytes).is_some()
 }
 
 /// Bedrock writes a small header and plain little-endian NBT.
@@ -279,6 +364,44 @@ pub(crate) mod tests {
         assert!(inspect(&dir.0).is_ok());
         fs::remove_file(dir.0.join("level.dat_old")).unwrap();
         assert!(inspect(&dir.0).is_err());
+    }
+
+    #[test]
+    fn nested_without_end_is_refused_before_it_is_read() {
+        // Lists in lists in lists: two hundred thousand of them in one megabyte.
+        let mut bomb = vec![10, 0, 0, 9, 0, 1, b'x'];
+        for _ in 0..200_000 {
+            bomb.extend([9, 0, 0, 0, 1]);
+        }
+        assert!(!is_shallow(&bomb));
+        let dir = Dir::new("depth");
+        let mut out = flate2::write::GzEncoder::new(
+            fs::File::create(dir.0.join("level.dat")).unwrap(),
+            flate2::Compression::fast(),
+        );
+        out.write_all(&bomb).unwrap();
+        out.finish().unwrap();
+        assert!(inspect(&dir.0).is_err());
+
+        // What is allowed must also be readable on a small stack.
+        let mut deep = Value::Int(1);
+        for _ in 0..500 {
+            deep = Value::List(vec![deep]);
+        }
+        let mixed = map(vec![
+            ("deep", deep),
+            ("long", Value::LongArray(fastnbt::LongArray::new(vec![1, 2]))),
+            ("bytes", Value::ByteArray(fastnbt::ByteArray::new(vec![1, 2, 3]))),
+            ("ints", Value::IntArray(fastnbt::IntArray::new(vec![4]))),
+            ("text", Value::String("è".into())),
+            ("empty", Value::List(vec![])),
+            ("doubles", Value::List(vec![Value::Double(1.0), Value::Double(2.0)])),
+        ]);
+        let bytes = fastnbt::to_bytes(&mixed).unwrap();
+        assert!(is_shallow(&bytes));
+        assert!(!is_shallow(&bytes[..bytes.len() - 3]));
+        let read = move || fastnbt::from_bytes::<Value>(&bytes).is_ok();
+        assert!(std::thread::Builder::new().stack_size(2 << 20).spawn(read).unwrap().join().unwrap());
     }
 
     #[test]

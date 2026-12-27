@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rpc } from "./api";
 import { recall, remember } from "./format";
 import MapOptions, { type MapSetting, type Values } from "./MapOptions";
@@ -54,6 +54,8 @@ interface Check {
 interface Done {
   worldId: string;
   exported: string | null;
+  /** The version replaced, now in the trash. */
+  kept: string | null;
   problem: string | null;
   damaged: string[];
 }
@@ -82,8 +84,9 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
   const [token, setToken] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  /** The engine asked before touching land that already exists. */
-  const [asked, setAsked] = useState(false);
+  /** The request that would change existing land: consent is for that one only. */
+  const [asked, setAsked] = useState("");
+  const sentKey = useRef("");
 
   const load = useCallback(async () => {
     try {
@@ -103,9 +106,9 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
 
   const done = useCallback(
     (result: Done) => {
-      setAsked(false);
+      setAsked("");
       setMessage(
-        ["Fatto: il mondo è in \"I miei mondi\".", result.exported && `Copia .zip: ${result.exported}`].filter(Boolean).join(" "),
+        ["Fatto: il mondo è in \"I miei mondi\".", result.kept && `La versione di prima è nel cestino: ${result.kept}.`, result.exported && `Copia .zip: ${result.exported}`].filter(Boolean).join(" "),
       );
       if (result.problem) setError(`Il mondo è pronto, ma: ${result.problem}`);
       void load();
@@ -113,7 +116,7 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
     [load],
   );
   const failed = useCallback((text: string) => {
-    setAsked(text.includes("chunk già esistenti"));
+    setAsked(text.includes("chunk già esistenti") ? sentKey.current : "");
     setError(text);
   }, []);
   const { job, running, start, cancel } = useJob<Done>(done, failed);
@@ -155,7 +158,8 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
   function generate(overwrite: boolean) {
     setError("");
     setMessage("");
-    setAsked(false);
+    setAsked("");
+    sentKey.current = key;
     void start("map.generate", { ...request, instanceId: growing ? undefined : server || undefined, export: exportZip, overwrite });
   }
 
@@ -206,6 +210,7 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
             <select className="field" aria-label="Zone salvate" value={opened} onChange={(e) => {
               const item = saved.find((s) => s.id === e.target.value);
               if (item) open(item);
+              else setOpened("");
             }}>
               <option value="">Zone salvate…</option>
               {saved.map((s) => (
@@ -362,7 +367,9 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
             {growing ? "Aggiungi la zona" : "Crea il mondo"}
           </button>
           <button className="button" disabled={!name.trim()} onClick={() => void act(async () => {
-            const { id } = await rpc<{ id: string }>("map.save", { id: opened, name, request });
+            // Another name is another zone: the one opened before stays as it was.
+            const same = saved.find((s) => s.id === opened)?.name === name.trim();
+            const { id } = await rpc<{ id: string }>("map.save", { id: same ? opened : "", name, request });
             setOpened(id);
           })}>
             Salva la zona
@@ -382,9 +389,9 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
         )}
         {message && <p className="text-moss select-text">{message}</p>}
         {error && <p className="text-rust select-text">{error}</p>}
-        {asked && (
-          <button className="button text-rust" onClick={() => generate(true)}>
-            Sostituisci quel terreno, costruzioni comprese
+        {asked === key && !running && (
+          <button className="button text-rust" disabled={heavy && !accepted} onClick={() => generate(true)}>
+            Sostituisci quel terreno in {current?.name}, costruzioni comprese
           </button>
         )}
       </section>

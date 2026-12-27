@@ -44,6 +44,9 @@ fn meaning(stored: &[u8]) -> Option<Value> {
         2 => flate2::read::ZlibDecoder::new(packed).take(crate::MAX_NBT).read_to_end(&mut plain).ok()?,
         _ => return None,
     };
+    if !crate::is_shallow(&plain) {
+        return None;
+    }
     let mut value: Value = fastnbt::from_bytes(&plain).ok()?;
     if let Value::Compound(root) = &mut value {
         // Only says when the chunk was last written.
