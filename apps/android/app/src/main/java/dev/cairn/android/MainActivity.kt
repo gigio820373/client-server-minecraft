@@ -182,7 +182,7 @@ private fun StorageCard(engine: Engine, tick: Int) {
 
 /** A button that asks before doing what cannot be undone. */
 @Composable
-private fun Confirm(label: String, question: String, enabled: Boolean = true, onYes: () -> Unit) {
+fun Confirm(label: String, question: String, enabled: Boolean = true, onYes: () -> Unit) {
     var ask by remember { mutableStateOf(false) }
     val colour = if (label in setOf("Elimina", "Termina", "✕") && enabled) Red else Color.Unspecified
     TextButton({ ask = true }, enabled = enabled) { Text(label, color = colour) }
@@ -403,7 +403,7 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
         TextButton({ engine.store.setProperties(id, mapOf("server-port" to "$next")); engine.error = null; engine.refresh() }) { Text("Usa la porta $next") }
     }
     val tabs = listOfNotNull(
-        "console" to "Console", "amici" to "Amici", "backup" to "Backup", "mod" to "Mod", "file" to "File",
+        "console" to "Console", "amici" to "Amici", "mondi" to "Mondi", "impostazioni" to "Impostazioni", "backup" to "Backup", "mod" to "Mod", "file" to "File",
         if (Providers.plugins(server.type)) "aiutante" to "Aiutante" else null, "opzioni" to "Opzioni",
     )
     ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }, edgePadding = 0.dp) {
@@ -413,17 +413,21 @@ private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) 
         when (tab) {
             "console" -> "Cosa scrive il server. Quando compare \"Done\" è pronto."
             "amici" -> "Per far entrare i tuoi amici: ammetti i nomi, poi scegli come si collegano."
+            "mondi" -> "Cambia mondo senza perdere quello di adesso."
+            "impostazioni" -> "Come si gioca su questo server, spiegato."
             "backup" -> "Copie del mondo, per tornare indietro se qualcosa va storto."
             "mod" -> "Aggiunte che cambiano il gioco."
             "file" -> "Le configurazioni del server."
             "aiutante" -> "L'aiutante che lavora con voi dentro al gioco."
-            else -> "Memoria, prestazioni e mondo."
+            else -> "Memoria e prestazioni."
         }
     )
     when (tab) {
         "console" -> ConsoleTab(engine, mine, tick)
         "aiutante" -> HelperTab(engine, server, stopped)
         "amici" -> Friends(engine, server, tick, mine, running, stopped)
+        "mondi" -> WorldsTab(engine, server, tick, stopped)
+        "impostazioni" -> PropertiesTab(engine, server, tick, stopped)
         "backup" -> BackupTab(engine, server, tick, stopped)
         "mod" -> Mods(engine, server, tick, stopped)
         "file" -> Files(engine, server, stopped)
@@ -671,15 +675,7 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
     var sure by remember { mutableStateOf(false) }
     var applied by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val pickWorld = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) engine.importWorld(server.id) { context.contentResolver.openInputStream(uri)!! }
-    }
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        Box1 {
-            Text("Mondo da mappa vera", fontWeight = FontWeight.Bold)
-            Note("Crea la zona sul PC o Mac (\"Mappa vera\"), copia qui il file .zip e importalo. Il mondo attuale viene messo da parte. Mondi Arnis: crediti Arnis e © OpenStreetMap contributors.")
-            Button({ pickWorld.launch(arrayOf("*/*")) }, enabled = stopped && engine.busy == null) { Text("Importa mondo (.zip)") }
-        }
         Note("Memoria: $memory MB (consigliata ${engine.suggestedMemoryMb()})")
         Slider(memory.toFloat(), { memory = (it.toInt() / 128) * 128 }, valueRange = 512f..maxOf(1024f, engine.totalMemoryMb() * 0.6f),
             enabled = stopped, onValueChangeFinished = { engine.store.save(server.copy(memoryMb = memory)) })

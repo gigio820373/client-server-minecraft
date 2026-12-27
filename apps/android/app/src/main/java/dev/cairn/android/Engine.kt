@@ -36,7 +36,7 @@ class Engine(private val context: Context) {
 
     init {
         // Before any other job: nothing is being created yet.
-        work.execute { runCatching { store.discardUnfinished() } }
+        work.execute { runCatching { store.discardUnfinished() }; runCatching { worlds.recover() } }
     }
 
     /** News for the bots: started, stopped, who joined. */
@@ -355,38 +355,49 @@ class Engine(private val context: Context) {
         }.also { it.start() }
     }
 
-    /** Replaces a stopped server's world with one from a .zip; the old world is kept aside. */
+    val worlds by lazy { Worlds(store.root) }
+
+    private fun level(id: String) = Worlds.levelName(store.property(id, "level-name")?.let(Property::unescape))
+
+    private fun requireOff(id: String) = require(active?.id != id) { "Ferma prima il server" }
+
+    /** Replaces a stopped server's world with one from a .zip; the old one is kept aside. */
     fun importWorld(id: String, open: () -> java.io.InputStream) = job("Importo il mondo") {
-        require(active?.id != id) { "Ferma prima il server" }
-        val game = store.game(id)
-        val stamp = System.currentTimeMillis()
-        // A fresh folder: whatever fails, the current world is untouched.
-        val work = File(game, "import-$stamp").apply { mkdirs() }
-        try {
-        WorldZip.unpack(open(), work)
-        val world = work.walkTopDown().maxDepth(3).filter { File(it, "level.dat").isFile }
-            .minByOrNull { it.path.length } ?: error("Nel file .zip non c'è un mondo (manca level.dat)")
-        val level = store.property(id, "level-name")?.takeIf { it.matches(Regex("[\\w .-]+")) && !it.startsWith(".") } ?: "world"
-        val moved = mutableListOf<Pair<File, File>>()
-        fun move(from: File, to: File, problem: String) {
-            require(from.renameTo(to)) { problem }
-            moved.add(from to to)
-        }
-        try {
-            for (suffix in listOf("", "_nether", "_the_end")) {
-                val old = File(game, level + suffix)
-                if (old.exists()) move(old, File(game, "$level$suffix-prima-$stamp"), "Non riesco a spostare il mondo attuale")
-            }
-            move(world, File(game, level), "Non riesco a mettere il nuovo mondo")
-        } catch (e: Exception) {
-            moved.asReversed().forEach { (from, to) -> to.renameTo(from) }
-            throw e
-        }
-        log("Mondo importato. Quello di prima è nella cartella $level-prima-$stamp.")
-        } finally {
-            // Only the folder made above; after a success at most leftovers remain in it.
-            if (work.exists()) work.deleteRecursively()
-        }
+        requireOff(id)
+        val server = store.get(id)
+        val world = worlds.import(server.name, open)
+        worlds.use(world, server, store.game(id), level(id), "${server.name} (prima dell'importazione)")
+        log("Mondo importato. Quello di prima è nella scheda Mondi.")
+    }
+
+    fun useWorld(server: Server, world: String) = job("Cambio il mondo") {
+        requireOff(server.id)
+        worlds.use(world, server, store.game(server.id), level(server.id), server.name)
+    }
+
+    /** The server makes a new world on its next start, from [seed] if there is one. */
+    fun freshWorld(server: Server, seed: String) = job("Metto da parte il mondo") {
+        requireOff(server.id)
+        worlds.shelve(store.game(server.id), level(server.id), server.name)
+        store.setProperties(server.id, mapOf("level-seed" to Property.escape(seed)))
+    }
+
+    /** Every value is checked before any is written, and a backup comes first. */
+    fun changeProperties(server: Server, changes: Map<String, String>) {
+        requireOff(server.id)
+        val good = changes.map { (key, value) ->
+            val property = Property.all.first { it.key == key }
+            require(!property.locked && property.existsIn(server.version)) { "${property.label}: qui non si cambia" }
+            key to Property.escape(property.check(value))
+        }.toMap()
+        if (store.game(server.id).listFiles().orEmpty().any { File(it, "level.dat").exists() }) backup(server.id)
+        store.setProperties(server.id, good)
+    }
+
+    /** Something quick that may refuse. */
+    fun quietly(work: () -> Unit) {
+        error = runCatching(work).exceptionOrNull()?.message
+        changed()
     }
 
     fun delete(id: String) {

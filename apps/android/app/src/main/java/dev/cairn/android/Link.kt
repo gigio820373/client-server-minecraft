@@ -175,12 +175,14 @@ class LinkHost(context: Context, private val engine: Engine) {
 
 /** This device commands another one: a computer, a tablet or a phone. */
 class LinkClient(private val address: String, private val code: String) {
-    fun call(action: String, id: String = ""): JSONObject {
+    /** [more] is what some commands need besides; older devices ignore it. */
+    fun call(action: String, id: String = "", more: JSONObject? = null): JSONObject {
         val host = address.trim().substringBefore(':')
         val port = address.trim().substringAfter(':', "").toIntOrNull() ?: Sealed.PORT
         require(host.isNotEmpty()) { "Scrivi l'indirizzo" }
         val nonce = Sealed.bytes(16).joinToString("") { "%02x".format(it) }
         val request = JSONObject().put("t", System.currentTimeMillis()).put("n", nonce).put("a", action).put("id", id)
+        if (more != null) request.put("m", more)
         val body = Sealed.seal(code, "cairn-req", request.toString().toByteArray())
         Socket().use { socket ->
             socket.connect(InetSocketAddress(host, port), 5000)
