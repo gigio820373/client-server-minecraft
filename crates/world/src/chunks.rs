@@ -52,6 +52,14 @@ fn meaning(stored: &[u8]) -> Option<Value> {
     Some(value)
 }
 
+/// One chunk of a region file, by its place in the index.
+pub(crate) fn read_chunk(file: &mut fs::File, slot: usize) -> Result<Option<Value>> {
+    file.seek(SeekFrom::Start(0))?;
+    let entry = index(file)?[slot];
+    let Some(stored) = chunk(file, entry)? else { return Ok(None) };
+    meaning(&stored).map(Some).context("un chunk è rovinato o compresso in un modo che Cairn non legge")
+}
+
 /// How many chunks of `old` are missing or different in `new`. New chunks do
 /// not count.
 pub fn changed_chunks(old: &Path, new: &Path) -> Result<u64> {

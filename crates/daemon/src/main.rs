@@ -2,6 +2,7 @@
 //! the game processes belong to their shims.
 
 mod access;
+mod admin;
 mod arnis;
 mod arnis_options;
 mod bots;

@@ -21,6 +21,17 @@ use std::{
 };
 
 pub(crate) const FILE: &str = "properties.json";
+/// What the CairnAdmin plugin can change where the protocol is not in use.
+const PLUGIN: &[&str] = &[
+    "max-players",
+    "motd",
+    "white-list",
+    "enforce-whitelist",
+    "gamemode",
+    "difficulty",
+    "view-distance",
+    "simulation-distance",
+];
 const CONFIRM: Duration = Duration::from_secs(5);
 
 #[derive(Serialize, Clone, Copy, PartialEq)]
@@ -685,6 +696,7 @@ impl Manager {
                 }
             }
         }
+        let plugin = running && self.admin_client(id).await.is_ok();
         let mut views: Vec<Value> = PROPERTIES
             .iter()
             .filter(|p| p.exists_in(&server.version))
@@ -694,7 +706,7 @@ impl Manager {
                 let shown = |value: Option<&String>| value.filter(|_| !secret).cloned();
                 let live = match p.live {
                     Live::Console(_) => true,
-                    Live::Protocol(_) => protocol.is_some(),
+                    Live::Protocol(_) => protocol.is_some() || (plugin && PLUGIN.contains(&p.key)),
                     Live::No => false,
                 };
                 json!({
@@ -873,6 +885,12 @@ impl Manager {
             let now = server.call(&format!("serversettings/{path}"), None).await?;
             ensure!(now == wanted, "il server è rimasto a {now}");
             return Ok(true);
+        }
+        if PLUGIN.contains(&key) {
+            if let Ok(plugin) = self.admin_client(id).await {
+                plugin.call("settings.set", &json!({ "key": key, "value": value }), None).await?;
+                return Ok(true);
+            }
         }
         let (Live::Console(_), Some((order, answers))) = (p.live, console_order(key, value)) else {
             return Ok(false);

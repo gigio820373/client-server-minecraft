@@ -320,6 +320,17 @@ async fn dispatch(
             let p: PropertyParams = parse(params)?;
             app(manager.forget_property(&p.instance_id, &p.key).await)
         }
+        "admin.status" => app(manager.admin_status(&parse::<IdParams>(params)?.instance_id).await),
+        "admin.install" => {
+            let p: CrossplayParams = parse(params)?;
+            app(manager.admin_install(&p.instance_id, p.enabled).await)
+        }
+        "admin.link" => app(manager.admin_set_link(parse(params)?)),
+        "admin.revoke" => app(manager.admin_revoke(&parse::<IdParams>(params)?.instance_id)),
+        "admin.call" => app(manager.admin_call(parse(params)?).await),
+        "admin.run" => job(manager.admin_run(parse(params)?).await),
+        "admin.paste" => job(manager.admin_paste(parse(params)?).await),
+        "admin.log" => app(manager.admin_log(&parse::<IdParams>(params)?.instance_id)),
         "access.check" => app(manager.access(&parse::<IdParams>(params)?.instance_id)),
         "properties.setLive" => {
             let p: CrossplayParams = parse(params)?;

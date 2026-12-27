@@ -1,0 +1,6 @@
+name: CairnAdmin
+version: "${version}"
+main: dev.cairn.admin.CairnAdmin
+api-version: "1.21.4"
+description: Lets Cairn read and change this server while people play. Listens on this computer only.
+load: POSTWORLD

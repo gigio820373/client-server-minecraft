@@ -6,11 +6,13 @@ mod archive;
 mod chunks;
 mod layout;
 mod preview;
+mod structure;
 
 pub use archive::{copy_tree, export, import, tree_size, Progress};
 pub use chunks::changed_chunks;
 pub use layout::{adapt, move_parts, parts, PARTS};
 pub use preview::thumbnail;
+pub use structure::{cut, read_structure, Structure, MAX_BLOCKS};
 
 use anyhow::{bail, ensure, Context, Result};
 use fastnbt::Value;
