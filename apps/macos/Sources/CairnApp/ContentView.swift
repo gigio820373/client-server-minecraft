@@ -6,6 +6,16 @@ struct ContentView: View {
     @State private var importing = false
     @State private var remote = false
     @State private var storage = false
+    @State private var place: Place?
+
+    /// Screens that belong to no server.
+    private enum Place { case generator, worlds, activity }
+
+    private func about(_ server: Server) -> String {
+        if let info = server.server { return "\(info.provider) \(info.version)" }
+        if let live = server.live { return "Dal vivo \(live.version)" }
+        return "processo"
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -15,7 +25,7 @@ struct ContentView: View {
                     Circle().fill(server.stateColor).frame(width: 9, height: 9)
                     VStack(alignment: .leading) {
                         Text(server.name).lineLimit(1)
-                        Text(server.server.map { "\($0.provider) \($0.version)" } ?? "processo")
+                        Text(about(server))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -32,6 +42,9 @@ struct ContentView: View {
                     }
                     Group {
                         sidebarButton("Nuovo server", "plus") { creating = true }
+                        sidebarButton("Generatore mondi", "globe.europe.africa") { go(.generator) }
+                        sidebarButton("I miei mondi", "map") { go(.worlds) }
+                        sidebarButton("Attività", "list.bullet.clipboard") { go(.activity) }
                         sidebarButton("Importa modpack", "shippingbox") { importing = true }
                         sidebarButton("Telegram e Discord", "paperplane") { remote = true }
                         sidebarButton("Spazio su disco", "internaldrive") { storage = true }
@@ -48,6 +61,12 @@ struct ContentView: View {
                 Backdrop()
                 if let server = model.servers.first(where: { $0.id == model.selection }) {
                     ServerView(server: server).id(server.id)
+                } else if let place {
+                    switch place {
+                    case .generator: GeneratorView { id in Task { await model.refresh(); model.selection = id } }
+                    case .worlds: WorldsView()
+                    case .activity: ActivityView()
+                    }
                 } else {
                     ContentUnavailableView {
                         Label("Cairn", systemImage: "mountain.2")
@@ -74,6 +93,11 @@ struct ContentView: View {
         }
         .task { await model.connect() }
         .polling("servers", every: 2) { await model.refresh() }
+    }
+
+    private func go(_ next: Place) {
+        model.selection = nil
+        place = next
     }
 
     private func sidebarButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
