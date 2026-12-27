@@ -15,9 +15,9 @@ Scegli il tuo dispositivo e premi il link. Serve **un solo file**.
 
 | Hai... | Scarica qui | Stato |
 |---|---|---|
-| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.6.1/Cairn_0.6.1_x64-setup.exe)** | Pronta (versione 0.6.1) |
-| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.6.1-mac/Cairn.dmg)** | Pronta (versione 0.6.1) |
-| 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta 0.4.1 |
+| 🪟 **PC Windows** 10 o 11 (Intel o AMD, 64 bit) | **[⬇ Cairn per Windows](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.8.0/Cairn_0.8.0_x64-setup.exe)** | Pronta (versione 0.8.0) |
+| 🍎 **Mac** con chip M1 o successivo e macOS 26 | **[⬇ Cairn per Mac](https://github.com/gigio820373/client-server-minecraft/releases/download/v0.8.0-mac/Cairn.dmg)** | Pronta (versione 0.8.0) |
+| 🤖 **Telefono o tablet Android** 8 o successivo | **[⬇ Cairn per Android](https://github.com/gigio820373/client-server-minecraft/releases/download/android-beta/Cairn-android-beta.apk)** | Beta 0.5.0 |
 | 📱 **iPhone o iPad** con iOS 17 o successivo | **[⬇ Cairn per iPhone e iPad](https://github.com/gigio820373/client-server-minecraft/releases/download/ios-beta/Cairn-ios-beta.ipa)** ([come installarlo](apps/ios/RELEASE.md)) | Beta sperimentale |
 
 I file "Source code" contengono il codice: per usare Cairn non servono.
@@ -28,7 +28,7 @@ Per far girare un server conviene avere almeno 8 GB di RAM.
 
 `SHA256SUMS.txt` contiene le impronte dei file, per chi vuole controllare che il download sia integro.
 
-Novità: [Windows e Mac 0.6.1](docs/novita/v0.6.1.md) e Android 0.4.1
+Novità: [Windows e Mac 0.8.0](docs/novita/v0.8.0.md) e Android 0.5.0
 (ripristino dei backup più sicuro). La grafica nuova e il nuovo aiutante sono provati solo in automatico.
 
 **Novità della 0.5.0:** mappa vera con [Arnis](#mappa-vera-con-arnis) (un posto reale diventa il tuo mondo),
