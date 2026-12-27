@@ -55,6 +55,14 @@ struct Live {
     lan: bool,
 }
 
+/// The folder of the server, written so that Arnis takes `live-server` for the
+/// player's game. It adds its server to the game's multiplayer list, and
+/// without this it would change the list in the real `.minecraft`: it uses the
+/// parent of this path when that has a `versions` folder.
+fn beside_the_game(home: &std::path::Path) -> PathBuf {
+    home.join(SERVER).join("..")
+}
+
 impl LiveParams {
     fn check(&self) -> Result<()> {
         ensure!(
@@ -144,7 +152,7 @@ impl Manager {
                 "--one-world".into(),
                 "--live".into(),
                 "--no-update-check".into(),
-                format!("--output-dir={}", text(home.clone())?),
+                format!("--output-dir={}", text(beside_the_game(&home))?),
                 format!("--world-name={LEVEL}"),
                 format!("--live-version={}", params.version),
                 format!("--live-view-distance={}", params.view_distance),
@@ -165,7 +173,7 @@ impl Manager {
                 server: None,
             };
             let build = || -> Result<()> {
-                std::fs::create_dir_all(home.join(SERVER))?;
+                std::fs::create_dir_all(home.join(SERVER).join("versions"))?;
                 std::fs::write(
                     home.join(SERVER).join("eula.txt"),
                     "# Accepted by the user in Cairn\neula=true\n",
@@ -199,6 +207,12 @@ mod tests {
         let mut all = json!({ "name": "Dal vivo", "version": "26.3", "port": 25565, "acceptEula": true });
         all.as_object_mut().unwrap().extend(over.as_object().unwrap().clone());
         serde_json::from_value(all).unwrap()
+    }
+
+    #[test]
+    fn arnis_looks_for_the_game_in_our_folder() {
+        let home = std::path::Path::new("servers").join("a");
+        assert_eq!(beside_the_game(&home).parent(), Some(home.join(SERVER).as_path()));
     }
 
     #[test]

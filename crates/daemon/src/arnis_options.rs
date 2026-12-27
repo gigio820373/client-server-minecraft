@@ -728,6 +728,42 @@ const NEEDS: &[(&str, &str)] = &[
     ("loot-table", "interior"),
 ];
 
+/// What Arnis refuses to build with while people play: its live land is made
+/// with the usual settings. Checked against the program by `real_arnis_live`.
+const NOT_LIVE: &[&str] = &[
+    "river-bed",
+    "surface-patches",
+    "climate-mode",
+    "cave-style",
+    "cave-ores",
+    "no-buildings",
+    "loot-table",
+    "building-values",
+    "road-detail",
+    "tree-realm",
+    "tree-size-weights",
+    "tree-pack-dir",
+    "world-border",
+    "dh-lod",
+    "voxy-lod",
+];
+
+/// The command line for a Live One World.
+pub fn live_arguments(settings: &Map<String, Value>, known: bool) -> Result<Vec<String>> {
+    let mut settings = settings.clone();
+    // Only about speed, and Arnis decides it by itself here.
+    settings.remove("threads");
+    let all = arguments(&settings, Some(known))?;
+    let refused: Vec<&str> = SETTINGS
+        .iter()
+        .filter(|s| NOT_LIVE.contains(&s.key))
+        .filter(|s| all.iter().any(|a| a.trim_start_matches("--").split('=').next() == Some(s.key)))
+        .map(|s| s.label)
+        .collect();
+    ensure!(refused.is_empty(), "dal vivo si usano i valori normali di: {}", refused.join(", "));
+    Ok(all)
+}
+
 /// The command line for these settings. `project` tells whether the world is a
 /// One World, and whether this is an area added to an existing one.
 pub fn arguments(settings: &Map<String, Value>, project: Option<bool>) -> Result<Vec<String>> {
@@ -871,5 +907,59 @@ mod tests {
             assert!(output.status.success(), "{argument}: {}", String::from_utf8_lossy(&output.stderr));
         }
         println!("{} arguments accepted", all.len());
+    }
+
+    #[test]
+    fn live_land_takes_only_what_arnis_can_build_live() {
+        let live = |settings: Value| live_arguments(settings.as_object().unwrap(), false);
+        assert_eq!(
+            live(json!({ "threads": 4, "winter": true })).unwrap(),
+            ["--winter=true", "--christmas=off"]
+        );
+        let refused =
+            live(json!({ "road-detail": "compact", "world-border": true })).unwrap_err().to_string();
+        assert!(refused.contains("dal vivo") && refused.contains(", "), "{refused}");
+        assert!(NOT_LIVE.iter().all(|key| setting(key).is_some()));
+    }
+
+    /// Without the EULA the program stops before starting or downloading anything.
+    #[test]
+    #[ignore = "needs the Arnis program"]
+    fn real_arnis_live() {
+        let program = std::env::var("ARNIS").expect("set ARNIS to the program");
+        let folder = std::env::temp_dir().join(format!("cairn-live-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut wrong = Vec::new();
+        for argument in all_arguments() {
+            let key = argument.trim_start_matches("--").split('=').next().unwrap().to_owned();
+            // Photographs need a key of the user's, and are refused before this.
+            if setting(&key).unwrap().in_project == InProject::No || key == "mapillary-facades" {
+                continue;
+            }
+            let caves = super::argument("caves", setting("caves").unwrap().kind, &json!(true)).unwrap();
+            let output = std::process::Command::new(&program)
+                .args(caves.filter(|_| key.starts_with("cave-")))
+                .args([
+                    "--one-world",
+                    "--live",
+                    "--no-update-check",
+                    "--spawn-lat=44.49",
+                    "--spawn-lng=11.34",
+                ])
+                .args(["--world-name=x", &format!("--output-dir={}", folder.display()), &argument])
+                .env("ARNIS_LIVE_SERVER_DIR", folder.join("server"))
+                .stdin(std::process::Stdio::null())
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&[output.stdout, output.stderr].concat()).into_owned();
+            assert!(!output.status.success(), "{argument}");
+            let accepted = said.contains("Minecraft EULA");
+            if accepted == (NOT_LIVE.contains(&key.as_str()) || key == "threads") {
+                let why = said.lines().find(|l| l.contains("Error")).unwrap_or("accepted");
+                wrong.push(format!("{argument}: {why}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }
