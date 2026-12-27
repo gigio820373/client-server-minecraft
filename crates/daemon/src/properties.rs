@@ -965,7 +965,7 @@ mod tests {
             })
             .collect();
         let text = serde_json::to_string_pretty(&list).unwrap() + "\n";
-        let asset = concat!(
+        let file = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../apps/android/app/src/main/resources/cairn/properties.json"
         );
