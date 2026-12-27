@@ -1,0 +1,1107 @@
+[
+  {
+    "advanced": false,
+    "default": "A Minecraft Server",
+    "group": "Presentazione",
+    "hint": "Accetta i colori con §.",
+    "key": "motd",
+    "kind": {
+      "max": 500,
+      "type": "text"
+    },
+    "label": "Messaggio nell'elenco dei server",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "20",
+    "group": "Giocatori",
+    "hint": "",
+    "key": "max-players",
+    "kind": {
+      "max": 100000,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Giocatori al massimo",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Giocatori",
+    "hint": "Entrano solo i nomi ammessi.",
+    "key": "white-list",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Solo chi è nella whitelist",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Giocatori",
+    "hint": "",
+    "key": "enforce-whitelist",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Fai uscire chi viene tolto dalla whitelist",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "survival",
+    "group": "Gioco",
+    "hint": "Per chi entra la prima volta.",
+    "key": "gamemode",
+    "kind": {
+      "type": "choice",
+      "values": [
+        [
+          "survival",
+          "Sopravvivenza"
+        ],
+        [
+          "creative",
+          "Creativa"
+        ],
+        [
+          "adventure",
+          "Avventura"
+        ],
+        [
+          "spectator",
+          "Spettatore"
+        ]
+      ]
+    },
+    "label": "Modalità di gioco",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Gioco",
+    "hint": "",
+    "key": "force-gamemode",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Rimetti la modalità a ogni ingresso",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "easy",
+    "group": "Gioco",
+    "hint": "",
+    "key": "difficulty",
+    "kind": {
+      "type": "choice",
+      "values": [
+        [
+          "peaceful",
+          "Pacifica"
+        ],
+        [
+          "easy",
+          "Facile"
+        ],
+        [
+          "normal",
+          "Normale"
+        ],
+        [
+          "hard",
+          "Difficile"
+        ]
+      ]
+    },
+    "label": "Difficoltà",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Gioco",
+    "hint": "Vale solo per i mondi creati dopo.",
+    "key": "hardcore",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Hardcore",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Gioco",
+    "hint": "",
+    "key": "pvp",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "I giocatori si possono colpire",
+    "locked": false,
+    "since": null,
+    "until": "1.21.9"
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Gioco",
+    "hint": "",
+    "key": "allow-nether",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Nether",
+    "locked": false,
+    "since": null,
+    "until": "1.21.9"
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Gioco",
+    "hint": "",
+    "key": "spawn-monsters",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Mostri",
+    "locked": false,
+    "since": null,
+    "until": "1.21.9"
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Gioco",
+    "hint": "",
+    "key": "spawn-animals",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Animali",
+    "locked": false,
+    "since": null,
+    "until": "1.21.2"
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Gioco",
+    "hint": "",
+    "key": "spawn-npcs",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Villager",
+    "locked": false,
+    "since": null,
+    "until": "1.21.2"
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Gioco",
+    "hint": "",
+    "key": "enable-command-block",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Blocchi comandi",
+    "locked": false,
+    "since": null,
+    "until": "1.21.9"
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Gioco",
+    "hint": "Serve ad alcune mod: senza, chi vola viene espulso.",
+    "key": "allow-flight",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Permetti il volo",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "16",
+    "group": "Gioco",
+    "hint": "Dentro costruiscono solo gli operatori. 0 la toglie.",
+    "key": "spawn-protection",
+    "kind": {
+      "max": 10000,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Protezione dello spawn (blocchi)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "0",
+    "group": "Giocatori",
+    "hint": "0 non espelle nessuno.",
+    "key": "player-idle-timeout",
+    "kind": {
+      "max": 100000,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Espelli chi è fermo (minuti)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "60",
+    "group": "Prestazioni",
+    "hint": "-1 non si ferma mai.",
+    "key": "pause-when-empty-seconds",
+    "kind": {
+      "max": 2147483647,
+      "min": -1,
+      "type": "int"
+    },
+    "label": "Pausa quando non c'è nessuno (secondi)",
+    "locked": false,
+    "since": "1.21.2",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "10",
+    "group": "Prestazioni",
+    "hint": "La scheda Prestazioni la può regolare da sola.",
+    "key": "view-distance",
+    "kind": {
+      "max": 32,
+      "min": 3,
+      "type": "int"
+    },
+    "label": "Distanza visiva (chunk)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "10",
+    "group": "Prestazioni",
+    "hint": "Fin dove si muovono animali e macchine.",
+    "key": "simulation-distance",
+    "kind": {
+      "max": 32,
+      "min": 3,
+      "type": "int"
+    },
+    "label": "Distanza di simulazione (chunk)",
+    "locked": false,
+    "since": "1.18",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "100",
+    "group": "Prestazioni",
+    "hint": "",
+    "key": "entity-broadcast-range-percentage",
+    "kind": {
+      "max": 1000,
+      "min": 10,
+      "type": "int"
+    },
+    "label": "Visibilità delle creature (%)",
+    "locked": false,
+    "since": "1.16",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "256",
+    "group": "Prestazioni",
+    "hint": "-1 non comprime mai.",
+    "key": "network-compression-threshold",
+    "kind": {
+      "max": 65535,
+      "min": -1,
+      "type": "int"
+    },
+    "label": "Comprimi i pacchetti da (byte)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "60000",
+    "group": "Prestazioni",
+    "hint": "Oltre, il server si chiude da solo. -1 lo evita.",
+    "key": "max-tick-time",
+    "kind": {
+      "max": 9223372036854775807,
+      "min": -1,
+      "type": "int"
+    },
+    "label": "Tempo massimo di un tick (ms)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "true",
+    "group": "Prestazioni",
+    "hint": "Protegge i dati se il computer si spegne di colpo.",
+    "key": "sync-chunk-writes",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Scrittura sicura del mondo",
+    "locked": false,
+    "since": "1.16",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "deflate",
+    "group": "Prestazioni",
+    "hint": "",
+    "key": "region-file-compression",
+    "kind": {
+      "type": "choice",
+      "values": [
+        [
+          "deflate",
+          "Normale"
+        ],
+        [
+          "lz4",
+          "Veloce, file più grandi"
+        ],
+        [
+          "none",
+          "Nessuna"
+        ]
+      ]
+    },
+    "label": "Compressione del mondo",
+    "locked": false,
+    "since": "1.20.5",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "1000000",
+    "group": "Prestazioni",
+    "hint": "",
+    "key": "max-chained-neighbor-updates",
+    "kind": {
+      "max": 2147483647,
+      "min": -1,
+      "type": "int"
+    },
+    "label": "Aggiornamenti a catena",
+    "locked": false,
+    "since": "1.19",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "true",
+    "group": "Prestazioni",
+    "hint": "",
+    "key": "use-native-transport",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Rete ottimizzata su Linux",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Sicurezza",
+    "hint": "Senza, chiunque entra con qualsiasi nome: il server resta chiuso su questo computer.",
+    "key": "online-mode",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Solo account Minecraft veri",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "true",
+    "group": "Sicurezza",
+    "hint": "Il crossplay con Bedrock la spegne.",
+    "key": "enforce-secure-profile",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Chiedi la firma dei messaggi",
+    "locked": false,
+    "since": "1.19",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "false",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "prevent-proxy-connections",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Rifiuta VPN e proxy",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "hide-online-players",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Nascondi chi è collegato",
+    "locked": false,
+    "since": "1.18",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "enable-status",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Mostra il server come acceso nell'elenco",
+    "locked": false,
+    "since": "1.16",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "true",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "enable-legacy-status",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Rispondi ai giochi prima della 1.7",
+    "locked": false,
+    "since": "26.4",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "log-ips",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Scrivi gli indirizzi IP nei registri",
+    "locked": false,
+    "since": "1.20.2",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "false",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "accepts-transfers",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Accetta giocatori mandati da altri server",
+    "locked": false,
+    "since": "1.20.5",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "allowed-connection-ids",
+    "kind": {
+      "max": 2000,
+      "type": "text"
+    },
+    "label": "Codici di accesso nell'indirizzo",
+    "locked": false,
+    "since": "26.4",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "0",
+    "group": "Sicurezza",
+    "hint": "0 non mette limiti.",
+    "key": "rate-limit",
+    "kind": {
+      "max": 2147483647,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Pacchetti al secondo per giocatore",
+    "locked": false,
+    "since": "1.16.2",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "10",
+    "group": "Sicurezza",
+    "hint": "0 lo toglie.",
+    "key": "chat-spam-threshold-seconds",
+    "kind": {
+      "max": 2147483647,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Limite ai messaggi ripetuti",
+    "locked": false,
+    "since": "26.2",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "10",
+    "group": "Sicurezza",
+    "hint": "0 lo toglie.",
+    "key": "command-spam-threshold-seconds",
+    "kind": {
+      "max": 2147483647,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Limite ai comandi ripetuti",
+    "locked": false,
+    "since": "26.2",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "60",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "key-rotation-period-seconds",
+    "kind": {
+      "max": 2147483647,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Rinnovo delle chiavi (secondi)",
+    "locked": false,
+    "since": "26.4",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "4",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "op-permission-level",
+    "kind": {
+      "max": 4,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Livello degli operatori",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "2",
+    "group": "Sicurezza",
+    "hint": "",
+    "key": "function-permission-level",
+    "kind": {
+      "max": 4,
+      "min": 1,
+      "type": "int"
+    },
+    "label": "Livello delle funzioni",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "false",
+    "group": "Presentazione",
+    "hint": "I testi vanno nella cartella codeofconduct.",
+    "key": "enable-code-of-conduct",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Regolamento da accettare",
+    "locked": false,
+    "since": "1.21.9",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "bug-report-link",
+    "kind": {
+      "max": 500,
+      "type": "text"
+    },
+    "label": "Pagina per segnalare problemi",
+    "locked": false,
+    "since": "1.21",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "status-contact-details",
+    "kind": {
+      "max": 500,
+      "type": "text"
+    },
+    "label": "Contatto dei gestori",
+    "locked": false,
+    "since": "26.4",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "resource-pack",
+    "kind": {
+      "max": 2000,
+      "type": "text"
+    },
+    "label": "Pacchetto di risorse (indirizzo)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "resource-pack-sha1",
+    "kind": {
+      "max": 40,
+      "type": "text"
+    },
+    "label": "Impronta SHA-1 del pacchetto",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "resource-pack-id",
+    "kind": {
+      "max": 36,
+      "type": "text"
+    },
+    "label": "UUID del pacchetto",
+    "locked": false,
+    "since": "1.20.3",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "resource-pack-prompt",
+    "kind": {
+      "max": 2000,
+      "type": "text"
+    },
+    "label": "Messaggio del pacchetto",
+    "locked": false,
+    "since": "1.17",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "false",
+    "group": "Presentazione",
+    "hint": "",
+    "key": "require-resource-pack",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Pacchetto obbligatorio",
+    "locked": false,
+    "since": "1.17",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "",
+    "group": "Mondo",
+    "hint": "",
+    "key": "level-seed",
+    "kind": {
+      "max": 200,
+      "type": "text"
+    },
+    "label": "Seed",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "world",
+    "group": "Mondo",
+    "hint": "",
+    "key": "level-name",
+    "kind": {
+      "max": 200,
+      "type": "text"
+    },
+    "label": "Cartella del mondo",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "minecraft:normal",
+    "group": "Mondo",
+    "hint": "Vale solo per i mondi creati dopo.",
+    "key": "level-type",
+    "kind": {
+      "max": 200,
+      "type": "text"
+    },
+    "label": "Tipo di mondo",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "{}",
+    "group": "Mondo",
+    "hint": "Vale solo per i mondi creati dopo.",
+    "key": "generator-settings",
+    "kind": {
+      "max": 10000,
+      "type": "text"
+    },
+    "label": "Opzioni del tipo di mondo",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "true",
+    "group": "Mondo",
+    "hint": "Solo nelle zone ancora da esplorare.",
+    "key": "generate-structures",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Villaggi e strutture",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "29999984",
+    "group": "Mondo",
+    "hint": "",
+    "key": "max-world-size",
+    "kind": {
+      "max": 29999984,
+      "min": 1,
+      "type": "int"
+    },
+    "label": "Raggio massimo (blocchi)",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "vanilla",
+    "group": "Mondo",
+    "hint": "",
+    "key": "initial-enabled-packs",
+    "kind": {
+      "max": 2000,
+      "type": "text"
+    },
+    "label": "Datapack iniziali",
+    "locked": false,
+    "since": "1.19.3",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Mondo",
+    "hint": "",
+    "key": "initial-disabled-packs",
+    "kind": {
+      "max": 2000,
+      "type": "text"
+    },
+    "label": "Datapack esclusi all'inizio",
+    "locked": false,
+    "since": "1.19.3",
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "",
+    "group": "Rete",
+    "hint": "",
+    "key": "server-ip",
+    "kind": {
+      "max": 100,
+      "type": "text"
+    },
+    "label": "Indirizzo di ascolto",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": false,
+    "default": "25565",
+    "group": "Rete",
+    "hint": "",
+    "key": "server-port",
+    "kind": {
+      "max": 65534,
+      "min": 1,
+      "type": "int"
+    },
+    "label": "Porta",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "true",
+    "group": "Rete",
+    "hint": "",
+    "key": "broadcast-console-to-ops",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Mostra agli operatori i comandi della console",
+    "locked": false,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "false",
+    "group": "Rete",
+    "hint": "",
+    "key": "enable-query",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Query",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "25565",
+    "group": "Rete",
+    "hint": "",
+    "key": "query.port",
+    "kind": {
+      "max": 65534,
+      "min": 1,
+      "type": "int"
+    },
+    "label": "Porta della query",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "false",
+    "group": "Rete",
+    "hint": "",
+    "key": "enable-rcon",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "RCON",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "25575",
+    "group": "Rete",
+    "hint": "",
+    "key": "rcon.port",
+    "kind": {
+      "max": 65534,
+      "min": 1,
+      "type": "int"
+    },
+    "label": "Porta di RCON",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Rete",
+    "hint": "",
+    "key": "rcon.password",
+    "kind": {
+      "max": 200,
+      "type": "text"
+    },
+    "label": "Password di RCON",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "true",
+    "group": "Rete",
+    "hint": "",
+    "key": "broadcast-rcon-to-ops",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Mostra agli operatori i comandi di RCON",
+    "locked": true,
+    "since": null,
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "false",
+    "group": "Rete",
+    "hint": "",
+    "key": "enable-jmx-monitoring",
+    "kind": {
+      "type": "bool"
+    },
+    "label": "Misure JMX",
+    "locked": false,
+    "since": "1.16",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "0",
+    "group": "Rete",
+    "hint": "",
+    "key": "status-heartbeat-interval",
+    "kind": {
+      "max": 2147483647,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Segnale periodico del protocollo",
+    "locked": true,
+    "since": "1.21.9",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "",
+    "group": "Rete",
+    "hint": "Usato solo da Realms.",
+    "key": "text-filtering-config",
+    "kind": {
+      "max": 2000,
+      "type": "text"
+    },
+    "label": "Filtro della chat",
+    "locked": false,
+    "since": "1.16.4",
+    "until": null
+  },
+  {
+    "advanced": true,
+    "default": "0",
+    "group": "Rete",
+    "hint": "",
+    "key": "text-filtering-version",
+    "kind": {
+      "max": 1,
+      "min": 0,
+      "type": "int"
+    },
+    "label": "Versione del filtro",
+    "locked": false,
+    "since": "1.21.2",
+    "until": null
+  }
+]
