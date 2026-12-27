@@ -57,6 +57,19 @@ pub fn thumbnail(path: &Path, limit: u32) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Width, height and colours of a small picture, without its transparency.
+pub fn pixels(png: &[u8]) -> Result<(u32, u32, Vec<[u8; 3]>)> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(png));
+    decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().context("l'immagine è rovinata")?;
+    let (width, height) = (reader.info().width, reader.info().height);
+    ensure!(width > 0 && height > 0 && width <= 4096 && height <= 4096, "l'immagine è troppo grande");
+    ensure!(reader.output_color_type().0 == png::ColorType::Rgba, "formato di immagine non gestito");
+    let mut bytes = vec![0; width as usize * height as usize * 4];
+    reader.next_frame(&mut bytes).context("l'immagine è rovinata")?;
+    Ok((width, height, bytes.as_chunks::<4>().0.iter().map(|[r, g, b, _]| [*r, *g, *b]).collect()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,6 +87,9 @@ mod tests {
         encoder.write_header().unwrap().write_image_data(&data).unwrap();
         let small = thumbnail(&path, 64).unwrap();
         fs::write(&path, &small).unwrap();
+        let (w, h, colours) = pixels(&small).unwrap();
+        assert_eq!((w, h, colours[0], colours[59]), (60, 20, [255, 0, 0], [0, 0, 255]));
+        assert!(pixels(&small[..60]).is_err());
         let mut reader =
             png::Decoder::new(BufReader::new(fs::File::open(&path).unwrap())).read_info().unwrap();
         assert_eq!((reader.info().width, reader.info().height), (60, 20));

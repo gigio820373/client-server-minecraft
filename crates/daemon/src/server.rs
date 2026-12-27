@@ -265,6 +265,9 @@ async fn dispatch(
         "world.fromMap" | "map.generate" => job(manager.map_job(parse(params)?).await),
         "map.options" => app(Ok(manager.map_options())),
         "map.check" => app(manager.map_check(&parse(params)?)),
+        "map.tile" => app(manager.map_tile(parse(params)?).await),
+        "map.search" => app(manager.map_search(params["words"].as_str().unwrap_or_default()).await),
+        "map.relief" => app(manager.map_relief(parse(params["area"].clone())?).await),
         "map.setToken" => app(manager.set_mapillary_token(&parse::<KeyParams>(params)?.key)),
         "map.drawings" => app(Ok(manager.map_drawings())),
         "map.save" => app(manager.map_save(parse(params)?)),
@@ -283,7 +286,8 @@ async fn dispatch(
         "world.attach" => job(manager.world_attach(parse(params)?).await),
         "world.detach" => job(manager.world_detach(&parse::<WorldParams>(params)?.world_id).await),
         "world.fresh" => job(manager.world_fresh(parse(params)?).await),
-        "world.check" => app(manager.world_check(&parse::<WorldParams>(params)?.world_id).await),
+        "world.open" => app(manager.world_open(&parse::<WorldParams>(params)?.world_id)),
+        "world.check" => job(manager.world_check(&parse::<WorldParams>(params)?.world_id).await),
         "world.rename" => {
             let p: WorldNameParams = parse(params)?;
             app(manager.world_rename(&p.world_id, &p.name))

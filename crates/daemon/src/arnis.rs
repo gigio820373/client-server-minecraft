@@ -350,6 +350,7 @@ impl Manager {
             "settings": SETTINGS,
             "profiles": self.map_profiles(),
             "credits": CREDITS,
+            "services": self.map_services(),
             "hasMapillaryToken": self.mapillary_file().is_file(),
             "maxKm2": MAX_KM2,
         })

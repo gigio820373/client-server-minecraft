@@ -12,8 +12,9 @@ const Backups = lazy(() => import("./Backups"));
 const Bots = lazy(() => import("./Bots"));
 const Files = lazy(() => import("./Files"));
 const Friends = lazy(() => import("./Friends"));
-const MapWorld = lazy(() => import("./MapWorld"));
+const Live = lazy(() => import("./Live"));
 const Mods = lazy(() => import("./Mods"));
+const Properties = lazy(() => import("./Properties"));
 const Tuner = lazy(() => import("./Tuner"));
 
 export const STATES: Record<InstanceState, { label: string; dot: string }> = {
@@ -34,7 +35,8 @@ const ABOUT = {
   backups: "Copie del mondo. Se qualcosa va storto puoi tornare a una di queste.",
   tuner: "Cairn regola le impostazioni per far andare il server più fluido sul tuo computer.",
   bots: "L'aiutante che lavora con voi in gioco, e i giocatori finti per provare quanto regge il server.",
-  map: "Trasforma un posto vero (una città, un quartiere) nel mondo del server.",
+  settings: "Le impostazioni del gioco: quali valgono subito e quali dal prossimo avvio, e chi può entrare davvero.",
+  live: "Cambia mondi, giocatori e blocchi mentre gli amici continuano a giocare.",
 };
 
 /** Follows the log file by offset; events only say when to look again. */
@@ -124,7 +126,8 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
   const tabs: [Panel, string, IconName, boolean][] = [
     ["console", "Console", "console", true],
     ["friends", "Amici", "friends", !!server],
-    ["map", "Mappa vera", "map", !!server],
+    ["settings", "Impostazioni", "settings", !!server],
+    ["live", "Live", "live", !!server],
     ["mods", "Mod", "mods", modded],
     ["files", "File", "file", true],
     ["backups", "Backup", "backup", true],
@@ -230,8 +233,10 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
           <Tuner id={instance.id} />
         ) : panel === "bots" ? (
           <Bots instance={instance} />
-        ) : panel === "map" ? (
-          <MapWorld id={instance.id} stopped={!active} />
+        ) : panel === "settings" ? (
+          <Properties id={instance.id} state={instance.state} />
+        ) : panel === "live" ? (
+          <Live instance={instance} />
         ) : panel === "friends" ? (
           <Friends instance={instance} onChanged={onChanged} />
         ) : panel === "files" ? (

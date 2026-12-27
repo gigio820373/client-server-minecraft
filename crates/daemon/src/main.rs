@@ -16,6 +16,7 @@ mod instances;
 mod jobs;
 mod link;
 mod management;
+mod map_services;
 mod maps;
 mod metrics;
 mod packs;
@@ -64,6 +65,7 @@ async fn main() -> Result<()> {
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
     manager.discard_unfinished_worlds();
     manager.discard_old_map_work();
+    manager.prune_map_cache();
     manager.refresh().await;
     manager.remote_start();
     manager.link_start().await;

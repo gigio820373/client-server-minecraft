@@ -14,7 +14,7 @@ Il ramo è **solo su questo computer**: il repository è pubblico e non c'è anc
 | 3. Generatore Arnis | motore fatto e provato con Arnis vero, tranne Live One World; interfaccia nella fase 6 |
 | 4. `server.properties` e accessi | motore fatto e provato con il server finto; interfaccia nella fase 6 |
 | 5. Plugin `CairnAdmin` e protocollo | fatto e provato senza Minecraft; interfaccia nella fase 6 |
-| 6. Interfaccia | in corso |
+| 6. Interfaccia | schermate scritte e provate con test; da vedere nell'app vera |
 | 7. Revisione, prove e build Windows | da fare |
 | 8. macOS, poi Android | da fare |
 

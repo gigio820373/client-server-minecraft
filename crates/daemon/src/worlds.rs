@@ -65,7 +65,7 @@ fn worlds_in(home: &Path) -> Vec<String> {
     names
 }
 
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
@@ -130,6 +130,16 @@ fn file_name(name: &str) -> String {
 fn downloads() -> Result<PathBuf> {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
     Ok(PathBuf::from(home.context("non trovo la cartella Download")?).join("Downloads"))
+}
+
+/// Region files that look cut short, in every part of a world.
+fn check(held: &Held) -> Result<Value> {
+    let mut damaged = Vec::new();
+    for (suffix, path) in cairn_world::parts(&held.folder, &held.level) {
+        let found = cairn_world::damaged_regions(&path)?;
+        damaged.extend(found.into_iter().map(|f| format!("{}{suffix}/{f}", held.level)));
+    }
+    Ok(json!({ "damaged": damaged }))
 }
 
 /// Refuses a world that this server would ruin.
@@ -510,17 +520,23 @@ impl Manager {
     }
 
     /// Looks for region files cut short, without changing anything.
-    pub async fn world_check(self: &Arc<Self>, id: &str) -> Result<Value> {
+    pub async fn world_check(self: &Arc<Self>, id: &str) -> Result<u64> {
         let held = self.hold_world(id).await?;
-        tokio::task::spawn_blocking(move || {
-            let mut damaged = Vec::new();
-            for (suffix, path) in cairn_world::parts(&held.folder, &held.level) {
-                let found = cairn_world::damaged_regions(&path)?;
-                damaged.extend(found.into_iter().map(|f| format!("{}{suffix}/{f}", held.level)));
-            }
-            Ok(json!({ "damaged": damaged }))
-        })
-        .await?
+        let title = format!("Controllo di {}", held.world.name);
+        Ok(self
+            .run_job(&title, |_, _| async move { tokio::task::spawn_blocking(move || check(&held)).await? }))
+    }
+
+    /// Shows the world in the system's file manager. Always a folder, so
+    /// nothing in it can be run by mistake.
+    pub fn world_open(&self, id: &str) -> Result<()> {
+        let world = self.store.lock().unwrap().world(id)?.context("questo mondo non esiste più")?;
+        let (folder, level) = self.world_place(&world);
+        let main = folder.join(level);
+        ensure!(main.is_dir(), "i file di questo mondo non ci sono più");
+        let program = if cfg!(windows) { "explorer" } else { "/usr/bin/open" };
+        std::process::Command::new(program).arg(main).spawn().context("non riesco ad aprire la cartella")?;
+        Ok(())
     }
 
     pub fn world_rename(&self, id: &str, name: &str) -> Result<()> {

@@ -16,6 +16,9 @@ const PATHS = {
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
   cup: "M5 9h11v6a4 4 0 01-4 4H9a4 4 0 01-4-4zM16 10h1a3 3 0 010 6h-1M8 3v3M12 3v3",
   down: "M12 5v14M6 13l6 6 6-6",
+  globe: "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  live: "M12 13a1 1 0 100-2 1 1 0 000 2zM8 8a6 6 0 000 8M16 8a6 6 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14",
 };
 
 export type IconName = keyof typeof PATHS;

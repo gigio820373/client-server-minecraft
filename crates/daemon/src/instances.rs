@@ -52,6 +52,7 @@ pub struct Manager {
     pub(crate) java_install: tokio::sync::Mutex<()>,
     /// Open connections to the CairnAdmin plugin, by server.
     pub(crate) admin: Mutex<HashMap<String, Arc<crate::admin::Client>>>,
+    pub(crate) map: crate::map_services::MapServices,
     /// One map at a time.
     pub(crate) arnis_turn: tokio::sync::Mutex<()>,
     /// Serialises start/delete/refresh so run files never change under them.
@@ -120,6 +121,7 @@ impl Manager {
             java_install: Default::default(),
             arnis_turn: Default::default(),
             admin: Default::default(),
+            map: crate::map_services::MapServices::new()?,
             busy: Default::default(),
             probe: Default::default(),
             metrics: Default::default(),

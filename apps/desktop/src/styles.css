@@ -111,3 +111,11 @@ button:disabled {
     transition: none !important;
   }
 }
+
+/* Corners of the area on the map, large enough to grab. */
+.map-handle {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  background: #e8590c;
+}

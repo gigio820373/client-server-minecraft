@@ -50,6 +50,9 @@ const METHODS: &[&str] = &[
     "map.options",
     "map.check",
     "map.setToken",
+    "map.tile",
+    "map.search",
+    "map.relief",
     "map.drawings",
     "map.save",
     "map.delete",
@@ -64,6 +67,7 @@ const METHODS: &[&str] = &[
     "world.detach",
     "world.fresh",
     "world.check",
+    "world.open",
     "world.rename",
     "world.trash",
     "world.untrash",
@@ -144,7 +148,9 @@ fn open_link(url: String) -> Result<(), String> {
         "https://ko-fi.com/gigiogi820373",
         "https://discord.com/",
         "https://github.com/louis-e/arnis",
-        "https://www.openstreetmap.org/copyright",
+        "https://www.openstreetmap.org/",
+        "https://tiles.arnisproject.com/entries/v1/TERMS.txt",
+        "https://aka.ms/MinecraftEULA",
     ];
     let plain = url.bytes().all(|b| b.is_ascii_alphanumeric() || b":/.?=&_-@".contains(&b));
     if !plain || !ALLOWED.iter().any(|prefix| url.starts_with(prefix)) {

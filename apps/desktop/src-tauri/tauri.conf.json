@@ -15,7 +15,7 @@
         "userAgent": "Cairn/0.6.1 (+https://github.com/gigio820373/client-server-minecraft)" }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://nominatim.openstreetmap.org; img-src 'self' data: https://tile.openstreetmap.org"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; img-src 'self' data:"
     }
   },
   "bundle": {
