@@ -14,7 +14,8 @@ use std::{
 };
 
 /// Top-level folders the server or its installer can rebuild.
-const SKIPPED_DIRS: &[&str] = &["logs", "libraries", "versions", "cache", "crash-reports", "debug"];
+const SKIPPED_DIRS: &[&str] =
+    &["logs", "libraries", "versions", "cache", "crash-reports", "debug", "live-server"];
 /// Top-level files that describe the last run or the router, not the server.
 const SKIPPED_FILES: &[&str] = &[
     "console.log",

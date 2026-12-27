@@ -97,7 +97,9 @@ pub struct ProcessSpec {
     pub env_remove: Vec<&'static str>,
     /// Added to the environment. Secrets go here, not in `args`, which every
     /// program of the user can read.
-    pub env: Vec<(&'static str, String)>,
+    pub env: Vec<(String, String)>,
+    /// `request_interrupt` will be used on it.
+    pub interruptible: bool,
 }
 
 /// PID plus creation time: a recycled PID never matches.
@@ -137,6 +139,8 @@ pub trait ProcessHandle: Send {
     fn identity(&self) -> ProcessIdentity;
     fn take_io(&mut self) -> Option<ProcessIo>;
     async fn wait(&mut self) -> io::Result<Option<i32>>;
+    /// What Ctrl+C in a terminal does, for this process and not for us.
+    fn request_interrupt(&self) -> io::Result<()>;
     /// Polite OS-level request (SIGTERM). No-op where none exists.
     fn request_terminate(&self) -> io::Result<()>;
     fn kill_tree(&self) -> io::Result<()>;

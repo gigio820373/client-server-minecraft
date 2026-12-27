@@ -238,7 +238,7 @@ impl Manager {
     /// were deleted by hand. Servers whose files are moving are left alone.
     fn sync_worlds(&self) -> Result<()> {
         let specs = self.store.lock().unwrap().list()?;
-        for spec in specs.iter().filter(|s| s.server.is_some()) {
+        for spec in specs.iter().filter(|s| s.server.is_some() || self.is_live(&s.id)) {
             if self.busy.lock().unwrap().contains_key(&spec.id) {
                 continue;
             }
@@ -642,6 +642,20 @@ impl Manager {
         // Empty by now; a failure only leaves an empty folder.
         let _ = fs::remove_dir(&held.folder);
         Ok(old)
+    }
+
+    /// Moves a held library world into an instance that has none.
+    pub(crate) fn lend_world(&self, instance: &str, held: &Held) -> Result<()> {
+        let home = self.home(instance);
+        cairn_world::move_parts(&held.folder, &held.level, &home, LEVEL)?;
+        let place = Some((instance.to_owned(), LEVEL.to_owned()));
+        let saved = self.store.lock().unwrap().save_world(&World { place, ..held.world.clone() });
+        if let Err(error) = saved {
+            cairn_world::move_parts(&home, LEVEL, &held.folder, &held.level)?;
+            return Err(error);
+        }
+        let _ = fs::remove_dir(&held.folder);
+        Ok(())
     }
 
     /// Sets the current world aside: the server makes a new one, from `seed`.

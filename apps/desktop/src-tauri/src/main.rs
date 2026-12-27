@@ -46,6 +46,7 @@ const METHODS: &[&str] = &[
     "helper.set",
     "world.fromMap",
     "world.map",
+    "live.create",
     "map.generate",
     "map.options",
     "map.check",

@@ -274,6 +274,7 @@ async fn dispatch(
         "map.delete" => app(manager.map_delete(&parse::<ItemParams>(params)?.id)),
         "map.saveProfile" => app(manager.map_save_profile(parse(params)?)),
         "map.deleteProfile" => app(manager.map_delete_profile(&parse::<ItemParams>(params)?.id)),
+        "live.create" => job(manager.live_create(parse(params)?).await),
         "world.map" => {
             let p: WorldMapParams = parse(params)?;
             app(manager.world_map(&p.world_id, p.area).await)

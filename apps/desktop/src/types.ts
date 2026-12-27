@@ -14,6 +14,8 @@ export interface Instance {
     port: number;
     lan: boolean;
   };
+  /** Present for a Live One World, which has no `server`. */
+  live?: { version: string; port: number; lan: boolean };
 }
 
 export type Level = "ok" | "warning" | "error" | "pending";

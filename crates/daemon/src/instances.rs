@@ -231,7 +231,7 @@ impl Manager {
         let spec = self.spec(id)?;
         let _guard = self.transition.lock().await;
         let (state, pid, exit_code) = self.state_of(id).await;
-        Ok(InstanceView { spec, state, pid, exit_code })
+        Ok(InstanceView { live: self.live_view(id), spec, state, pid, exit_code })
     }
 
     pub async fn list(&self) -> Result<Vec<InstanceView>> {
@@ -240,7 +240,7 @@ impl Manager {
         let mut views = Vec::with_capacity(specs.len());
         for spec in specs {
             let (state, pid, exit_code) = self.state_of(&spec.id).await;
-            views.push(InstanceView { spec, state, pid, exit_code });
+            views.push(InstanceView { live: self.live_view(&spec.id), spec, state, pid, exit_code });
         }
         Ok(views)
     }
@@ -248,6 +248,7 @@ impl Manager {
     pub async fn start(&self, id: &str) -> Result<InstanceView> {
         // Before the lock: a download must not hold up the other servers.
         self.restore_java(id).await?;
+        self.restore_live(id).await?;
         let mut watched = self.transition.lock().await;
         let mut spec = self.spec(id)?;
         ensure!(self.ask(id, Action::Status).await.is_none(), "instance is already running");
@@ -282,6 +283,7 @@ impl Manager {
             cwd: spec.cwd.clone().map_or_else(|| files.home.clone(), PathBuf::from),
             stop_command: spec.stop_command.clone(),
             stop_timeout_secs: spec.stop_timeout_secs,
+            env: self.live_env(id)?,
             failure_markers: spec
                 .server
                 .iter()
@@ -315,7 +317,7 @@ impl Manager {
             sleep(Duration::from_millis(30)).await;
         };
         watched.insert(id.to_owned(), Watch { state: InstanceState::Stopped, log_offset: 0 });
-        Ok(InstanceView { spec, state, pid, exit_code })
+        Ok(InstanceView { live: self.live_view(id), spec, state, pid, exit_code })
     }
 
     async fn send(&self, id: &str, action: Action) -> Result<()> {

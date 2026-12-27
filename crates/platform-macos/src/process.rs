@@ -59,6 +59,10 @@ impl ProcessHandle for MacProcess {
         Ok(self.child.wait().await?.code())
     }
 
+    fn request_interrupt(&self) -> io::Result<()> {
+        signal_group(self.identity.pid, libc::SIGINT)
+    }
+
     fn request_terminate(&self) -> io::Result<()> {
         signal_group(self.identity.pid, libc::SIGTERM)
     }

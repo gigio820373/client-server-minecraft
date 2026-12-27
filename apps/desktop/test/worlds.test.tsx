@@ -16,6 +16,7 @@ vi.mock("../src/MapPicker", async (original) => ({
 import Activity from "../src/Activity";
 import Generator from "../src/Generator";
 import Live from "../src/Live";
+import LiveWorld from "../src/LiveWorld";
 import Properties from "../src/Properties";
 import type { Instance } from "../src/types";
 import Worlds from "../src/Worlds";
@@ -116,8 +117,9 @@ test("the map asks before touching land that exists", async () => {
   answers["map.check"] = { km2: 0.9, blocks: [800, 1100], warnings: [], sources: ["OpenStreetMap"] };
   answers["world.list"] = [{ ...world, areas: [{ id: 1, area: [44.4, 11.3, 44.5, 11.4], createdAt: 1 }] }];
   answers["map.generate"] = { jobId: 1 };
+  answers["catalog.versions"] = [];
   answers["job.get"] = ended({ state: "failed", error: "la nuova zona cambierebbe 7 chunk già esistenti" });
-  render(<Generator instances={[server]} />);
+  render(<Generator instances={[server]} onBuilt={async () => {}} />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "disegna" }));
   await user.click(screen.getByRole("button", { name: "Inverno" }));
@@ -196,6 +198,31 @@ test("a server without plugins is told so", async () => {
   answers["admin.status"] = { supported: false, reason: "questo tipo di server non accetta plugin", permissions: [] };
   render(<Live instance={server} />);
   await screen.findByText(/non accetta plugin/);
+});
+
+test("a live world waits for the EULA and a place to start", async () => {
+  answers["catalog.versions"] = ["26w01a", "26.3", "1.21.11"];
+  answers["live.create"] = { jobId: 1 };
+  answers["job.get"] = ended({ result: { id: "nuovo" } });
+  const built = vi.fn(async () => {});
+  const show = (spawn: [number, number] | null) => (
+    <LiveWorld start={{ area: null, spawn }} settings={{ winter: true }} projects={[]} onBuilt={built} />
+  );
+  const { rerender } = render(show(null));
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Nome del server"), "Vivo");
+  await waitFor(() => expect(screen.getByLabelText("Versione di Minecraft")).toHaveProperty("value", "26.3"));
+  const create = screen.getByRole("button", { name: "Crea il server dal vivo", hidden: true });
+  await user.click(screen.getByRole("checkbox", { name: /Accetto le condizioni/, hidden: true }));
+  expect(create).toHaveProperty("disabled", true);
+  rerender(show([44.49, 11.34]));
+  expect(create).toHaveProperty("disabled", false);
+  await user.click(screen.getByRole("checkbox", { name: /Accetto le condizioni/, hidden: true }));
+  expect(create).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("checkbox", { name: /Accetto le condizioni/, hidden: true }));
+  await user.click(create);
+  await waitFor(() => expect(built).toHaveBeenCalledWith("nuovo"), { timeout: 3000 });
+  expect(sent("live.create")[0]).toMatchObject({ acceptEula: true, version: "26.3", lan: false, map: { spawn: [44.49, 11.34], settings: { winter: true } } });
 });
 
 test("only jobs that can stop offer it", async () => {

@@ -15,6 +15,7 @@ mod helper;
 mod instances;
 mod jobs;
 mod link;
+mod live;
 mod management;
 mod map_services;
 mod maps;

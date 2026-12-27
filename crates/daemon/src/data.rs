@@ -154,6 +154,11 @@ impl Manager {
         let id = busy.id.clone();
         let spec = self.spec(&id)?;
         let running = self.ask(&id, Action::Status).await.is_some();
+        // Arnis writes land at any moment and its console takes no orders.
+        ensure!(
+            !(running && self.is_live(&id)),
+            "ferma prima il Live One World: mentre è acceso il mondo cambia di continuo"
+        );
         let _paused = match (running && spec.server.is_some(), busy.exclusive) {
             (true, false) => Some(self.pause_saving(job, &id).await?),
             _ => None,
@@ -238,7 +243,10 @@ impl Manager {
         let specs = self.store.lock().unwrap().list()?;
         for spec in specs {
             let policy = self.policy(&spec.id);
-            if policy.every_hours == 0 || self.ask(&spec.id, Action::Status).await.is_none() {
+            if policy.every_hours == 0
+                || self.is_live(&spec.id)
+                || self.ask(&spec.id, Action::Status).await.is_none()
+            {
                 continue;
             }
             let snapshots = self.snapshots(&spec.id);

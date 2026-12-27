@@ -24,7 +24,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
 /// The release these options and this progress format were tried with. A newer
 /// one needs a new look at `arnis_options` before changing it here.
-const VERSION: &str = "3.6.0";
+pub(crate) const VERSION: &str = "3.6.0";
 const DOWNLOADS: &str = "https://github.com/louis-e/arnis/releases/download";
 
 /// Name, SHA-256 and size of the release for this system.
@@ -205,6 +205,25 @@ impl MapRequest {
         Ok(Plan { bounds, spawn, km2, blocks: [width * scale, height * scale], args })
     }
 
+    /// The settings of a Live One World, which has no edges: only where it
+    /// starts. `known` for a project that already has its first area.
+    pub(crate) fn live_arguments(&self, known: bool) -> Result<Vec<String>> {
+        ensure!(self.shapes.is_empty(), "un progetto One World usa solo zone rettangolari");
+        ensure!(self.number("flood-level", 0.0) == 0.0, "l'allagamento non si può usare dal vivo");
+        ensure!(!self.on("mapillary-facades"), "le facciate da fotografie non si possono usare dal vivo");
+        let mut args = arguments(&self.settings, Some(known))?;
+        let middle = self.area.map(|[south, west, north, east]| [(south + north) / 2.0, (west + east) / 2.0]);
+        match self.spawn.or(middle) {
+            Some([lat, lon]) => {
+                ensure!(lat.abs() <= 80.0 && lon.abs() <= 180.0, "coordinate non valide");
+                args.push(format!("--spawn-lat={lat:.6}"));
+                args.push(format!("--spawn-lng={lon:.6}"));
+            }
+            None => ensure!(known, "scegli sulla mappa da dove partire"),
+        }
+        Ok(args)
+    }
+
     fn warnings(&self, plan: &Plan) -> Vec<String> {
         let mut all = Vec::new();
         // Memory and time follow the blocks, not the ground.
@@ -380,7 +399,7 @@ impl Manager {
         }))
     }
 
-    async fn arnis_program(&self, job: u64, folder: &Path) -> Result<PathBuf> {
+    pub(crate) async fn arnis_program(&self, job: u64, folder: &Path) -> Result<PathBuf> {
         let (name, sha256, size) = ASSET;
         let remote = Remote {
             url: format!("{DOWNLOADS}/v{VERSION}/{name}"),
@@ -422,7 +441,7 @@ impl Manager {
         folder: &Path,
         program: &Path,
         args: Vec<String>,
-        env: Vec<(&'static str, String)>,
+        env: Vec<(String, String)>,
     ) -> Result<()> {
         let mut process = Running(self.platform.spawn_supervised(&ProcessSpec {
             program: program.to_str().context("the data folder is not valid Unicode")?.to_owned(),
@@ -431,6 +450,7 @@ impl Manager {
             // Only what the user set in Cairn counts.
             env_remove: vec!["MAPILLARY_TOKEN", "RAYON_NUM_THREADS"],
             env,
+            interruptible: false,
         })?);
         let mut io = process.0.take_io().context("Arnis non parte")?;
         drop(io.stdin);
@@ -613,7 +633,7 @@ impl Manager {
             ));
         }
         let env = match std::fs::read_to_string(self.mapillary_file()) {
-            Ok(token) if request.on("mapillary-facades") => vec![("MAPILLARY_TOKEN", token)],
+            Ok(token) if request.on("mapillary-facades") => vec![("MAPILLARY_TOKEN".to_owned(), token)],
             _ => Vec::new(),
         };
         self.run_arnis(job, &work, &program, args, env).await?;
@@ -772,6 +792,19 @@ mod tests {
         assert_eq!((ring.len(), &ring[0], &ring[8]), (9, &json!([9.0, 45.0]), &json!([9.0, 45.0])));
         assert!(request(json!({ "shapes": [[[45.0, 9.0], [45.1, 9.1]]] })).plan().is_err());
         assert!(request(json!({ "shapes": [asked.shapes[0]], "project": true })).plan().is_err());
+    }
+
+    #[test]
+    fn a_live_world_needs_only_a_start() {
+        let live = |value: Value, known: bool| request(value).live_arguments(known);
+        assert!(live(json!({}), false).is_err() && live(json!({}), true).is_ok());
+        let args =
+            live(json!({ "area": [45.0, 9.0, 45.2, 9.2], "settings": { "winter": true } }), false).unwrap();
+        assert!(
+            args.contains(&"--spawn-lat=45.100000".to_owned()) && args.contains(&"--winter=true".to_owned())
+        );
+        assert!(!args.iter().any(|a| a.starts_with("--bbox")));
+        assert!(live(json!({ "spawn": [45.0, 9.0], "settings": { "flood-level": 5 } }), false).is_err());
     }
 
     #[test]

@@ -373,7 +373,7 @@ function WorldCard({
                   </button>
                 )}
               </div>
-              {world.current && world.instanceId && (
+              {world.current && world.instanceId && instances.some((i) => i.id === world.instanceId && i.server) && (
                 <form
                   className="flex flex-wrap gap-2"
                   onSubmit={(e) => {

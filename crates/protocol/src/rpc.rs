@@ -143,6 +143,9 @@ pub struct InstanceView {
     pub state: InstanceState,
     pub pid: Option<u32>,
     pub exit_code: Option<i32>,
+    /// Present for a Live One World.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

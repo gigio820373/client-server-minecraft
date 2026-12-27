@@ -4,6 +4,7 @@ import { rpc } from "./api";
 import { recall, remember } from "./format";
 import MapOptions, { type MapSetting, type Values } from "./MapOptions";
 import MapPicker, { boundsOf, type Area, type Drawing, type Point } from "./MapPicker";
+import LiveWorld from "./LiveWorld";
 import Relief from "./Relief";
 import type { Instance } from "./types";
 import { JobBar, useJob } from "./useJob";
@@ -61,14 +62,14 @@ const EMPTY: Drawing = { area: null, shape: null, spawn: null };
 const link = (url: string) => () => void invoke("open_link", { url });
 
 /** A real place, chosen on a map, becomes a Minecraft world. */
-export default function Generator({ instances, target }: { instances: Instance[]; target?: string }) {
+export default function Generator({ instances, onBuilt }: { instances: Instance[]; onBuilt: (id: string) => Promise<void> }) {
   const [options, setOptions] = useState<Options | null>(null);
   const [drawing, setDrawing] = useState<Drawing>(EMPTY);
   const [values, setValues] = useState<Values>({});
   const [name, setName] = useState("");
   const [project, setProject] = useState(false);
   const [growing, setGrowing] = useState("");
-  const [server, setServer] = useState(target ?? "");
+  const [server, setServer] = useState("");
   const [exportZip, setExportZip] = useState(false);
   const [advanced, setAdvanced] = useState(() => recall("map:advanced") === "1");
   const [relief, setRelief] = useState(false);
@@ -387,6 +388,8 @@ export default function Generator({ instances, target }: { instances: Instance[]
           </button>
         )}
       </section>
+
+      <LiveWorld start={{ area: bounds, spawn: drawing.spawn }} settings={values} projects={projects} onBuilt={onBuilt} />
 
       <details className="max-w-5xl! text-xs text-dim">
         <summary>Crediti e licenze</summary>

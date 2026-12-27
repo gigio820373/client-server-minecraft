@@ -19,7 +19,10 @@ use std::{
 use windows_sys::Win32::{
     Foundation::{SetHandleInformation, FILETIME, HANDLE, HANDLE_FLAG_INHERIT, WAIT_TIMEOUT},
     System::{
-        Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
+        Console::{
+            GenerateConsoleCtrlEvent, GetStdHandle, CTRL_BREAK_EVENT, STD_ERROR_HANDLE, STD_INPUT_HANDLE,
+            STD_OUTPUT_HANDLE,
+        },
         JobObjects::*,
         Threading::{
             GetCurrentProcess, GetProcessTimes, OpenProcess, TerminateProcess, WaitForSingleObject,
@@ -83,7 +86,8 @@ pub(crate) fn spawn_supervised(spec: &ProcessSpec) -> io::Result<Box<dyn Process
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW);
+        // A group of its own can be interrupted without interrupting us.
+        .creation_flags(CREATE_NO_WINDOW | if spec.interruptible { CREATE_NEW_PROCESS_GROUP } else { 0 });
     for key in &spec.env_remove {
         command.env_remove(key);
     }
@@ -113,6 +117,13 @@ impl ProcessHandle for WindowsProcess {
 
     async fn wait(&mut self) -> io::Result<Option<i32>> {
         Ok(self.child.wait().await?.code())
+    }
+
+    /// Ctrl+C is off for every process below a new group, Ctrl+Break never is.
+    /// It reaches programs on our own console: a windowed one is there only if
+    /// it attached itself to its parent's, as Arnis does.
+    fn request_interrupt(&self) -> io::Result<()> {
+        check(unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, self.identity.pid) })
     }
 
     fn request_terminate(&self) -> io::Result<()> {

@@ -396,6 +396,7 @@ impl Manager {
             cwd: home.to_owned(),
             env_remove: vec!["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"],
             env: Vec::new(),
+            interruptible: false,
         })?;
         let io = process.take_io().context("installer has no output")?;
         let drain = |mut source: Box<dyn AsyncRead + Unpin + Send>, mut log: tokio::fs::File| {

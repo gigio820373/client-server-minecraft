@@ -119,7 +119,7 @@ export default function App() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{i.name}</span>
                 <span className="block truncate text-xs text-dim capitalize">
-                  {i.server ? `${i.server.provider} ${i.server.version}` : "processo"}
+                  {i.server ? `${i.server.provider} ${i.server.version}` : i.live ? `Dal vivo ${i.live.version}` : "processo"}
                 </span>
               </span>
             </button>
@@ -155,7 +155,7 @@ export default function App() {
                 <Server key={current.id} instance={current} onChanged={refresh} />
               ) : page === "map" ? (
                 <Column>
-                  <Generator instances={instances} />
+                  <Generator instances={instances} onBuilt={open} />
                 </Column>
               ) : page === "worlds" ? (
                 <Column>

@@ -119,7 +119,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
     setBusy(false);
   }
 
-  const server = instance.server;
+  const { server, live } = instance;
   const modded = !!server && ["fabric", "quilt", "forge", "neoforge"].includes(server.provider);
   const state = STATES[instance.state];
 
@@ -129,7 +129,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
     ["settings", "Impostazioni", "settings", !!server],
     ["live", "Live", "live", !!server],
     ["mods", "Mod", "mods", modded],
-    ["files", "File", "file", true],
+    ["files", "File", "file", !live],
     ["backups", "Backup", "backup", true],
     ["tuner", "Prestazioni", "speed", !!server],
     ["bots", "Aiutanti", "helper", !!server],
@@ -151,6 +151,12 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
               {state.label}
             </span>
           </div>
+          {live && (
+            <p className="mt-0.5 text-xs text-dim">
+              Live One World {live.version} · da questo PC: localhost:{live.port}
+              {live.lan ? " · aperto alla rete di casa" : ""}
+            </p>
+          )}
           {server && (
             <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-dim">
               <span className="truncate capitalize">
@@ -225,7 +231,7 @@ export default function Server({ instance, onChanged }: { instance: Instance; on
       {instance.state === "crashed" && (
         <Diagnosis instance={instance} modded={modded} onOpen={open} onChanged={onChanged} />
       )}
-      <p className="px-5 pt-3 pb-1 text-xs text-dim">{ABOUT[panel]}</p>
+      <p className="px-5 pt-3 pb-1 text-xs text-dim">{live && panel === "console" ? "Qui vedi cosa costruisce Arnis. Fermarlo richiede un po': finisce il pezzo di terreno in corso e salva." : ABOUT[panel]}</p>
       <Suspense fallback={<div className="flex-1" />}>
         {panel === "backups" ? (
           <Backups id={instance.id} stopped={!active} />

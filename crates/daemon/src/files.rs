@@ -26,6 +26,7 @@ const OWN: &[&str] = &[
     "tuning.json",
     "last-exit.json",
     crate::properties::FILE,
+    crate::live::FILE,
 ];
 
 /// Symbolic links are never followed: they could lead anywhere.

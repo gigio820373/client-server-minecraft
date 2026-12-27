@@ -3,6 +3,10 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// A `stop_command` that is not typed but sent as the system's own interrupt,
+/// for programs that only listen to Ctrl+C.
+pub const INTERRUPT: &str = "\u{3}";
+
 /// Written by the daemon, read by the shim at startup.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LaunchFile {
@@ -13,6 +17,8 @@ pub struct LaunchFile {
     pub cwd: PathBuf,
     pub stop_command: String,
     pub stop_timeout_secs: u64,
+    #[serde(default)]
+    pub env: Vec<(String, String)>,
     /// Text in an error line that means the run failed, whatever the exit code.
     pub failure_markers: Vec<String>,
     pub log_path: PathBuf,

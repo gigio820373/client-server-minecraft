@@ -61,7 +61,8 @@ async fn supervise(platform: &dyn PlatformAdapter, launch: &LaunchFile) -> Resul
             args: launch.args.clone(),
             cwd: launch.cwd.clone(),
             env_remove: JVM_ENV.to_vec(),
-            env: Vec::new(),
+            env: launch.env.clone(),
+            interruptible: launch.stop_command == INTERRUPT,
         })
         .with_context(|| format!("starting '{}'", launch.program))?;
     let identity = process.identity();
@@ -131,7 +132,13 @@ async fn supervise(platform: &dyn PlatformAdapter, launch: &LaunchFile) -> Resul
                 Action::Stop if deadline.is_none() => {
                     shared.stopping.store(true, Ordering::SeqCst);
                     deadline = Some(Instant::now() + stop_timeout);
-                    let _ = timeout(Duration::from_secs(2), write_line(&mut stdin, &launch.stop_command)).await;
+                    if launch.stop_command == INTERRUPT {
+                        // On failure the deadline below still ends it.
+                        let _ = process.request_interrupt();
+                    } else {
+                        let line = write_line(&mut stdin, &launch.stop_command);
+                        let _ = timeout(Duration::from_secs(2), line).await;
+                    }
                 }
                 Action::Kill => {
                     shared.stopping.store(true, Ordering::SeqCst);
