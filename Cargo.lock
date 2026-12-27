@@ -470,12 +470,14 @@ dependencies = [
 name = "cairn-e2e"
 version = "0.8.0"
 dependencies = [
+ "aes-gcm",
  "cairn-client",
  "ctrlc",
  "fastnbt",
  "flate2",
  "rusqlite",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "windows-sys 0.59.0",
 ]
