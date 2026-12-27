@@ -14,8 +14,8 @@ Il ramo è **solo su questo computer**: il repository è pubblico e non c'è anc
 | 3. Generatore Arnis | motore fatto e provato con Arnis vero, tranne Live One World; interfaccia nella fase 6 |
 | 4. `server.properties` e accessi | motore fatto e provato con il server finto; interfaccia nella fase 6 |
 | 5. Plugin `CairnAdmin` e protocollo | fatto e provato senza Minecraft; interfaccia nella fase 6 |
-| 6. Interfaccia | schermate scritte e provate con test; da vedere nell'app vera |
-| 7. Revisione, prove e build Windows | da fare |
+| 6. Interfaccia | fatta e vista nell'app vera, a 1200x800 e 920x620 |
+| 7. Revisione, prove e build Windows | in corso: due revisioni indipendenti, installer |
 | 8. macOS, poi Android | da fare |
 
 ## In attesa di una risposta
@@ -34,11 +34,27 @@ Gravità: 1 dati, 2 sicurezza, 6 funzioni, 9 manutenzione.
 | N02 | `daemon/arnis.rs` | 6 | Si usano 6 opzioni; l'avanzamento si legge dal testo | Tutte le opzioni della matrice, `--progress json` | risolto |
 | N03 | `daemon/arnis.rs` | 6 | Il mondo sostituito resta nella cartella del server con un altro nome, invisibile dall'app | Passa nell'archivio dei mondi | risolto |
 | N04 | `daemon/arnis.rs` | 1 | Si spostano solo `world`, `_nether` e `_the_end` | Regole di disposizione comuni, anche per 26.1 e successive | risolto |
-| N05 | motore | 6 | Nessun elenco dei mondi, importazione, esportazione o cestino | Fase 2 | motore fatto |
-| N06 | `daemon/snapshots.rs` | 6 | Un backup si ripristina solo sopra il server e non si può verificare da solo | Verifica e ripristino in un mondo nuovo | motore fatto |
-| N07 | `daemon/files.rs` | 6 | `server.properties` è solo testo, a server fermo | Catalogo tipizzato con valore attivo, salvato, in attesa | motore fatto |
+| N05 | motore | 6 | Nessun elenco dei mondi, importazione, esportazione o cestino | Fase 2 | risolto |
+| N06 | `daemon/snapshots.rs` | 6 | Un backup si ripristina solo sopra il server e non si può verificare da solo | Verifica e ripristino in un mondo nuovo | risolto |
+| N07 | `daemon/files.rs` | 6 | `server.properties` è solo testo, a server fermo | Catalogo tipizzato con valore attivo, salvato, in attesa | risolto |
 | N08 | `daemon/guard.rs` | 2 | Si controlla `online-mode`, non proxy e forwarding | Controllo di `paper-global.yml` e `spigot.yml` | risolto |
-| N09 | `daemon/bridge` | 6 | Il plugin riceve ordini dalla console e non risponde | Plugin `CairnAdmin` con protocollo proprio | motore e plugin fatti |
-| N10 | `daemon/jobs.rs` | 6 | Un lavoro si vede solo nella schermata che l'ha avviato | Elenco dei lavori | `job.list` fatto, manca la schermata |
-| N11 | `desktop/MapWorld.tsx` | 9 | L'indirizzo delle mappe è fisso nel codice; OpenStreetMap chiede di poterlo cambiare senza aggiornare l'app | Fornitore configurabile | da fare |
-| N12 | `desktop/MapWorld.tsx` | 6 | Ricerca senza cache e senza limite di frequenza | Una richiesta al secondo, risultati conservati | da fare |
+| N09 | `daemon/bridge` | 6 | Il plugin riceve ordini dalla console e non risponde | Plugin `CairnAdmin` con protocollo proprio | fatto, da provare con Paper vero |
+| N10 | `daemon/jobs.rs` | 6 | Un lavoro si vede solo nella schermata che l'ha avviato | Elenco dei lavori | risolto |
+| N11 | `desktop/MapWorld.tsx` | 9 | L'indirizzo delle mappe è fisso nel codice; OpenStreetMap chiede di poterlo cambiare senza aggiornare l'app | Fornitore configurabile | risolto |
+| N12 | `desktop/MapWorld.tsx` | 6 | Ricerca senza cache e senza limite di frequenza | Una richiesta al secondo, risultati conservati | risolto |
+
+## Prove
+
+| Cosa | Esito | Con che cosa |
+|---|---|---|
+| Motore | superati | server finto |
+| Arnis: 114 opzioni, mondi, progetti, annullamento | superati | Arnis 3.6.0 vero, dati veri |
+| Plugin: protocollo e modifiche ai blocchi | superati | terreno in memoria |
+| Motore e plugin insieme | superati | protocollo vero, senza Minecraft |
+| Interfaccia | superati | test, e app vera con server e plugin finti |
+| Server Minecraft vero: plugin, modifiche in diretta, mondi di Arnis | **mai provato** | serve l'EULA |
+
+## Da fare
+
+- Live One World: avvia un server Vanilla proprio di Arnis, che chiede l'EULA. Non è ancora scritto.
+- Generazione da file OpenStreetMap locali, anteprima di grotte e clima.
