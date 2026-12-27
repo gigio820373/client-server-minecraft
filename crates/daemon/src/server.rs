@@ -261,12 +261,19 @@ async fn dispatch(
             let params: CrossplayParams = parse(params)?;
             app(manager.set_helper(&params.instance_id, params.enabled).await)
         }
-        "world.fromMap" => {
-            let id = params["instanceId"].as_str().unwrap_or_default().to_owned();
-            app(serde_json::from_value(params.clone())
-                .map_err(anyhow::Error::from)
-                .and_then(|request| manager.arnis_job(&id, request))
-                .map(|job| serde_json::json!({ "jobId": job })))
+        // The same thing: the older name is what the Mac app calls.
+        "world.fromMap" | "map.generate" => job(manager.map_job(parse(params)?).await),
+        "map.options" => app(Ok(manager.map_options())),
+        "map.check" => app(manager.map_check(&parse(params)?)),
+        "map.setToken" => app(manager.set_mapillary_token(&parse::<KeyParams>(params)?.key)),
+        "map.drawings" => app(Ok(manager.map_drawings())),
+        "map.save" => app(manager.map_save(parse(params)?)),
+        "map.delete" => app(manager.map_delete(&parse::<ItemParams>(params)?.id)),
+        "map.saveProfile" => app(manager.map_save_profile(parse(params)?)),
+        "map.deleteProfile" => app(manager.map_delete_profile(&parse::<ItemParams>(params)?.id)),
+        "world.map" => {
+            let p: WorldMapParams = parse(params)?;
+            app(manager.world_map(&p.world_id, p.area).await)
         }
         "world.list" => app(manager.worlds().await),
         "world.import" => job(manager.world_import(parse(params)?)),

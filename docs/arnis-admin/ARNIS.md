@@ -4,7 +4,7 @@
 
 ## Come si integra
 
-Cairn scarica il programma dalle release ufficiali, ne controlla l'impronta e lo avvia come processo separato.
+Cairn scarica il programma dalle release ufficiali, sempre nella versione 3.6.0, ne controlla l'impronta e lo avvia come processo separato.
 
 - **Perché non come libreria:** Arnis non pubblica una libreria. Includerlo aggiungerebbe al motore decine di dipendenze, alcune
   prese da Git, e circa 80 MB. Un suo errore fermerebbe anche il motore.
@@ -13,33 +13,34 @@ Cairn scarica il programma dalle release ufficiali, ne controlla l'impronta e lo
 
 ## Matrice delle funzioni
 
-Letta da `src/args.rs` della 3.6.0. "Esistente" era già in Cairn 0.6.1; "previsto" non è ancora scritto.
+Letta da `src/args.rs` della 3.6.0. "Esistente" era già in Cairn 0.6.1; "motore" è scritto e accettato dal programma vero,
+ma manca ancora la schermata; "previsto" non è ancora scritto.
 
 | Funzione | Opzione | Stato |
 |---|---|---|
 | Zona rettangolare | `--bbox` | esistente |
-| Zona poligonale, anche più d'una e da GeoJSON | `--polygon`, `--polygon-file` | previsto |
+| Zona poligonale, anche più d'una e da GeoJSON | `--polygon`, `--polygon-file` | motore |
 | Punto di partenza | `--spawn-lat`, `--spawn-lng` | esistente |
-| Terreno reale, piatto, solo terreno, blueprint | `--mode` | previsto |
-| Scala, rilievo, livello del suolo, altezza massima | `--scale`, `--height-multiplier`, `--ground-level`, `--vanilla-height`, `--min-y`, `--max-y` | previsto |
-| Rotazione e allineamento alle strade | `--rotation`, `--align-to-streets` | previsto |
-| Allagamento | `--flood-level` | previsto |
-| Riempimento, grotte, minerali | `--fillground`, `--caves`, `--cave-style`, `--cave-biomes`, `--cave-ores`, `--cave-seed` | previsto |
-| Edifici, interni, facciate, dati aggiuntivi | `--no-buildings`, `--interior`, `--building-facades`, `--overture` | previsto |
-| Facciate da fotografie | `--mapillary-facades` | previsto, con token dell'utente |
-| Strade, insegne, oggetti 3D | `--road-detail`, `--lowered-streets`, `--signage`, `--props` | previsto |
-| Alberi, campi, copertura reale | `--max-tree-size`, `--fields`, `--canopy-height`, `--tree-realm` | previsto |
-| LiDAR e misure | `--lidar`, `--garden-detail`, `--measured-*`, `--lidar-max-mb` | previsto |
-| Inverno, post-apocalittico, Natale | `--winter`, `--post-apocalyptic`, `--christmas` | previsto |
-| Veicoli, pedoni, semafori, inseguimenti | `--moving-vehicles`, `--pedestrians`, `--traffic-lights`, `--police-chase` | previsto |
-| Eventi | `--zombie-outbreak`, `--disasters`, `--discoveries` | previsto |
-| Luna e Marte | `--body`, `--body-gravity` | previsto |
-| One World, a celle | `--one-world`, `--world-name`, `--origin` | previsto |
+| Terreno reale, piatto, solo terreno, blueprint | `--mode` | motore |
+| Scala, rilievo, livello del suolo, altezza massima | `--scale`, `--height-multiplier`, `--ground-level`, `--vanilla-height`, `--min-y`, `--max-y` | motore |
+| Rotazione e allineamento alle strade | `--rotation`, `--align-to-streets` | motore |
+| Allagamento | `--flood-level` | motore |
+| Riempimento, grotte, minerali | `--fillground`, `--caves`, `--cave-style`, `--cave-biomes`, `--cave-ores`, `--cave-seed` | motore |
+| Edifici, interni, facciate, dati aggiuntivi | `--no-buildings`, `--interior`, `--building-facades`, `--overture` | motore |
+| Facciate da fotografie | `--mapillary-facades` | motore, con token dell'utente |
+| Strade, insegne, oggetti 3D | `--road-detail`, `--lowered-streets`, `--signage`, `--props` | motore |
+| Alberi, campi, copertura reale | `--max-tree-size`, `--fields`, `--canopy-height`, `--tree-realm` | motore |
+| LiDAR e misure | `--lidar`, `--garden-detail`, `--measured-*`, `--lidar-max-mb` | motore |
+| Inverno, post-apocalittico, Natale | `--winter`, `--post-apocalyptic`, `--christmas` | motore |
+| Veicoli, pedoni, semafori, inseguimenti | `--moving-vehicles`, `--pedestrians`, `--traffic-lights`, `--police-chase` | motore |
+| Eventi | `--zombie-outbreak`, `--disasters`, `--discoveries` | motore |
+| Luna e Marte | `--body`, `--body-gravity` | motore |
+| One World, a celle | `--one-world`, `--world-name`, `--origin` | motore |
 | Live One World | `--live`, `--live-version`, `--live-port` | previsto, solo Vanilla |
 | Dati OSM locali | `--file`, `--save-json-file`, `--osm-pbf` | previsto |
-| Anteprima dall'alto del mondo creato | `--map-preview` | previsto |
+| Anteprima dall'alto del mondo creato | `--map-preview` | motore |
 | Anteprima di grotte e clima, senza generare | `--cave-zone-map`, `--climate-map` | previsto |
-| LOD per Distant Horizons e Voxy | `--dh-lod`, `--voxy-lod` | previsto |
+| LOD per Distant Horizons e Voxy | `--dh-lod`, `--voxy-lod` | motore |
 | Bedrock | `--bedrock` | da valutare: solo se il file si apre davvero |
 | Luanti e Hytale | `--luanti`, `--hytale` | escluso: Cairn gestisce Minecraft |
 | Leaf B_Linear | `--region-format` | escluso: Cairn non offre Leaf |
@@ -63,3 +64,18 @@ L'elenco completo è in "License and Credits" di Arnis (`src/gui/js/license.js`)
 
 - **Immagini della mappa** (`tile.openstreetmap.org`): attribuzione, cache, vietato scaricarle in massa o in anticipo.
 - **Ricerca** (Nominatim): al massimo una richiesta al secondo, vietato il completamento automatico.
+
+## Prove
+
+| Prova | Comando | Esito |
+|---|---|---|
+| Ogni opzione e ogni valore accettati dal programma | `ARNIS=<programma> cargo test -p cairn-daemon real_arnis -- --ignored` | 114 su 114 |
+| Triangolo nel server, progetto che cresce, sovrapposizione rifiutata e poi autorizzata, annullamento | `cargo test -p cairn-e2e --test real_maps -- --ignored` | superata |
+
+Nessuno di questi mondi è ancora stato aperto da un server Minecraft: serve l'EULA. Facciate da fotografie (token Mapillary), LiDAR e
+progetti a celle sopra 4 km² non sono provati con dati veri.
+
+## Progetti One World
+
+Ogni nuova zona si costruisce su una copia. Prima di sostituire il mondo, Cairn confronta i chunk: se uno già esistente
+cambierebbe, si ferma e chiede il consenso.

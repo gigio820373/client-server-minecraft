@@ -50,6 +50,8 @@ pub struct Manager {
     pub(crate) drafts: Mutex<std::collections::BTreeMap<u64, Arc<crate::packs::Draft>>>,
     /// One Java install at a time: two servers may need the same runtime.
     pub(crate) java_install: tokio::sync::Mutex<()>,
+    /// One map at a time.
+    pub(crate) arnis_turn: tokio::sync::Mutex<()>,
     /// Serialises start/delete/refresh so run files never change under them.
     pub(crate) transition: tokio::sync::Mutex<HashMap<String, Watch>>,
     /// Instances being backed up (false) or restored (true).
@@ -114,6 +116,7 @@ impl Manager {
             link: Default::default(),
             playit: Default::default(),
             java_install: Default::default(),
+            arnis_turn: Default::default(),
             busy: Default::default(),
             probe: Default::default(),
             metrics: Default::default(),

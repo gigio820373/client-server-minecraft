@@ -87,6 +87,7 @@ pub(crate) fn spawn_supervised(spec: &ProcessSpec) -> io::Result<Box<dyn Process
     for key in &spec.env_remove {
         command.env_remove(key);
     }
+    command.envs(spec.env.iter().map(|(key, value)| (key, value)));
     let child = command.spawn()?;
     let (Some(handle), Some(pid)) = (child.raw_handle(), child.id()) else {
         return Err(io::Error::other("process exited during startup"));

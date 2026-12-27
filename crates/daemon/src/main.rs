@@ -2,6 +2,7 @@
 //! the game processes belong to their shims.
 
 mod arnis;
+mod arnis_options;
 mod bots;
 mod crossplay;
 mod data;
@@ -12,6 +13,7 @@ mod helper;
 mod instances;
 mod jobs;
 mod link;
+mod maps;
 mod metrics;
 mod packs;
 mod playit;
@@ -57,6 +59,7 @@ async fn main() -> Result<()> {
     };
     let manager = Arc::new(instances::Manager::new(platform, dirs, shim)?);
     manager.discard_unfinished_worlds();
+    manager.discard_old_map_work();
     manager.refresh().await;
     manager.remote_start();
     manager.link_start().await;

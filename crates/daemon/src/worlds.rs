@@ -21,9 +21,14 @@ use std::{
 };
 
 /// What a world is called inside its library folder.
-const LEVEL: &str = "world";
+pub(crate) const LEVEL: &str = "world";
 /// Folders being filled or emptied: never listed, removed on the next start.
 const UNFINISHED: &str = ".cairn-";
+/// The world as it was, while a longer version takes its place.
+const REPLACED: &str = "replaced-";
+/// Written by Arnis in the worlds it makes.
+const PROJECT: &str = "arnis_one_world.json";
+const MAP: &str = "arnis_world_map.png";
 
 /// `level-name`, if it is a plain folder name; Minecraft's default otherwise.
 pub(crate) fn level_name(properties: &str) -> String {
@@ -74,10 +79,10 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// A folder that disappears unless the work that fills it succeeds.
-struct Unfinished(Option<PathBuf>);
+pub(crate) struct Unfinished(Option<PathBuf>);
 
 impl Unfinished {
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         self.0.as_deref().unwrap_or(Path::new(""))
     }
 }
@@ -91,15 +96,21 @@ impl Drop for Unfinished {
 }
 
 /// A world nobody else can touch until this is dropped.
-struct Held {
-    world: World,
+pub(crate) struct Held {
+    pub(crate) world: World,
     /// The folder that contains it and its name there.
-    folder: PathBuf,
-    level: String,
-    busy: Busy,
+    pub(crate) folder: PathBuf,
+    pub(crate) level: String,
+    pub(crate) busy: Busy,
 }
 
-fn clean_name(name: &str) -> Result<String> {
+impl Held {
+    pub(crate) fn main(&self) -> PathBuf {
+        self.folder.join(&self.level)
+    }
+}
+
+pub(crate) fn clean_name(name: &str) -> Result<String> {
     let name: String = name.trim().chars().filter(|c| !c.is_control()).take(80).collect();
     ensure!(!name.is_empty(), "dai un nome al mondo");
     Ok(name)
@@ -116,19 +127,84 @@ fn file_name(name: &str) -> String {
     }
 }
 
+fn downloads() -> Result<PathBuf> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+    Ok(PathBuf::from(home.context("non trovo la cartella Download")?).join("Downloads"))
+}
+
+/// Refuses a world that this server would ruin.
+fn check_versions(held: &Held, server: &str, unknown: bool) -> Result<()> {
+    let info = cairn_world::inspect(&held.main())?;
+    match cairn_world::is_newer_than(&info, server) {
+        Some(true) => bail!(
+            "il mondo è della versione {}, più nuova del server ({server}): aprirlo lo rovinerebbe",
+            info.version.unwrap_or_default()
+        ),
+        None if !unknown => bail!(
+            "versione da confermare: non so se il mondo ({}) va bene per il server {server}",
+            info.version.unwrap_or_else(|| "sconosciuta".into())
+        ),
+        _ => Ok(()),
+    }
+}
+
+/// The areas of a One World project: number, limits (south, west, north, east)
+/// and when they were made. `None` for any other world.
+pub(crate) fn project_areas(main: &Path) -> Option<Vec<Value>> {
+    let manifest: Value = serde_json::from_slice(&fs::read(main.join(PROJECT)).ok()?).ok()?;
+    let areas = manifest["areas"].as_array()?.iter().map(|a| {
+        json!({
+            "id": a["id"],
+            "area": [a["min_lat"], a["min_lon"], a["max_lat"], a["max_lon"]],
+            "createdAt": a["generated_at"],
+        })
+    });
+    Some(areas.collect())
+}
+
 impl Manager {
     fn library(&self) -> PathBuf {
         self.dirs.data.join("worlds")
     }
 
-    /// Removes what an interrupted import or deletion left behind.
+    /// Removes what an interrupted import or deletion left behind, and puts
+    /// back a world whose replacement never arrived.
     pub(crate) fn discard_unfinished_worlds(&self) {
         let Ok(entries) = fs::read_dir(self.library()) else { return };
         for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().starts_with(UNFINISHED) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with(UNFINISHED) {
                 let _ = fs::remove_dir_all(entry.path());
             }
+            let Some(id) = name.strip_prefix(REPLACED) else { continue };
+            // Without a record nobody can say where it belongs: it stays.
+            let Ok(Some(world)) = self.store.lock().unwrap().world(id) else { continue };
+            let (folder, level) = self.world_place(&world);
+            let place = folder.join(level);
+            let done = if place.exists() {
+                fs::remove_dir_all(entry.path())
+            } else {
+                fs::rename(entry.path(), &place)
+            };
+            if let Err(e) = done {
+                eprintln!("world {id}: {e}");
+            }
         }
+    }
+
+    /// Puts `new` where the main folder of a held world is, whole or not at all.
+    pub(crate) fn replace_world(&self, held: &Held, new: &Path) -> Result<()> {
+        let aside = self.library().join(format!("{REPLACED}{}", held.world.id));
+        ensure!(!aside.exists(), "una modifica precedente non è finita: riavvia Cairn");
+        fs::create_dir_all(self.library())?;
+        fs::rename(held.main(), &aside)?;
+        if let Err(error) = fs::rename(new, held.main()) {
+            fs::rename(&aside, held.main()).context("rimetto a posto il mondo")?;
+            return Err(error.into());
+        }
+        // From here on the new one counts; leftovers go on the next start.
+        let _ = fs::remove_dir_all(aside);
+        Ok(())
     }
 
     fn world_place(&self, world: &World) -> (PathBuf, String) {
@@ -138,7 +214,7 @@ impl Manager {
         }
     }
 
-    fn unfinished(&self) -> Result<Unfinished> {
+    pub(crate) fn unfinished(&self) -> Result<Unfinished> {
         let folder = self.library().join(format!("{UNFINISHED}{}", random_hex(6)?));
         self.platform.create_private_dir(&folder)?;
         Ok(Unfinished(Some(folder)))
@@ -205,6 +281,8 @@ impl Manager {
             "running": instance.as_ref().is_some_and(|i| running.contains(i)),
             "instanceId": instance,
             "current": current,
+            "hasMap": main.join(MAP).is_file(),
+            "areas": project_areas(&main),
             "sizeBytes": size,
             "icon": icon.map(|i| format!("data:image/png;base64,{i}")),
             "problem": info.as_ref().err().map(|e| format!("{e:#}")),
@@ -228,7 +306,7 @@ impl Manager {
     }
 
     /// Takes a world for one operation. Its server must be stopped.
-    async fn hold_world(self: &Arc<Self>, id: &str) -> Result<Held> {
+    pub(crate) async fn hold_world(self: &Arc<Self>, id: &str) -> Result<Held> {
         let find = || self.store.lock().unwrap().world(id)?.context("questo mondo non esiste più");
         let _guard = self.transition.lock().await;
         let busy = match find()?.place {
@@ -247,7 +325,7 @@ impl Manager {
     }
 
     /// Bytes copied so far, or an error once the user cancelled.
-    fn step(&self, job: u64, stage: &str, done: u64, total: u64) -> Result<()> {
+    pub(crate) fn step(&self, job: u64, stage: &str, done: u64, total: u64) -> Result<()> {
         self.progress(job, stage, done, Some(total));
         ensure!(self.jobs.is_running(job), "annullato");
         Ok(())
@@ -263,31 +341,67 @@ impl Manager {
     ) -> Result<Value> {
         let (manager, origin) = (self.clone(), origin.to_owned());
         self.jobs.will_ask(job);
-        tokio::task::spawn_blocking(move || {
-            let mut folder = manager.unfinished()?;
+        let (world, damaged) = tokio::task::spawn_blocking(move || {
+            let folder = manager.unfinished()?;
             fill(&manager, folder.path())?;
-            let info = cairn_world::inspect(&folder.path().join(LEVEL))?;
-            let damaged = cairn_world::damaged_regions(&folder.path().join(LEVEL))?;
-            ensure!(manager.jobs.is_running(job), "annullato");
-            manager.jobs.no_way_back(job);
-            let name =
-                if name.trim().is_empty() { info.level_name.clone().unwrap_or_default() } else { name };
-            let world = World {
-                id: random_hex(12)?,
-                name: clean_name(&name).unwrap_or_else(|_| "Mondo".into()),
-                origin,
-                place: None,
-                trashed_at: None,
-                created_at: now() as i64,
-            };
-            let target = manager.library().join(&world.id);
-            fs::rename(folder.path(), &target)?;
-            folder.0 = Some(target);
-            manager.store.lock().unwrap().save_world(&world)?;
-            folder.0 = None;
-            Ok(json!({ "worldId": world.id, "name": world.name, "damaged": damaged }))
+            manager.list_world(job, folder, name, &origin)
         })
-        .await?
+        .await??;
+        Ok(json!({ "worldId": world.id, "name": world.name, "damaged": damaged }))
+    }
+
+    /// Checks a finished folder and makes it a world of the library. Returns
+    /// it with the region files that look damaged.
+    pub(crate) fn list_world(
+        &self,
+        job: u64,
+        mut folder: Unfinished,
+        name: String,
+        origin: &str,
+    ) -> Result<(World, Vec<String>)> {
+        let info = cairn_world::inspect(&folder.path().join(LEVEL))?;
+        let damaged = cairn_world::damaged_regions(&folder.path().join(LEVEL))?;
+        ensure!(self.jobs.is_running(job), "annullato");
+        self.jobs.no_way_back(job);
+        let name = if name.trim().is_empty() { info.level_name.clone().unwrap_or_default() } else { name };
+        let world = World {
+            id: random_hex(12)?,
+            name: clean_name(&name).unwrap_or_else(|_| "Mondo".into()),
+            origin: origin.to_owned(),
+            place: None,
+            trashed_at: None,
+            created_at: now() as i64,
+        };
+        let target = self.library().join(&world.id);
+        fs::rename(folder.path(), &target)?;
+        folder.0 = Some(target);
+        self.store.lock().unwrap().save_world(&world)?;
+        folder.0 = None;
+        Ok((world, damaged))
+    }
+
+    /// The map Arnis drew: of the whole world, or of one area of a project.
+    pub async fn world_map(&self, id: &str, area: Option<u32>) -> Result<Value> {
+        let world = self.store.lock().unwrap().world(id)?.context("questo mondo non esiste più")?;
+        let (folder, level) = self.world_place(&world);
+        let main = folder.join(level);
+        let file = match area {
+            Some(area) => main.join(format!("arnis_one_world/previews/area-{area}.png")),
+            None => main.join(MAP),
+        };
+        ensure!(file.is_file(), "questo mondo non ha una mappa");
+        // An answer must fit in one message of the protocol, in Base64.
+        let image = tokio::task::spawn_blocking(move || {
+            for side in [768, 512, 320] {
+                let image = cairn_world::thumbnail(&file, side)?;
+                if image.len() < 700 * 1024 {
+                    return Ok(image);
+                }
+            }
+            bail!("la mappa è troppo grande da mostrare")
+        })
+        .await??;
+        Ok(json!({ "image": format!("data:image/png;base64,{}", base64(&image)) }))
     }
 
     pub fn world_import(self: &Arc<Self>, params: WorldImportParams) -> Result<u64> {
@@ -356,33 +470,43 @@ impl Manager {
     }
 
     pub async fn world_export(self: &Arc<Self>, params: WorldExportParams) -> Result<u64> {
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
         let folder = match params.folder.filter(|f| !f.trim().is_empty()) {
             Some(folder) => PathBuf::from(folder.trim()),
-            None => PathBuf::from(home.context("non trovo la cartella Download")?).join("Downloads"),
+            None => downloads()?,
         };
         ensure!(folder.is_absolute() && folder.is_dir(), "la cartella {} non c'è", folder.display());
         let held = self.hold_world(&params.world_id).await?;
         Ok(self.run_job(&format!("Esportazione di {}", held.world.name), |manager, job| async move {
             manager.jobs.will_ask(job);
-            tokio::task::spawn_blocking(move || {
-                let info = cairn_world::inspect(&held.folder.join(&held.level))?;
-                let manifest = json!({
-                    "format": 1,
-                    "name": held.world.name,
-                    "origin": held.world.origin,
-                    "exportedAt": now(),
-                    "cairn": env!("CARGO_PKG_VERSION"),
-                    "info": info,
-                });
-                let target = folder.join(format!("{} {:x}.zip", file_name(&held.world.name), now()));
-                let step = |done, total| manager.step(job, "Preparo l'archivio", done, total);
-                let room = |bytes| crate::data::room_on(manager.platform.as_ref(), &folder, bytes);
-                cairn_world::export(&held.folder, &held.level, &manifest, &target, &room, &step)?;
-                Ok(json!({ "path": target }))
-            })
-            .await?
+            manager.export_held(job, held, folder).await
         }))
+    }
+
+    /// Writes a world in the user's Downloads and returns the file.
+    pub(crate) async fn export_now(self: &Arc<Self>, job: u64, id: &str) -> Result<Value> {
+        let held = self.hold_world(id).await?;
+        Ok(self.export_held(job, held, downloads()?).await?["path"].take())
+    }
+
+    async fn export_held(self: &Arc<Self>, job: u64, held: Held, folder: PathBuf) -> Result<Value> {
+        let manager = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let info = cairn_world::inspect(&held.folder.join(&held.level))?;
+            let manifest = json!({
+                "format": 1,
+                "name": held.world.name,
+                "origin": held.world.origin,
+                "exportedAt": now(),
+                "cairn": env!("CARGO_PKG_VERSION"),
+                "info": info,
+            });
+            let target = folder.join(format!("{} {:x}.zip", file_name(&held.world.name), now()));
+            let step = |done, total| manager.step(job, "Preparo l'archivio", done, total);
+            let room = |bytes| crate::data::room_on(manager.platform.as_ref(), &folder, bytes);
+            cairn_world::export(&held.folder, &held.level, &manifest, &target, &room, &step)?;
+            Ok(json!({ "path": target }))
+        })
+        .await?
     }
 
     /// Looks for region files cut short, without changing anything.
@@ -437,32 +561,35 @@ impl Manager {
         let held = self.hold_world(&params.world_id).await?;
         ensure!(held.world.place.is_none(), "questo mondo è già in un server: prima toglilo da lì");
         ensure!(held.world.trashed_at.is_none(), "questo mondo è nel cestino: prima ripristinalo");
-        let info = cairn_world::inspect(&held.folder.join(&held.level))?;
-        match cairn_world::is_newer_than(&info, &server.version) {
-            Some(true) => bail!(
-                "il mondo è della versione {}, più nuova del server ({}): aprirlo lo rovinerebbe",
-                info.version.unwrap_or_default(),
-                server.version
-            ),
-            None if !params.unknown_version => bail!(
-                "versione da confermare: non so se il mondo ({}) va bene per il server {}",
-                info.version.unwrap_or_else(|| "sconosciuta".into()),
-                server.version
-            ),
-            _ => {}
-        }
-        let busy = {
-            let _guard = self.transition.lock().await;
-            ensure!(self.ask(&instance, Action::Status).await.is_none(), "stop the server first");
-            self.claim(&instance, true)?
-        };
+        check_versions(&held, &server.version, params.unknown_version)?;
+        let busy = self.claim_stopped(&instance).await?;
         Ok(self.run_job(&format!("Metto {} nel server", held.world.name), |manager, _| async move {
-            manager.back_up_before_change(&busy, "prima di cambiare mondo").await?;
-            let old = manager.swap_world(&instance, &held, like_paper(&server.provider))?;
-            let old = old.map(|w| w.name).unwrap_or_default();
-            manager.audit(&instance, "world", &old, &held.world.name)?;
+            manager.enter(&instance, &busy, &held, like_paper(&server.provider)).await?;
             Ok(json!({ "worldId": held.world.id }))
         }))
+    }
+
+    /// Takes a server for a change of its files; it must be stopped.
+    async fn claim_stopped(self: &Arc<Self>, instance: &str) -> Result<Busy> {
+        let _guard = self.transition.lock().await;
+        ensure!(self.ask(instance, Action::Status).await.is_none(), "stop the server first");
+        self.claim(instance, true)
+    }
+
+    async fn enter(self: &Arc<Self>, instance: &str, busy: &Busy, held: &Held, paper: bool) -> Result<()> {
+        self.back_up_before_change(busy, "prima di cambiare mondo").await?;
+        let old = self.swap_world(instance, held, paper)?;
+        self.audit(instance, "world", &old.map(|w| w.name).unwrap_or_default(), &held.world.name)
+    }
+
+    /// Puts a world that was just made in a server.
+    pub(crate) async fn world_enters(self: &Arc<Self>, instance: &str, id: &str) -> Result<()> {
+        self.sync_worlds()?;
+        let server = self.spec(instance)?.server.context("this instance is not a Minecraft server")?;
+        let held = self.hold_world(id).await?;
+        check_versions(&held, &server.version, true)?;
+        let busy = self.claim_stopped(instance).await?;
+        self.enter(instance, &busy, &held, like_paper(&server.provider)).await
     }
 
     /// The world a server is using now, if it has one.
@@ -508,11 +635,7 @@ impl Manager {
         let seed = params.seed.trim().to_owned();
         ensure!(seed.chars().count() <= 200 && !seed.contains(char::is_control), "il seed non è valido");
         self.spec(&instance)?.server.context("this instance is not a Minecraft server")?;
-        let busy = {
-            let _guard = self.transition.lock().await;
-            ensure!(self.ask(&instance, Action::Status).await.is_none(), "stop the server first");
-            self.claim(&instance, true)?
-        };
+        let busy = self.claim_stopped(&instance).await?;
         Ok(self.run_job("Nuovo mondo", |manager, _| async move {
             manager.back_up_before_change(&busy, "prima di un mondo nuovo").await?;
             let home = manager.home(&instance);

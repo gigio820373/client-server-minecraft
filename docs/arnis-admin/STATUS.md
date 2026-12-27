@@ -11,8 +11,8 @@ Il ramo è **solo su questo computer**: il repository è pubblico e non c'è anc
 |---|---|
 | 1. Base, inventario, matrice Arnis | fatto |
 | 2. Archivio dei mondi | motore fatto e provato con il server finto; interfaccia nella fase 6 |
-| 3. Generatore Arnis | in corso |
-| 4. `server.properties` e accessi | da fare |
+| 3. Generatore Arnis | motore fatto e provato con Arnis vero, tranne Live One World; interfaccia nella fase 6 |
+| 4. `server.properties` e accessi | in corso |
 | 5. Plugin `CairnAdmin` e protocollo | da fare |
 | 6. Interfaccia | da fare |
 | 7. Revisione, prove e build Windows | da fare |
@@ -30,10 +30,10 @@ Gravità: 1 dati, 2 sicurezza, 6 funzioni, 9 manutenzione.
 
 | ID | Dove | Gr. | Situazione | Soluzione | Stato |
 |---|---|---|---|---|---|
-| N01 | `daemon/arnis.rs` | 9 | Si scarica sempre l'ultima versione di Arnis: opzioni e avanzamento possono cambiare senza preavviso | Versione fissata e provata, `--capabilities` | da fare |
-| N02 | `daemon/arnis.rs` | 6 | Si usano 6 opzioni; l'avanzamento si legge dal testo | Tutte le opzioni della matrice, `--progress json` | da fare |
-| N03 | `daemon/arnis.rs` | 6 | Il mondo sostituito resta nella cartella del server con un altro nome, invisibile dall'app | Passa nell'archivio dei mondi | da fare |
-| N04 | `daemon/arnis.rs` | 1 | Si spostano solo `world`, `_nether` e `_the_end` | Regole di disposizione comuni, anche per 26.1 e successive | da fare |
+| N01 | `daemon/arnis.rs` | 9 | Si scarica sempre l'ultima versione di Arnis: opzioni e avanzamento possono cambiare senza preavviso | Versione fissata e provata, `--capabilities` | risolto |
+| N02 | `daemon/arnis.rs` | 6 | Si usano 6 opzioni; l'avanzamento si legge dal testo | Tutte le opzioni della matrice, `--progress json` | risolto |
+| N03 | `daemon/arnis.rs` | 6 | Il mondo sostituito resta nella cartella del server con un altro nome, invisibile dall'app | Passa nell'archivio dei mondi | risolto |
+| N04 | `daemon/arnis.rs` | 1 | Si spostano solo `world`, `_nether` e `_the_end` | Regole di disposizione comuni, anche per 26.1 e successive | risolto |
 | N05 | motore | 6 | Nessun elenco dei mondi, importazione, esportazione o cestino | Fase 2 | motore fatto |
 | N06 | `daemon/snapshots.rs` | 6 | Un backup si ripristina solo sopra il server e non si può verificare da solo | Verifica e ripristino in un mondo nuovo | motore fatto |
 | N07 | `daemon/files.rs` | 6 | `server.properties` è solo testo, a server fermo | Catalogo tipizzato con valore attivo, salvato, in attesa | da fare |

@@ -621,6 +621,7 @@ dependencies = [
  "cairn-modpack",
  "fastnbt",
  "flate2",
+ "png",
  "serde",
  "serde_json",
  "zip",

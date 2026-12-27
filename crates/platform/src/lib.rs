@@ -95,6 +95,9 @@ pub struct ProcessSpec {
     pub args: Vec<String>,
     pub cwd: PathBuf,
     pub env_remove: Vec<&'static str>,
+    /// Added to the environment. Secrets go here, not in `args`, which every
+    /// program of the user can read.
+    pub env: Vec<(&'static str, String)>,
 }
 
 /// PID plus creation time: a recycled PID never matches.

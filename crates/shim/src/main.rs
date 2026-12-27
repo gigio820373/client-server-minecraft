@@ -61,6 +61,7 @@ async fn supervise(platform: &dyn PlatformAdapter, launch: &LaunchFile) -> Resul
             args: launch.args.clone(),
             cwd: launch.cwd.clone(),
             env_remove: JVM_ENV.to_vec(),
+            env: Vec::new(),
         })
         .with_context(|| format!("starting '{}'", launch.program))?;
     let identity = process.identity();

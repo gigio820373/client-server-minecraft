@@ -223,6 +223,20 @@ pub struct Job {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+pub struct ItemParams {
+    pub id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldMapParams {
+    pub world_id: String,
+    /// One area of a One World project; the whole world when absent.
+    #[serde(default)]
+    pub area: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorldParams {
     pub world_id: String,
