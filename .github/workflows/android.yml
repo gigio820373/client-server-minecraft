@@ -46,7 +46,9 @@ jobs:
       - name: Java for Android
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 apps/android/fetch-jre.py
+        run: |
+          python3 apps/android/fetch-jre.py --update
+          echo LOCK-BEGIN; base64 -w0 apps/android/jre.lock.json; echo; echo LOCK-END
       - name: Build
         working-directory: apps/android
         run: |
