@@ -86,6 +86,20 @@ fn tile_at(lat: f64, lon: f64, zoom: u32) -> (f64, f64) {
     )
 }
 
+/// The height at a place inside a tile, given as fractions of its sides,
+/// blended between the four nearest measures: a small area has only a few.
+fn height_at((width, height, pixels): &(u32, u32, Vec<[u8; 3]>), x: f64, y: f64) -> f64 {
+    let metres = |px: u32, py: u32| {
+        let [r, g, b] = pixels[(py.min(height - 1) * width + px.min(width - 1)) as usize];
+        f64::from(r) * 256.0 + f64::from(g) + f64::from(b) / 256.0 - 32768.0
+    };
+    // Measures belong to the middle of their pixel.
+    let (x, y) = ((x * f64::from(*width) - 0.5).max(0.0), (y * f64::from(*height) - 0.5).max(0.0));
+    let (px, py, fx, fy) = (x as u32, y as u32, x.fract(), y.fract());
+    let row = |py: u32| metres(px, py) * (1.0 - fx) + metres(px + 1, py) * fx;
+    row(py) * (1.0 - fy) + row(py + 1) * fy
+}
+
 /// Deletes the oldest pictures once there are too many.
 fn prune(folder: &Path, limit: u64) {
     let (mut pending, mut files) = (vec![folder.to_owned()], Vec::new());
@@ -188,10 +202,13 @@ impl Manager {
         let answer = answer.and_then(reqwest::Response::error_for_status);
         let found: Value = answer.context("la ricerca non risponde: riprova fra poco")?.json().await?;
         let number = |v: &Value| v.as_str().and_then(|s| s.parse::<f64>().ok());
+        let mut names = std::collections::HashSet::new();
         let places: Vec<Value> = found
             .as_array()
             .context("risposta inattesa dalla ricerca")?
             .iter()
+            // A square and the building named after it look the same in a list.
+            .filter(|p| names.insert(p["display_name"].as_str().unwrap_or_default()))
             .filter_map(|p| {
                 let b: Vec<f64> = p["boundingbox"].as_array()?.iter().filter_map(number).collect();
                 let [south, north, west, east] = b[..] else { return None };
@@ -232,11 +249,7 @@ impl Manager {
                         self.picture(&format!("{HEIGHTS}/{name}"), &format!("heights/{name}")).await?;
                     slot.insert(cairn_world::pixels(&bytes)?);
                 }
-                let (width, height, pixels) = &tiles[&key];
-                let px = ((x.fract() * f64::from(*width)) as u32).min(width - 1);
-                let py = ((y.fract() * f64::from(*height)) as u32).min(height - 1);
-                let [r, g, b] = pixels[(py * width + px) as usize];
-                let metres = f64::from(r) * 256.0 + f64::from(g) + f64::from(b) / 256.0 - 32768.0;
+                let metres = height_at(&tiles[&key], x.fract(), y.fract());
                 line.push((metres * 10.0).round() / 10.0);
             }
             rows.push(line);
@@ -263,6 +276,14 @@ mod tests {
         assert_eq!((x as u32, y as u32), (0, 0));
         let (x, y) = tile_at(44.4949, 11.3426, 13);
         assert_eq!((x as u32, y as u32), (4354, 2963));
+    }
+
+    #[test]
+    fn heights_change_smoothly() {
+        // 32768 + metres, in the way the tiles write it: 0 m and 100 m.
+        let tile = (2, 1, vec![[128, 0, 0], [128, 100, 0]]);
+        let at = |x: f64| height_at(&tile, x, 0.5);
+        assert_eq!((at(0.0), at(0.25), at(0.5), at(0.75), at(0.99)), (0.0, 0.0, 50.0, 100.0, 100.0));
     }
 
     #[test]

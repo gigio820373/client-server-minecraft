@@ -82,7 +82,7 @@ export default function MapOptions({
           <details key={name} className="card py-3" open={i === 0}>
             <summary className="font-semibold">
               {name}
-              {touched > 0 && <span className="ml-2 text-xs font-normal text-ember">{touched} cambiate</span>}
+              {touched > 0 && <span className="ml-2 text-xs font-normal text-ember">{touched} {touched === 1 ? "cambiata" : "cambiate"}</span>}
             </summary>
             <div className="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
               {items.map((setting) => (

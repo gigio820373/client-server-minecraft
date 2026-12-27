@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { rpc, startDaemon, useDaemonEvent, useTauriEvent } from "./api";
 import Composer from "./Composer";
 import Fallback from "./Fallback";
@@ -16,6 +16,11 @@ const Remote = lazy(() => import("./Remote"));
 const Worlds = lazy(() => import("./Worlds"));
 
 type Page = "new" | "import" | "remote" | "worlds" | "map" | "activity";
+
+/** Gives a `.page` the height of the window, so that it scrolls by itself. */
+function Column({ children }: { children: ReactNode }) {
+  return <div className="flex h-full flex-col">{children}</div>;
+}
 
 export default function App() {
   const [instances, setInstances] = useState<Instance[]>([]);
@@ -149,11 +154,17 @@ export default function App() {
               {current ? (
                 <Server key={current.id} instance={current} onChanged={refresh} />
               ) : page === "map" ? (
-                <Generator instances={instances} />
+                <Column>
+                  <Generator instances={instances} />
+                </Column>
               ) : page === "worlds" ? (
-                <Worlds instances={instances} />
+                <Column>
+                  <Worlds instances={instances} />
+                </Column>
               ) : page === "activity" ? (
-                <Activity />
+                <Column>
+                  <Activity />
+                </Column>
               ) : page === "remote" ? (
                 <Remote />
               ) : page === "import" ? (

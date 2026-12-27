@@ -205,6 +205,7 @@ function Setup({
           </button>
         )}
       </p>
+      {busy && stopped && <p className="text-xs text-dim" aria-live="polite">Un momento: prima di cambiare i plugin Cairn fa un backup…</p>}
       {!stopped && (!status.installed || !status.upToDate) && <p className="text-xs text-sand">Serve il server fermo: il plugin si carica all'avvio.</p>}
       {!status.installed && (
         <p className="text-xs text-dim">
@@ -259,8 +260,8 @@ function Numbers({ call }: { call: Call }) {
   usePolling(() => call<ServerStatus>("server.status").then(setNow, () => setNow(null)), 3000);
   if (!now) return null;
   const facts: [string, ReactNode][] = [
-    ["TPS", now.tps[0]?.toLocaleString("it-IT")],
-    ["Tempo per tick", `${now.mspt.toLocaleString("it-IT")} ms`],
+    ["TPS", now.tps?.[0]?.toLocaleString("it-IT") ?? "non disponibile"],
+    ["Tempo per tick", `${now.mspt?.toLocaleString("it-IT") ?? "?"} ms`],
     ["Memoria", `${now.memoryUsedMb} di ${now.memoryMaxMb} MB`],
     ["Giocatori", `${now.players} di ${now.maxPlayers}`],
     ["Acceso da", lasting(now.uptimeSeconds)],

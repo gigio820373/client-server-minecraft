@@ -82,7 +82,7 @@ export default function Worlds({ instances }: { instances: Instance[] }) {
     [refresh],
   );
   const failed = useCallback((text: string) => {
-    if (!text.startsWith("versione da confermare")) setDoubt(null);
+    if (!text.startsWith("Versione da confermare")) setDoubt(null);
     setError(text);
   }, []);
   const { job, running, start, cancel } = useJob<Done | null>(done, failed);
@@ -153,7 +153,7 @@ export default function Worlds({ instances }: { instances: Instance[] }) {
       )}
       {message && <p className="mb-3 break-words text-moss select-text">{message}</p>}
       {error && <p className="mb-3 break-words text-rust select-text">{error}</p>}
-      {doubt && error.startsWith("versione da confermare") && (
+      {doubt && error.startsWith("Versione da confermare") && (
         <button className="button mb-3" onClick={() => run("world.attach", doubt)}>
           Usalo lo stesso (prima Cairn fa un backup)
         </button>

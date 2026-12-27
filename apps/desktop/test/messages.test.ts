@@ -11,9 +11,9 @@ test("errors people meet are in Italian", () => {
   );
 });
 
-test("an error nobody translated is shown as it is", () => {
-  expect(explain("il file è troppo grande")).toBe("il file è troppo grande");
-  expect(explain(new Error("something new"))).toBe("something new");
+test("an error nobody translated is shown, starting like a sentence", () => {
+  expect(explain("il file è troppo grande")).toBe("Il file è troppo grande");
+  expect(explain(new Error("something new"))).toBe("Something new");
 });
 
 test("stages", () => {

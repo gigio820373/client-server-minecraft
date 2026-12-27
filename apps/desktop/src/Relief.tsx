@@ -11,7 +11,7 @@ interface Heights {
 }
 
 /** The land seen from above at an angle, drawn from back to front. */
-function draw(canvas: HTMLCanvasElement, { rows, low, high }: Heights, turn: number, exaggeration: number) {
+function draw(canvas: HTMLCanvasElement, { rows, low, high }: Heights, metres: number, turn: number, exaggeration: number) {
   const context = canvas.getContext("2d");
   if (!context) return;
   const { width, height } = canvas;
@@ -19,13 +19,15 @@ function draw(canvas: HTMLCanvasElement, { rows, low, high }: Heights, turn: num
   const size = rows.length;
   const range = Math.max(high - low, 1);
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  const scale = width / (size * 1.5);
-  const lift = Math.min(height * 0.35, (range / 40) * scale) * exaggeration;
+  // Whatever the turn, the corners stay inside.
+  const scale = Math.min(width / (size * 1.45), (height * 0.95) / (size * 0.75));
+  // The same proportions as the land, so a plain looks like a plain.
+  const lift = Math.min(height * 0.45, (range / metres) * size * scale * exaggeration);
   const place = (row: number, column: number) => {
     const [x, y] = [column - size / 2, row - size / 2];
     const depth = x * sin + y * cos;
     const up = ((rows[row][column] - low) / range) * lift;
-    return { x: width / 2 + (x * cos - y * sin) * scale, y: height * 0.6 + depth * scale * 0.5 - up, depth };
+    return { x: width / 2 + (x * cos - y * sin) * scale, y: height * 0.5 + lift / 2 + depth * scale * 0.5 - up, depth };
   };
   const cells: { depth: number; row: number; column: number }[] = [];
   for (let row = 0; row < size - 1; row++) {
@@ -70,7 +72,7 @@ export default function Relief({ area, multiplier }: { area: Area; multiplier: n
   }, [key]);
 
   useEffect(() => {
-    if (heights && canvas.current) draw(canvas.current, heights, turn, multiplier);
+    if (heights && canvas.current) draw(canvas.current, heights, (area[2] - area[0]) * 111_320, turn, multiplier);
   }, [heights, turn, multiplier]);
 
   if (error) return <p className="text-xs text-dim">Rilievo non disponibile: {error}</p>;

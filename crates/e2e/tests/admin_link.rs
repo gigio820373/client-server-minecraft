@@ -137,7 +137,7 @@ async fn the_engine_and_the_plugin_understand_each_other() {
 
     // Quick operations, and one the usual permissions leave out.
     let call = |op: &str, args: Value| json!({ "instanceId": id, "op": op, "args": args });
-    assert_eq!(client.call("admin.call", call("server.status", json!({}))).await.unwrap(), "acceso");
+    assert_eq!(client.call("admin.call", call("server.status", json!({}))).await.unwrap()["server"], "Paper");
     let refused = client.call("admin.call", call("inventory.set", json!({}))).await.unwrap_err();
     assert!(format!("{refused:#}").contains("inventories.write"), "{refused:#}");
     let told = json!({ "instanceId": id, "changes": { "max-players": "7" } });

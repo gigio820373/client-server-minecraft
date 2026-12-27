@@ -193,7 +193,7 @@ export default function Properties({ id, state }: { id: string; state: string })
         </section>
       ))}
 
-      <div className="sticky bottom-0 space-y-2 border-t border-edge bg-ground py-3">
+      <div className="sticky -bottom-5 space-y-2 border-t border-edge bg-ground py-3">
         {newIdentities && (
           <label className="flex items-start gap-2 text-sm text-sand">
             <input type="checkbox" className="mt-1" checked={identities} onChange={(e) => setIdentities(e.target.checked)} />
