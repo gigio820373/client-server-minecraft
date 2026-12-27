@@ -25,7 +25,7 @@ Ramo `private/android-arnis-admin`: tutto `private/windows-arnis-admin` più i c
 | Controllo | Esito |
 |---|---|
 | Test senza dispositivo | 21 superati |
-| Test sull'emulatore Android 13 x86_64 | 6 superati, 2 saltati (server Paper e Fabric veri, serve l'EULA) |
+| Test sull'emulatore Android 13 x86_64, con server Paper 26.3 e Fabric 26.4.1 veri | 8 superati (GitHub, 27 dicembre 2026) |
 | Salvare un'impostazione, scambiare due mondi di Arnis | provati sull'emulatore, file controllati |
 | Mappa chiesta dal telefono | provata sull'emulatore con motore e Arnis veri (San Marino, 243 blocchi, inverno) |
 | App ridotta, come la riceverebbero le persone | si apre e resta aperta sull'emulatore |
