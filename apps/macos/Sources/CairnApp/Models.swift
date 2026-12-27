@@ -10,10 +10,17 @@ struct Server: Decodable, Identifiable, Equatable {
         let port: Int
         let lan: Bool
     }
+    /// A Live One World, which has no `server`.
+    struct Live: Decodable, Equatable {
+        let version: String
+        let port: Int
+        let lan: Bool
+    }
     let id: String
     let name: String
     let state: String
     let server: Info?
+    let live: Live?
 
     var isActive: Bool { state == "running" || state == "stopping" }
     var stateLabel: String {

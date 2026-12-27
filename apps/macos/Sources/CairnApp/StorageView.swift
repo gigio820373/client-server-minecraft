@@ -2,6 +2,7 @@ import SwiftUI
 
 private struct Usage: Decodable {
     let serversBytes: Int64
+    let worldsBytes: Int64
     let backupsBytes: Int64
     let javaBytes: Int64
     let unusedJavaBytes: Int64
@@ -27,7 +28,8 @@ struct StorageView: View {
             Form {
                 if let usage {
                     Section("Spazio usato da Cairn") {
-                        LabeledContent("Server e mondi", value: size(usage.serversBytes))
+                        LabeledContent("Server e mondi in uso", value: size(usage.serversBytes))
+                        LabeledContent("Mondi messi da parte", value: size(usage.worldsBytes))
                         LabeledContent("Backup", value: size(usage.backupsBytes))
                         LabeledContent("Java", value: size(usage.javaBytes))
                         LabeledContent("File scaricati", value: size(usage.downloadsBytes))

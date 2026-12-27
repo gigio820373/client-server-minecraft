@@ -9,7 +9,8 @@ enum Page: String, CaseIterable, Identifiable {
     case helper = "Aiutante"
     case mods = "Mod"
     case bots = "Bot di prova"
-    case map = "Mappa vera"
+    case properties = "Impostazioni"
+    case live = "Live"
     case files = "File"
     var id: String { rawValue }
 }
@@ -47,7 +48,8 @@ struct ServerView: View {
             case .helper: HelperView(server: server)
             case .mods: ModsView(server: server)
             case .bots: BotsView(server: server)
-            case .map: MapWorldView(server: server)
+            case .properties: PropertiesView(server: server)
+            case .live: LiveView(server: server)
             case .files: FilesView(server: server)
             }
         }
@@ -87,12 +89,15 @@ struct ServerView: View {
     }
 
     private var pages: [Page] {
-        guard let info = server.server else { return [.console, .backups, .files] }
+        guard let info = server.server else { return server.live == nil ? [.console, .backups, .files] : [.console, .backups] }
         let modded = ["fabric", "quilt", "forge", "neoforge"].contains(info.provider)
         return Page.allCases.filter { $0 != .mods || modded }
     }
 
     private var subtitle: String {
+        if let live = server.live {
+            return "\(server.stateLabel) · Live One World \(live.version) · localhost:\(live.port)" + (live.lan ? " · aperto alla rete di casa" : "")
+        }
         guard let info = server.server else { return server.stateLabel }
         let host = info.lan ? "rete locale" : "127.0.0.1"
         return "\(server.stateLabel) · \(info.provider) \(info.version) · \(info.memoryMb) MB · \(host):\(info.port)"
