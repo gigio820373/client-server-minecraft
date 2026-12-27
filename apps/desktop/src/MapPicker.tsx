@@ -174,6 +174,13 @@ export default function MapPicker({
     };
   }, [tool]);
 
+  // One World projects take rectangles only: an outline in progress goes away.
+  useEffect(() => {
+    if (shapes) return;
+    setTool((now) => (now === "shape" ? "move" : now));
+    if (latest.current.value.shape) change({ shape: null });
+  }, [shapes]);
+
   // One search per press of Enter: suggestions while typing are not allowed.
   async function search(event: FormEvent) {
     event.preventDefault();

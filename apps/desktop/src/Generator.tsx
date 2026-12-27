@@ -151,6 +151,9 @@ export default function Generator({ instances, onBuilt }: { instances: Instance[
 
   const current = projects.find((p) => p.id === growing);
   const built = useMemo(() => (current?.areas ?? []).map((a) => a.area), [current]);
+  // Consent is for this size, not for the next one.
+  const size = check?.blocks.join();
+  useEffect(() => setAccepted(false), [size]);
   const heavy = (check?.blocks[0] ?? 0) * (check?.blocks[1] ?? 0) > 200e6;
   const bounds = drawing.shape && drawing.shape.length > 2 ? boundsOf(drawing.shape) : drawing.area;
   const multiplier = typeof values["height-multiplier"] === "number" ? values["height-multiplier"] : 1;
