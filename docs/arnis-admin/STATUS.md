@@ -52,7 +52,7 @@ Gravità: 1 dati, 2 sicurezza, 6 funzioni, 9 manutenzione.
 | Arnis: 114 opzioni, mondi, progetti, annullamento | superati | Arnis 3.6.0 vero, dati veri |
 | Plugin: protocollo e modifiche ai blocchi | superati | terreno in memoria |
 | Motore e plugin insieme | superati | protocollo vero, senza Minecraft |
-| Interfaccia | superati | test, e app vera con server e plugin finti. La scheda Live One World non è stata vista nell'app vera |
+| Interfaccia | superati | test, e app vera con server e plugin finti; la versione finale è stata aperta con il suo motore |
 | Mappe chieste dal telefono | superati | test automatico, e app Android nell'emulatore con motore e Arnis veri |
 | Server Minecraft vero: plugin, modifiche in diretta, mondi di Arnis | **mai provato** | serve l'EULA |
 
