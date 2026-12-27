@@ -18,6 +18,7 @@ L'app ha le stesse schermate nuove di Windows: generatore, mondi, impostazioni, 
 | Sintassi Swift, con un parser | 0 errori |
 | Nomi dei metodi e delle operazioni, confrontati con motore e plugin | tutti esistenti |
 | Campi e tipi dei modelli nuovi, confrontati con risposte vere del motore | 0 differenze |
+| Lettura completa di un revisore indipendente | nessun errore di compilazione certo; 12 difetti d'uso e i punti dubbi per il compilatore corretti |
 | Compilazione, avvio, schermate, DMG | **mai eseguiti**: serve un Mac |
 
 Il workflow `mac` compila e controlla il DMG, ma parte solo con un push verso un repository autorizzato.
