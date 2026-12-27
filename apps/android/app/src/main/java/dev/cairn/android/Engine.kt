@@ -33,6 +33,12 @@ class Engine(private val context: Context) {
     private val lines = ArrayDeque<String>()
     @Volatile private var process: Process? = null
     val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    init {
+        // Before any other job: nothing is being created yet.
+        work.execute { runCatching { store.discardUnfinished() } }
+    }
+
     /** News for the bots: started, stopped, who joined. */
     var notify: (String) -> Unit = {}
 
@@ -104,6 +110,9 @@ class Engine(private val context: Context) {
         work.execute {
             try {
                 block { busy = it; changed() }
+            } catch (e: OutOfMemoryError) {
+                error = "Memoria del dispositivo insufficiente"
+                log("Errore: $error")
             } catch (e: Exception) {
                 error = e.message ?: e.javaClass.simpleName
                 log("Errore: $error")
@@ -134,7 +143,9 @@ class Engine(private val context: Context) {
             require(name.isNotBlank()) { "Dai un nome al server" }
             val server = Server("s" + System.currentTimeMillis(), name.trim().take(40), type, version, memoryMb)
             val game = store.game(server.id).apply { mkdirs() }
+            store.unfinished(server.id).writeText("")
             try {
+                Backups.requireRoom(game, 500L * 1024 * 1024)
                 progress("Cerco $type $version")
                 val plan = Providers.plan(type, version)
                 val jar = File(game, if (plan.installer == null) "server.jar" else "installer.jar")
@@ -155,6 +166,7 @@ class Engine(private val context: Context) {
                 if (Providers.plugins(type)) Tune.writeYaml(game, tier())
                 if (pack != null) Addons.install(pack, game, progress)
                 store.save(server)
+                store.unfinished(server.id).delete()
             } catch (e: Exception) {
                 store.home(server.id).deleteRecursively()
                 throw e
@@ -192,6 +204,7 @@ class Engine(private val context: Context) {
         Thread {
             try {
                 val game = store.game(id)
+                Restore.recover(game)
                 val args = Tune.javaFlags(server.memoryMb, is64Bit).toMutableList()
                 if (Providers.plugins(server.type)) {
                     if (server.helper) {
@@ -302,11 +315,15 @@ class Engine(private val context: Context) {
     }
 
     fun kill() {
+        val p = process ?: return
         state = State.STOPPING
-        process?.destroyForcibly()
+        p.destroyForcibly()
     }
 
-    fun backup(id: String) {
+    /** One at a time: the end of one would switch saving back on under the other. */
+    private val copying = Any()
+
+    fun backup(id: String) = synchronized(copying) {
         val game = store.game(id)
         val running = active?.id == id
         try {
@@ -350,11 +367,21 @@ class Engine(private val context: Context) {
         val world = work.walkTopDown().maxDepth(3).filter { File(it, "level.dat").isFile }
             .minByOrNull { it.path.length } ?: error("Nel file .zip non c'è un mondo (manca level.dat)")
         val level = store.property(id, "level-name")?.takeIf { it.matches(Regex("[\\w .-]+")) && !it.startsWith(".") } ?: "world"
-        for (suffix in listOf("", "_nether", "_the_end")) {
-            val old = File(game, level + suffix)
-            if (old.exists()) require(old.renameTo(File(game, "$level$suffix-prima-$stamp"))) { "Non riesco a spostare il mondo attuale" }
+        val moved = mutableListOf<Pair<File, File>>()
+        fun move(from: File, to: File, problem: String) {
+            require(from.renameTo(to)) { problem }
+            moved.add(from to to)
         }
-        require(world.renameTo(File(game, level))) { "Non riesco a mettere il nuovo mondo" }
+        try {
+            for (suffix in listOf("", "_nether", "_the_end")) {
+                val old = File(game, level + suffix)
+                if (old.exists()) move(old, File(game, "$level$suffix-prima-$stamp"), "Non riesco a spostare il mondo attuale")
+            }
+            move(world, File(game, level), "Non riesco a mettere il nuovo mondo")
+        } catch (e: Exception) {
+            moved.asReversed().forEach { (from, to) -> to.renameTo(from) }
+            throw e
+        }
         log("Mondo importato. Quello di prima è nella cartella $level-prima-$stamp.")
         } finally {
             // Only the folder made above; after a success at most leftovers remain in it.
@@ -363,7 +390,12 @@ class Engine(private val context: Context) {
     }
 
     fun delete(id: String) {
-        if (active?.id == id) return
+        // A backup or a restore may be using these files.
+        if (active?.id == id || busy != null) {
+            error = "Aspetta che finisca il lavoro in corso, poi riprova"
+            changed()
+            return
+        }
         store.home(id).deleteRecursively()
         changed()
     }

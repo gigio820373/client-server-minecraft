@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   windows:
+    # A tag ending in -mac publishes the Mac app only.
+    if: ${{ !endsWith(github.ref_name, '-mac') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,8 +42,8 @@ jobs:
           if-no-files-found: error
 
   mac:
-    # For now a version tag publishes Windows only.
-    if: github.ref_type != 'tag'
+    # A plain version tag publishes Windows only.
+    if: github.ref_type != 'tag' || endsWith(github.ref_name, '-mac')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +60,7 @@ jobs:
     needs: [windows, mac]
     # GitHub's Mac machines are sometimes unavailable: Windows is published anyway, and re-running
     # the Mac job adds its file to the same release.
-    if: always() && startsWith(github.ref, 'refs/tags/') && needs.windows.result == 'success'
+    if: always() && startsWith(github.ref, 'refs/tags/') && (needs.windows.result == 'success' || needs.mac.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

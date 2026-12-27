@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,10 @@ private val Colors = darkColorScheme(
     primary = Accent, onPrimary = Color(0xFF181411), background = Color(0xFF181411), surface = Color(0xFF221D19),
     onBackground = Color(0xFFF4EEE6), onSurface = Color(0xFFF4EEE6), secondaryContainer = Color(0xFF3A3029),
     surfaceVariant = Color(0xFF2A241F), onSurfaceVariant = Color(0xFFAA9C8C),
+    onSecondaryContainer = Color(0xFFF4EEE6), outline = Color(0xFF5A4F46), outlineVariant = Color(0xFF3A3029),
+    // Cards, dialogs and menus: without these Material uses its own bluish greys.
+    surfaceContainerLowest = Color(0xFF14110E), surfaceContainerLow = Color(0xFF1E1A16), surfaceContainer = Color(0xFF221D19),
+    surfaceContainerHigh = Color(0xFF292420), surfaceContainerHighest = Color(0xFF26211C),
 )
 
 class MainActivity : ComponentActivity() {
@@ -81,8 +86,9 @@ private fun watch(engine: Engine): Int {
 @Composable
 private fun Root(app: App) {
     val engine = app.engine
-    var page by remember { mutableStateOf("home") }
-    var selected by remember { mutableStateOf("") }
+    // Kept when Android closes and reopens the app.
+    var page by rememberSaveable { mutableStateOf("home") }
+    var selected by rememberSaveable { mutableStateOf("") }
     watch(engine).let { tick ->
         key(page) {
             BackHandler(page != "home") { page = "home" }
@@ -178,7 +184,8 @@ private fun StorageCard(engine: Engine, tick: Int) {
 @Composable
 private fun Confirm(label: String, question: String, enabled: Boolean = true, onYes: () -> Unit) {
     var ask by remember { mutableStateOf(false) }
-    TextButton({ ask = true }, enabled = enabled) { Text(label) }
+    val colour = if (label in setOf("Elimina", "Termina", "✕") && enabled) Red else Color.Unspecified
+    TextButton({ ask = true }, enabled = enabled) { Text(label, color = colour) }
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
         title = { Text("Sei sicuro?") },
@@ -373,7 +380,7 @@ private fun Step(number: Int, title: String) =
 @Composable
 private fun ServerPage(engine: Engine, id: String, tick: Int, gone: () -> Unit) {
     val server = remember(id, tick) { runCatching { engine.store.get(id) }.getOrNull() } ?: return
-    var tab by remember { mutableStateOf("console") }
+    var tab by rememberSaveable { mutableStateOf("console") }
     val mine = engine.active?.id == id
     val running = mine && engine.state == Engine.State.RUNNING
     val stopped = !mine
@@ -571,7 +578,7 @@ private fun BackupTab(engine: Engine, server: Server, tick: Int, stopped: Boolea
         files.forEach { f ->
             Box1 {
                 Text(readable(f))
-                Note("${f.length() / 1_000_000} MB")
+                Note(android.text.format.Formatter.formatShortFileSize(context, f.length()))
                 Row {
                     Confirm("Ripristina", "Il mondo di adesso viene sostituito da questo backup. Prima ne salvo una copia.", stopped) {
                         engine.job("Ripristino") { Backups.restore(f, engine.store.game(server.id), engine.store.backups(server.id)) }
@@ -598,8 +605,16 @@ private fun Mods(engine: Engine, server: Server, tick: Int, stopped: Boolean) {
             val safe = File(shown).name
             require(safe.endsWith(".jar")) { "Scegli un file .jar" }
             dir.mkdirs()
-            context.contentResolver.openInputStream(uri)!!.use { i -> File(dir, safe).outputStream().use { i.copyTo(it) } }
-            changed++
+            engine.job("Aggiungo $safe") {
+                // Under another name until complete: half a file would stop the server.
+                val part = File(dir, "$safe.part")
+                try {
+                    context.contentResolver.openInputStream(uri)!!.use { i -> part.outputStream().use { i.copyTo(it) } }
+                    check(part.renameTo(File(dir, safe))) { "Non riesco a salvare $safe" }
+                } finally {
+                    part.delete()
+                }
+            }
         }.onFailure { engine.error = it.message; engine.refresh() }
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -640,7 +655,7 @@ private fun Files(engine: Engine, server: Server, stopped: Boolean) {
                     val risky = file.name == "server.properties" && Regex("(?m)^online-mode=false").containsMatchIn(text) &&
                         !Regex("(?m)^server-ip=127\\.0\\.0\\.1").containsMatchIn(text)
                     if (risky) { engine.error = "online-mode=false solo con server-ip=127.0.0.1"; engine.refresh() }
-                    else { file.copyTo(File(file.path + ".bak"), overwrite = true); file.writeText(text); open = null }
+                    else { file.copyTo(File(file.path + ".bak"), overwrite = true); file.writeSafely(text); open = null }
                 }, enabled = stopped) { Text("Salva") }
                 TextButton({ open = null }) { Text("Annulla") }
             }
@@ -694,7 +709,7 @@ private fun Options(engine: Engine, server: Server, tick: Int, stopped: Boolean,
         if (!sure) TextButton({ sure = true }, enabled = stopped) { Text("Elimina server") }
         else {
             Note("Cancella mondo e backup di questo server. Non si può annullare.")
-            Button({ engine.delete(server.id); gone() }, enabled = stopped) { Text("Sì, elimina") }
+            Button({ engine.delete(server.id); gone() }, enabled = stopped && engine.busy == null) { Text("Sì, elimina") }
         }
     }
 }

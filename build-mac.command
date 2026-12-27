@@ -19,12 +19,17 @@ main() {
   swift --version
   cargo --version
 
+  # One version for the app and its engine: it decides when an old engine is replaced.
+  VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+  [ -n "$VERSION" ] || fail "versione non trovata in Cargo.toml"
+  echo "Cairn $VERSION"
+
   step "test del motore"
   # The end-to-end tests start the real programs: build them first.
-  cargo build --workspace --exclude cairn-desktop || fail "compilazione per i test"
-  cargo test --workspace --exclude cairn-desktop || fail "test"
+  cargo build --locked --workspace --exclude cairn-desktop || fail "compilazione per i test"
+  cargo test --locked --workspace --exclude cairn-desktop || fail "test"
   step "motore (release)"
-  cargo build --release -p cairn-daemon -p cairn-cli -p cairn-shim || fail "compilazione del motore"
+  cargo build --locked --release -p cairn-daemon -p cairn-cli -p cairn-shim || fail "compilazione del motore"
   step "app SwiftUI (release)"
   swift build -c release --package-path apps/macos || fail "compilazione dell'app"
 
@@ -45,8 +50,8 @@ main() {
   <key>CFBundleExecutable</key><string>CairnApp</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.6.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

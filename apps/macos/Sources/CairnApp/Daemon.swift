@@ -4,6 +4,7 @@ import Foundation
 /// connection per call, so a slow call never holds up the others.
 enum Daemon {
     static let protocolVersion = 1
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
 
     struct Failure: LocalizedError {
         let message: String
@@ -49,7 +50,9 @@ enum Daemon {
         try socket.upgrade()
         let token = try String(contentsOfFile: dataDirectory + "/run/daemon.token", encoding: .utf8)
         _ = try request(socket, 1, "session.hello",
-                        ["protocol": protocolVersion, "token": token, "client": "mac/0.6.0"])
+                        ["protocol": protocolVersion, "token": token, "client": "mac/\(version)"])
+        // Some calls download files before answering.
+        socket.patience(seconds: 900)
         let object = try JSONSerialization.jsonObject(with: params)
         return try request(socket, 2, method, object)
     }
@@ -61,7 +64,7 @@ enum Daemon {
             let reply = try JSONSerialization.jsonObject(with: socket.readMessage())
             guard let reply = reply as? [String: Any], (reply["id"] as? Int) == id else { continue }
             if let error = reply["error"] as? [String: Any] {
-                throw Failure(message: error["message"] as? String ?? "errore sconosciuto")
+                throw Failure(message: (error["message"] as? String).map(Messages.explain) ?? "errore sconosciuto")
             }
             let result = reply["result"] ?? NSNull()
             return try JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed])
@@ -102,9 +105,8 @@ private final class Socket {
         guard descriptor >= 0 else { throw Daemon.Failure(message: "socket non disponibile") }
         var one: Int32 = 1
         setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-        // Some calls download files before answering.
-        var timeout = timeval(tv_sec: 900, tv_usec: 0)
-        setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        // Greeting takes an instant: an engine that is stuck shows up soon.
+        patience(seconds: 10)
 
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
@@ -128,6 +130,12 @@ private final class Socket {
     }
 
     deinit { close(descriptor) }
+
+    /// How long to wait for an answer.
+    func patience(seconds: Int) {
+        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
+        setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    }
 
     func upgrade() throws {
         let key = Data((0..<16).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
